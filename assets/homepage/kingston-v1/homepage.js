@@ -1,12 +1,9 @@
 (() => {
   // The shared header is inserted by the site's component loader.
+  const arrowCap = document.querySelector('#ks-hero .cta-cap');
   document.querySelectorAll('.nav-cta').forEach(link => {
     if (!link.textContent.includes('Get Flash')) return;
-    const arrow = document.createElement('span');
-    arrow.className = 'cta-cap';
-    arrow.setAttribute('aria-hidden', 'true');
-    arrow.textContent = '↗';
-    link.replaceChildren('Get Flash ', arrow);
+    link.replaceChildren('Get Flash ', arrowCap.cloneNode(true));
   });
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const film = document.querySelector('#kingston-film');

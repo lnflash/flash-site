@@ -65,12 +65,17 @@
   <div id="header-placeholder"></div>
 
   <main>
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+      <symbol id="flash-diagonal-arrow" viewBox="0 0 16 16">
+        <path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </svg>
 
     <!-- ① HERO ──────────────────────────────────────────────── -->
-    <section id="ks-hero"><div class="ks-grid"><div class="ks-intro"><h1><span class="hero-line"><span>Get paid.</span></span> <span class="hero-line"><span>Keep it.</span></span> <span class="hero-line"><em>Move it.</em></span></h1><a class="ks-download" href="/app">Download Flash <span class="cta-cap" aria-hidden="true">↗</span></a></div><figure class="ks-film" id="kingston-film">
+    <section id="ks-hero"><div class="ks-grid"><div class="ks-intro"><h1><span class="hero-line"><span>Get paid.</span></span> <span class="hero-line"><span>Keep it.</span></span> <span class="hero-line"><em>Move it.</em></span></h1><a class="ks-download" href="/app">Download Flash <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a></div><figure class="ks-film" id="kingston-film">
 <div class="ks-frame">
 <video width="1280" height="720" controls playsinline preload="none" poster="/assets/homepage/kingston-v1/media/cover.jpg" aria-label="A poster for Miami, a 29-second Flash film"><source src="/assets/homepage/kingston-v1/media/kingston.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="/assets/homepage/kingston-v1/media/kingston.vtt"></video>
-<button type="button" class="ks-play" hidden aria-label="Play A poster for Miami with sound"><span class="ks-playpill"><span aria-hidden="true">▶</span> Watch film <span class="ks-duration">0:29</span></span></button>
+<button type="button" class="ks-play" hidden aria-label="Play A poster for Miami with sound"><span class="ks-playpill"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg> Watch film <span class="ks-duration">0:29</span></span></button>
 </div>
 </figure></div></section><!-- /HERO -->
 
@@ -165,7 +170,7 @@
       <p class="section-eyebrow">For Developers</p>
       <h2 class="section-title">Build on Flash</h2>
       <p>Use scoped API keys to read balances and build payments.</p>
-      <a class="dev-docs" href="https://docs.flashapp.me" target="_blank" rel="noopener noreferrer">Developer API docs ↗</a>
+      <a class="dev-docs" href="https://docs.flashapp.me" target="_blank" rel="noopener noreferrer">Developer API docs <svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></a>
     </div>
     <div class="dev-terminal" aria-label="GraphQL wallet query example">
       <div class="dev-bar"><span><i aria-hidden="true"></i> GraphQL · Example</span><button type="button" class="dev-run" hidden>Run example <span aria-hidden="true">↵</span></button></div>
@@ -173,7 +178,7 @@
   wallets { walletCurrency }
 } } }</code></div>
       <div class="dev-result"><code><span aria-hidden="true">↳ </span>Wallets: USD, BTC</code></div>
-      <a class="dev-console" href="https://console.flashapp.me" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">›_</span> Open the API console <b aria-hidden="true">↗</b></a>
+      <a class="dev-console" href="https://console.flashapp.me" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">›_</span> Open the API console <b aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></b></a>
     </div>
   </div>
 </section>
@@ -188,8 +193,8 @@
         <h3>Ready to accept Flash at your business?</h3>
         <p>Accept Bitcoin payments with Flash POS. Set up for free in under 30 minutes using the phone you already have.</p>
         <div class="merchant-actions">
-          <a class="ks-download" href="/app" target="_blank" rel="noopener noreferrer">Get Flash POS <span class="cta-cap" aria-hidden="true">↗</span></a>
-          <a class="merchant-map" href="/map">See merchant map <span aria-hidden="true">→</span></a>
+          <a class="ks-download" href="/app" target="_blank" rel="noopener noreferrer">Get Flash POS <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a>
+          <a class="merchant-map" href="/map">See merchant map <svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.15em"><path d="M2 8h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         </div>
       </div>
       <div class="merchant-scene"><img src="/assets/homepage/kingston-v1/media/merchant-counter.webp" width="960" height="540" loading="lazy" alt="A Kingston merchant holds out his phone for a customer to scan at the counter."></div>
@@ -336,7 +341,7 @@
   
   <script src="/assets/homepage/kingston-v1/support.js"></script>
   <script src="/assets/homepage/kingston-v1/film.js"></script>
-  <script src="/assets/homepage/kingston-v1/homepage.js"></script>
+  <script src="/assets/homepage/kingston-v1/homepage.js?v=2"></script>
 <!-- Treasure Hunt Easter Egg -->
   <script>
     const styles = {
