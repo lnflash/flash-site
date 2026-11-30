@@ -33,7 +33,9 @@
 
   <!-- CSS -->
   <link rel="stylesheet" href="../css/main.css?v=v060" />
-  <link rel="stylesheet" href="../css/pages/app.css" />
+  <link rel="stylesheet" href="../css/pages/home.css?v=v062" />
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
   <script src="../js/core/dark-mode-init.js"></script>
   <script>
@@ -44,86 +46,87 @@
       if (ios) d.setAttribute('data-gx-os', 'ios');
       else if (/Android/i.test(ua)) d.setAttribute('data-gx-os', 'android');
       try { if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('gx-motion'); } catch (e) {}
+      if (typeof window.resizeCanvas !== 'function') window.resizeCanvas = function () {};
     })();
   </script>
   <style>
-    /* Get Flash: two art cards, one per app. Everything is scoped to #gx. */
+    /* Get Flash: two art cards on the site's green band. Everything is scoped to #gx. */
+    body.app-page { background: #EEF0EE; }
+    body.app-page.dark-mode { background: #060708; }
     #gx {
-      --gx-bg: #EDEFF1; --gx-ink: #0F1216; --gx-ink-2: #49505A; --gx-line: rgb(15 18 22 / .09);
-      --gx-green: #0B6B47; --gx-mint: #2FD99C; --gx-focus: #0B6B47;
-      --gx-head: 57px;
-      display: block; background:
-        radial-gradient(80% 420px at 50% 0, #F7F8F9 0, rgb(247 248 249 / 0) 100%), var(--gx-bg);
-      color: var(--gx-ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow: hidden;
-      padding: 44px 0 0;
+      --gx-bg: #EEF0EE; --gx-ink: #0F1216; --gx-ink-2: #49505A; --gx-line: rgb(15 18 22 / .09);
+      --gx-focus: #0B6B47; --gx-head: 57px; --gx-top: 44px; --gx-lap: 64px;
+      display: block; position: relative; background: var(--gx-bg); color: var(--gx-ink); line-height: 1.4;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased; overflow: hidden; padding: 0;
     }
-    body.dark-mode #gx { --gx-bg: #060708; --gx-ink: #F3F5F6; --gx-ink-2: #A6ADB6; --gx-line: rgb(255 255 255 / .09); --gx-focus: #2FD99C;
-      background: radial-gradient(80% 420px at 50% 0, #121517 0, rgb(18 21 23 / 0) 100%), var(--gx-bg); }
+    body.dark-mode #gx { --gx-bg: #060708; --gx-ink: #F3F5F6; --gx-ink-2: #A6ADB6; --gx-line: rgb(255 255 255 / .1); --gx-focus: #2FD99C; }
     #gx *, #gx *::before, #gx *::after { box-sizing: border-box; }
     #gx .gx-vh { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     #gx a { color: inherit; }
     #gx a:focus-visible { outline: 3px solid var(--gx-focus); outline-offset: 3px; border-radius: 12px; }
     #gx .gx-wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+    #gx .gx-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .2;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 
-    /* Heading */
-    #gx .gx-hero { padding: 22px 0 18px; }
-    #gx .gx-hero .gx-wrap { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
-    #gx h1 { margin: 0; font: 800 44px/1 Inter, system-ui, sans-serif; letter-spacing: -.045em; color: var(--gx-ink); }
-    #gx .gx-lede { margin: 10px 0 0; font-size: 17px; line-height: 1.4; color: var(--gx-ink-2); max-width: 28ch; }
-    #gx .gx-jump { display: flex; gap: 8px; margin: 14px 0 0; padding: 0; }
-    #gx .gx-jump a { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 15px; border-radius: 17px;
-      font-size: 14px; font-weight: 600; text-decoration: none; color: var(--gx-ink);
-      background: rgb(255 255 255 / .7); box-shadow: inset 0 0 0 1px var(--gx-line), 0 1px 2px rgb(15 18 22 / .05); }
-    body.dark-mode #gx .gx-jump a { background: rgb(255 255 255 / .06); }
-    #gx .gx-jump svg { width: 12px; height: 12px; opacity: .6; }
+    /* The heading on the siblings' deep green band */
+    #gx .gx-hero { position: relative; isolation: isolate; color: #F9F6E5;
+      padding: calc(var(--gx-top) + 24px) 0 calc(var(--gx-lap) + 26px);
+      background: radial-gradient(70% 140% at 92% 100%, #164437 0, rgb(22 68 55 / 0) 62%),
+        radial-gradient(55% 90% at 0% 0%, rgb(210 236 120 / .07), rgb(210 236 120 / 0) 70%), #092B22; }
+    #gx .gx-hero .gx-grain { opacity: .12; filter: invert(1); }
+    #gx .gx-hero .gx-wrap { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+    #gx h1 { margin: 0; font: 800 44px/1 Inter, system-ui, sans-serif; letter-spacing: -.045em; color: #F9F6E5; }
+    #gx .gx-lede { margin: 10px 0 0; font-size: 17px; line-height: 1.4; color: #C9D7C8; max-width: 28ch; }
+    #gx .gx-hero a:focus-visible { outline-color: #D2EC78; }
+    #gx .gx-jump { display: none; }
     #gx .gx-qr { display: none; }
-    @media (min-width: 1024px) and (hover: hover) {
-      #gx .gx-qr { display: flex; align-items: center; gap: 14px; margin: 0; font-size: 13px; line-height: 1.35; color: var(--gx-ink-2); max-width: 300px; text-align: right; }
-      #gx .gx-qr svg { flex: none; width: 92px; height: 92px; padding: 8px; border-radius: 14px; background: #fff;
-        box-shadow: 0 0 0 1px rgb(15 18 22 / .08), 0 10px 24px -12px rgb(15 30 22 / .35); }
-    }
 
-    /* Cards */
+    /* Cards overlap the band's lower edge */
+    #gx .gx-main { position: relative; z-index: 1; margin-top: calc(var(--gx-lap) * -1); }
     #gx .gx-grid { display: grid; gap: 22px; padding-bottom: 8px; }
     #gx .gx-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
-    #gx .gx-card { position: relative; border-radius: 28px; overflow: hidden; scroll-margin-top: calc(var(--gx-head) + 12px);
-      background: #FBFCFC;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 0 0 1px rgb(15 18 22 / .07), 0 2px 4px rgb(15 18 22 / .04),
-        0 14px 30px -14px rgb(12 34 24 / .22), 0 44px 80px -44px rgb(12 34 24 / .3); }
-    #gx .gx-art { --pw: clamp(138px, 42vw, 176px); position: relative; height: calc(var(--pw) * 2.071 + 58px); overflow: hidden; isolation: isolate; }
-    #gx .gx-bg { position: absolute; inset: -28px 0; z-index: -2; will-change: transform; }
-    #gx .gx-grain { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .14;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+    #gx .gx-card { --pw: clamp(130px, 42vw, 166px); position: relative; isolation: isolate; overflow: hidden; border-radius: 28px;
+      display: grid; grid-template-columns: minmax(0, 1fr) var(--pw); grid-template-areas: "copy stage" "get get"; column-gap: 14px;
+      padding: 24px 22px 6px; scroll-margin-top: calc(var(--gx-head) + 12px); color: #0F1216; background: #F4F7F5;
+      box-shadow: 0 0 0 1px rgb(15 18 22 / .06), 0 2px 4px rgb(6 30 20 / .05), 0 18px 36px -16px rgb(6 40 26 / .3), 0 50px 90px -50px rgb(6 40 26 / .45); }
+    #gx .gx-card::after { content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(128deg, rgb(255 255 255 / .62) 0%, rgb(255 255 255 / .16) 20%, rgb(255 255 255 / 0) 36%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 1), inset 0 0 0 1px rgb(255 255 255 / .55), inset 0 -1px 0 rgb(6 40 26 / .06); }
+    #gx .gx-card > .gx-copy, #gx .gx-card > .gx-stage, #gx .gx-card > .gx-get { position: relative; z-index: 1; min-width: 0; }
+    #gx .gx-bg { position: absolute; inset: -32px 0; z-index: -2; will-change: transform; }
     #gx .gx-card--flash .gx-bg { background:
-      radial-gradient(70% 55% at 88% 8%, rgb(255 255 255 / .95), rgb(255 255 255 / 0) 70%),
-      radial-gradient(75% 60% at 0% 100%, rgb(47 217 156 / .30), rgb(47 217 156 / 0) 70%),
-      radial-gradient(45% 40% at 100% 92%, rgb(255 212 0 / .16), rgb(255 212 0 / 0) 70%),
-      linear-gradient(to bottom, rgb(0 40 25 / 0) 74%, rgb(0 40 25 / .07)),
-      linear-gradient(162deg, #F7F8F9 0%, #E4E9EB 52%, #D3DCDA 100%); }
-    #gx .gx-card--pos { background: #0C0E10; color: #F3F5F6;
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 0 0 1px rgb(0 0 0 / .5), 0 2px 4px rgb(0 0 0 / .1),
-        0 14px 30px -14px rgb(0 20 12 / .45), 0 44px 80px -44px rgb(0 20 12 / .55); }
+      radial-gradient(62% 40% at 96% 0%, rgb(255 255 255 / 1), rgb(255 255 255 / 0) 72%),
+      radial-gradient(85% 46% at 0% 66%, rgb(47 217 156 / .5), rgb(47 217 156 / 0) 70%),
+      radial-gradient(60% 36% at 100% 60%, rgb(255 212 0 / .24), rgb(255 212 0 / 0) 70%),
+      radial-gradient(100% 40% at 40% 100%, rgb(11 107 71 / .16), rgb(11 107 71 / 0) 72%),
+      linear-gradient(166deg, #FFFFFF 0%, #F2F6F4 42%, #DDEBE4 100%); }
+    #gx .gx-card--flash .gx-grain { opacity: .22; mix-blend-mode: multiply; }
+    #gx .gx-card--pos { color: #F3F5F6; background: #0C0E10;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 2px 4px rgb(0 0 0 / .1), 0 18px 36px -16px rgb(0 20 12 / .5), 0 50px 90px -50px rgb(0 20 12 / .6); }
+    #gx .gx-card--pos::after { background: linear-gradient(128deg, rgb(255 255 255 / .09) 0%, rgb(255 255 255 / .02) 22%, rgb(255 255 255 / 0) 36%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .05); }
     #gx .gx-card--pos .gx-bg { background:
-      radial-gradient(60% 45% at 92% 4%, rgb(255 255 255 / .10), rgb(255 255 255 / 0) 70%),
-      radial-gradient(85% 65% at 0% 100%, rgb(0 160 111 / .42), rgb(0 160 111 / 0) 70%),
-      radial-gradient(40% 30% at 30% 22%, rgb(255 212 0 / .07), rgb(255 212 0 / 0) 70%),
-      linear-gradient(to bottom, rgb(0 0 0 / 0) 70%, rgb(0 0 0 / .35)),
-      linear-gradient(162deg, #1A1E21 0%, #0B0D0F 55%, #050607 100%); }
-    #gx .gx-card--pos .gx-grain { opacity: .22; filter: invert(1); }
+      radial-gradient(60% 40% at 92% 2%, rgb(255 255 255 / .1), rgb(255 255 255 / 0) 70%),
+      radial-gradient(90% 50% at 0% 70%, rgb(0 160 111 / .46), rgb(0 160 111 / 0) 70%),
+      radial-gradient(40% 26% at 30% 20%, rgb(255 212 0 / .07), rgb(255 212 0 / 0) 70%),
+      linear-gradient(to bottom, rgb(0 0 0 / 0) 64%, rgb(0 0 0 / .4)),
+      linear-gradient(166deg, #1A1E21 0%, #0B0D0F 55%, #050607 100%); }
+    #gx .gx-card--pos .gx-grain { opacity: .24; filter: invert(1); }
+    #gx .gx-card--flash a:focus-visible { outline-color: #0B6B47; }
+    #gx .gx-card--pos a:focus-visible { outline-color: #2FD99C; }
 
     /* Words in the art */
-    #gx .gx-copy { position: absolute; left: 22px; top: 26px; width: calc(100% - var(--pw) - 58px); will-change: transform; }
-    #gx .gx-mark { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0; line-height: 0; }
-    #gx .gx-mark svg { display: block; width: min(100%, 176px); height: auto; overflow: visible; }
-    #gx .gx-card--pos .gx-mark svg { width: min(calc(100% - 50px), 150px); }
-    #gx .gx-pos { display: inline-block; padding: 4px 7px 3px; border-radius: 7px; font: 800 12px/1 Inter, system-ui, sans-serif; letter-spacing: .06em;
+    #gx .gx-copy { grid-area: copy; align-self: start; padding-top: 4px; will-change: transform; }
+    #gx .gx-mark { margin: 0; font-size: 0; line-height: 0; }
+    #gx .gx-mark svg { display: block; width: min(100%, 160px); height: auto; overflow: visible; }
+    #gx .gx-pos { display: inline-block; margin-top: 10px; padding: 5px 8px 4px; border-radius: 7px; font: 800 12px/1 Inter, system-ui, sans-serif; letter-spacing: .08em;
       color: #2FD99C; background: rgb(47 217 156 / .12); box-shadow: inset 0 0 0 1px rgb(47 217 156 / .45); }
-    #gx .gx-tag { margin: 16px 0 0; font-size: 17px; line-height: 1.38; font-weight: 600; letter-spacing: -.01em; color: #30373F; }
+    #gx .gx-tag { margin: 14px 0 0; font-size: 17px; line-height: 1.38; font-weight: 600; letter-spacing: -.01em; color: #262D34; }
     #gx .gx-card--pos .gx-tag { color: #C9CFD5; }
 
-    /* The phone */
-    #gx .gx-stage { position: absolute; right: 22px; bottom: 34px; width: var(--pw); }
+    /* The phone and its supporting object */
+    #gx .gx-stage { grid-area: stage; align-self: end; position: relative; width: var(--pw); margin: 0 0 30px; }
     #gx .gx-phone { position: relative; margin: 0; will-change: transform; }
     #gx .gx-float { will-change: transform; }
     #gx .gx-tilt { will-change: transform; transform-style: preserve-3d; }
@@ -142,45 +145,56 @@
     #gx .gx-scr::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
       background: linear-gradient(118deg, rgb(255 255 255 / .16) 0%, rgb(255 255 255 / .04) 30%, rgb(255 255 255 / 0) 42%);
       box-shadow: inset 0 0 0 1px rgb(0 0 0 / .35); }
-    #gx .gx-contact { position: absolute; left: 6%; right: 6%; bottom: -16px; height: 30px; z-index: -1; pointer-events: none;
-      background: radial-gradient(50% 50% at 50% 50%, rgb(4 22 14 / .42), rgb(4 22 14 / 0) 100%); }
-    #gx .gx-contact::before { content: ""; position: absolute; left: 16%; right: 16%; top: 9px; height: 10px; border-radius: 50%;
-      background: radial-gradient(50% 50% at 50% 50%, rgb(4 22 14 / .5), rgb(4 22 14 / 0) 100%); }
-    #gx .gx-card--pos .gx-contact { background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / .75), rgb(0 0 0 / 0) 100%); }
+    #gx .gx-contact { position: absolute; left: -8%; right: -8%; bottom: -22px; height: 40px; z-index: -2; pointer-events: none;
+      background: radial-gradient(50% 50% at 50% 50%, rgb(4 34 20 / .34), rgb(4 34 20 / 0) 100%); }
+    #gx .gx-contact::before { content: ""; position: absolute; left: 12%; right: 12%; top: 14px; height: 11px; border-radius: 50%;
+      background: radial-gradient(50% 50% at 50% 50%, rgb(2 16 9 / .72), rgb(2 16 9 / 0) 100%); }
+    #gx .gx-card--pos .gx-contact { background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / .8), rgb(0 0 0 / 0) 100%); }
+    #gx .gx-card--pos .gx-contact::before { background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / .95), rgb(0 0 0 / 0) 100%); }
+    #gx .gx-obj { position: absolute; z-index: -1; pointer-events: none; will-change: transform; }
+    #gx .gx-obj-in { display: block; }
+    #gx .gx-obj img { display: block; width: 100%; height: auto; }
+    #gx .gx-coin--cash { width: 46%; left: -36%; bottom: 23%; }
+    #gx .gx-coin--cash img { transform: rotate(-14deg); filter: drop-shadow(0 12px 10px rgb(4 40 22 / .32)); }
+    #gx .gx-coin--btc { width: 34%; left: -30%; bottom: 3%; }
+    #gx .gx-coin--btc img { transform: rotate(12deg); filter: drop-shadow(0 10px 8px rgb(60 40 0 / .3)); }
+    #gx .gx-fcard { width: 92%; left: -60%; bottom: 8%; }
+    #gx .gx-fcard img { transform: rotate(-15deg); filter: drop-shadow(0 16px 16px rgb(0 0 0 / .6)); }
 
     /* Store rows */
-    #gx .gx-get { padding: 4px 22px 18px; }
+    #gx .gx-get { grid-area: get; padding: 0 0 14px; }
     #gx .gx-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-    #gx .gx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid rgb(15 18 22 / .08); }
-    #gx .gx-card--pos .gx-row { border-top-color: rgb(255 255 255 / .09); }
-    #gx .gx-plat { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
-    #gx .gx-store { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: space-between; gap: 12px;
-      min-width: 176px; height: 50px; padding: 0 16px 0 20px; border-radius: 15px; text-decoration: none;
+    #gx .gx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid rgb(15 18 22 / .1); }
+    #gx .gx-card--pos .gx-row { border-top-color: rgb(255 255 255 / .1); }
+    #gx .gx-plat { font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: inherit; }
+    #gx .gx-store { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px;
+      min-width: 184px; height: 50px; padding: 0 14px; border-radius: 15px; text-decoration: none;
       font-size: 16px; font-weight: 650; letter-spacing: -.005em; color: #fff;
       background: linear-gradient(180deg, #2C3036 0%, #15181C 55%, #0E1013 100%);
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .05), 0 1px 2px rgb(0 0 0 / .3), 0 10px 20px -10px rgb(0 0 0 / .5);
       transition: transform .2s ease, box-shadow .2s ease; }
     #gx .gx-card--pos .gx-store { background: linear-gradient(180deg, #3A3F46 0%, #22262B 55%, #1A1D21 100%);
       box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 0 0 1px rgb(255 255 255 / .08), 0 1px 2px rgb(0 0 0 / .5), 0 10px 20px -10px rgb(0 0 0 / .7); }
-    #gx .gx-store svg { flex: none; width: 14px; height: 14px; opacity: .7; }
+    #gx .gx-store .gx-sm { flex: none; width: 21px; height: 24px; object-fit: contain; }
+    #gx .gx-store .gx-lab { flex: 1; white-space: nowrap; }
+    #gx .gx-store .gx-ar { flex: none; width: 14px; height: 14px; opacity: .6; }
     @media (hover: hover) { #gx .gx-store:hover { transform: translateY(-1px); } }
-    #gx .gx-card--pos a:focus-visible { outline-color: #2FD99C; }
-    /* The visitor's phone leads */
+    /* The visitor's phone leads, with a mint edge and one slow sheen */
     [data-gx-os="android"] #gx .gx-row--and, [data-gx-os="android"] #gx .gx-o--and { order: -1; }
     [data-gx-os="ios"] #gx .gx-row--ios .gx-store, [data-gx-os="android"] #gx .gx-row--and .gx-store {
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 1px rgb(47 217 156 / .55), 0 1px 2px rgb(0 0 0 / .3), 0 12px 26px -10px rgb(11 107 71 / .7); }
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 0 0 1px rgb(47 217 156 / .6), 0 1px 2px rgb(0 0 0 / .3), 0 12px 26px -10px rgb(11 107 71 / .7); }
     #gx .gx-store::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -50%; width: 40%; pointer-events: none; opacity: 0;
       background: linear-gradient(100deg, rgb(255 255 255 / 0), rgb(255 255 255 / .22) 50%, rgb(255 255 255 / 0)); transform: translate3d(0, 0, 0) skewX(-18deg); }
-    .gx-motion[data-gx-os="ios"] #gx .gx-row--ios .gx-store::after, .gx-motion[data-gx-os="android"] #gx .gx-row--and .gx-store::after {
-      animation: gxSheen 7s cubic-bezier(.45, 0, .25, 1) 2.2s infinite; }
+    .gx-motion[data-gx-os="ios"] #gx .gx-card--flash .gx-row--ios .gx-store::after, .gx-motion[data-gx-os="android"] #gx .gx-card--flash .gx-row--and .gx-store::after {
+      animation: gxSheen 7s cubic-bezier(.45, 0, .25, 1) 2.6s infinite; }
     @keyframes gxSheen { 0% { opacity: 0; transform: translate3d(0, 0, 0) skewX(-18deg); } 3% { opacity: 1; }
       24% { opacity: 1; transform: translate3d(560%, 0, 0) skewX(-18deg); } 26%, 100% { opacity: 0; transform: translate3d(560%, 0, 0) skewX(-18deg); } }
-    #gx .gx-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 14px; font-size: 15px; font-weight: 600; color: #2FD99C; text-decoration: none;
-      border-top: 1px solid rgb(255 255 255 / .09); width: 100%; }
+    #gx .gx-more { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 14px 0 4px; font-size: 15px; font-weight: 600; color: #2FD99C; text-decoration: none;
+      border-top: 1px solid rgb(255 255 255 / .1); width: 100%; }
     #gx .gx-more span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 
     /* Other ways */
-    #gx .gx-other { padding: 16px 18px 8px; border-radius: 22px; background: rgb(255 255 255 / .62); box-shadow: inset 0 0 0 1px var(--gx-line); }
+    #gx .gx-other { padding: 16px 18px 8px; border-radius: 22px; background: rgb(255 255 255 / .66); box-shadow: inset 0 0 0 1px var(--gx-line); }
     body.dark-mode #gx .gx-other { background: rgb(255 255 255 / .04); }
     #gx .gx-other h3 { margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--gx-ink-2); }
     #gx .gx-other ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
@@ -191,65 +205,131 @@
     #gx .gx-o strong { font-size: 15px; font-weight: 650; }
     #gx .gx-o small { grid-column: 1; font-size: 13px; line-height: 1.35; color: var(--gx-ink-2); }
     #gx .gx-o svg { grid-column: 2; grid-row: 1 / span 2; width: 13px; height: 13px; opacity: .55; }
-
     #gx .gx-help { margin: 30px auto 0; padding: 0 16px 56px; max-width: 520px; text-align: center; font-size: 15px; line-height: 1.5; color: var(--gx-ink-2); }
-    #gx .gx-help a { color: var(--gx-ink); font-weight: 600; text-underline-offset: 3px; }
-
-    @media (min-width: 800px) { #gx { padding-top: 73px; } }
+    #gx .gx-help a { color: var(--gx-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
     #gx a.no-style::after, #gx a.no-style::before { content: none; }
     #gx .gx-store.no-style::after { content: ""; }
+
+    /* 320: words above a centred phone */
+    @media (max-width: 359px) {
+      #gx .gx-card { --pw: 118px; padding: 20px 16px 4px; column-gap: 12px; }
+      #gx .gx-tag { font-size: 15px; margin-top: 10px; }
+      #gx .gx-row { justify-content: flex-start; }
+      #gx .gx-plat { flex: none; width: 56px; font-size: 15px; }
+      #gx .gx-store { min-width: 0; padding: 0 11px; gap: 8px; }
+      #gx .gx-fcard { width: 80%; left: -56%; bottom: 2%; }
+    }
+    /* 320: the chat launcher sits clear of the store buttons */
+    @media (max-width: 359px) { body #flash-chat-launcher { width: 48px; height: 48px; padding: 0; right: 12px; bottom: 12px; } }
     @media (min-width: 600px) {
       #gx .gx-wrap { padding: 0 24px; }
-      #gx .gx-grid { max-width: 620px; }
-      #gx .gx-art { --pw: 196px; }
+      #gx .gx-grid { max-width: 620px; margin-inline: auto; }
+      #gx .gx-card { --pw: 190px; padding: 30px 28px 8px; column-gap: 24px; }
+      #gx .gx-mark svg { width: min(100%, 200px); }
+      #gx .gx-jump { display: flex; gap: 10px; margin: 18px 0 0; padding: 0; }
+      #gx .gx-jump a { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 18px; border-radius: 22px;
+        font-size: 15px; font-weight: 600; text-decoration: none; color: #F9F6E5;
+        background: rgb(255 255 255 / .07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+      #gx .gx-jump svg { width: 12px; height: 12px; opacity: .7; }
       #gx .gx-other ul { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
       #gx .gx-o a, [data-gx-os] #gx .gx-o a { border-top: 0; grid-template-columns: 1fr; align-content: start; padding: 8px 0; }
       #gx .gx-o svg { display: none; }
     }
+    @media (min-width: 800px) { #gx { --gx-top: 73px; } }
+
+    /* Side by side: store rows move into each card's left column */
+    @media (min-width: 1024px), (min-width: 700px) and (max-height: 500px) {
+      #gx .gx-grid { max-width: none; grid-template-columns: 1fr 1fr; gap: 28px; }
+      #gx .gx-card { grid-template-areas: "copy stage" "get stage"; grid-template-rows: auto 1fr; }
+      #gx .gx-get { align-self: start; padding-top: 20px; }
+      #gx .gx-row { display: grid; grid-template-columns: 60px minmax(0, 1fr); padding: 9px 0; }
+      #gx .gx-store { min-width: 0; max-width: 220px; }
+      #gx .gx-store .gx-ar { display: none; }
+      #gx .gx-more { padding-top: 10px; }
+    }
     @media (min-width: 1024px) {
-      #gx { --gx-head: 73px; }
-      #gx .gx-hero { padding: 48px 0 30px; }
+      #gx { --gx-head: 73px; --gx-lap: 92px; }
+      #gx .gx-hero { padding-top: calc(var(--gx-top) + 44px); padding-bottom: calc(var(--gx-lap) + 36px); }
       #gx h1 { font-size: 64px; }
       #gx .gx-lede { font-size: 19px; max-width: none; }
-      #gx .gx-grid { max-width: none; grid-template-columns: 1fr 1fr; gap: 28px; }
-      #gx .gx-art { --pw: 212px; height: calc(var(--pw) * 2.071 + 76px); }
-      #gx .gx-copy { left: 34px; top: 38px; width: calc(100% - var(--pw) - 90px); }
-      #gx .gx-mark svg { width: min(100%, 236px); }
-      #gx .gx-card--pos .gx-mark svg { width: min(calc(100% - 56px), 200px); }
-      #gx .gx-tag { font-size: 20px; margin-top: 20px; }
-      #gx .gx-stage { right: 40px; bottom: 44px; }
-      #gx .gx-get { padding: 6px 34px 24px; }
+      #gx .gx-card { --pw: 212px; padding: 38px 40px 0 38px; column-gap: 30px; }
+      #gx .gx-stage { margin-bottom: 56px; }
+      #gx .gx-mark svg { width: min(100%, 216px); }
+      #gx .gx-tag { font-size: 20px; margin-top: 18px; }
+      #gx .gx-coin--cash { left: -46%; bottom: 2%; }
+      #gx .gx-coin--btc { left: -22%; bottom: -8%; }
+      #gx .gx-fcard { width: 57%; left: -54%; bottom: -10%; }
+      #gx .gx-fcard img { transform: rotate(-10deg); }
       #gx .gx-help { margin-top: 40px; padding-bottom: 72px; }
     }
+    @media (min-width: 1024px) and (hover: hover) {
+      #gx .gx-qr { display: flex; align-items: center; gap: 18px; margin: 0; font-size: 14px; line-height: 1.4; color: #C9D7C8; max-width: 300px; text-align: right; }
+      #gx .gx-qr svg { flex: none; width: 140px; height: 140px; padding: 11px; border-radius: 18px; background: #fff;
+        box-shadow: 0 0 0 1px rgb(255 255 255 / .2), 0 14px 30px -14px rgb(0 0 0 / .6); }
+    }
+    @media (min-width: 700px) and (max-height: 500px) {
+      #gx { --gx-lap: 40px; }
+      #gx .gx-hero { padding-top: calc(var(--gx-top) + 14px); padding-bottom: calc(var(--gx-lap) + 14px); }
+      #gx h1 { font-size: 32px; }
+      #gx .gx-lede { font-size: 15px; margin-top: 6px; max-width: none; }
+      #gx .gx-jump { display: none; }
+      #gx .gx-card { --pw: 118px; padding: 18px 20px 0; column-gap: 16px; }
+      #gx .gx-stage { margin-bottom: 26px; }
+      #gx .gx-mark svg { width: min(100%, 118px); }
+      #gx .gx-pos { margin-top: 6px; }
+      #gx .gx-tag { font-size: 15px; margin-top: 8px; }
+      #gx .gx-get { padding-top: 8px; }
+      #gx .gx-row { padding: 6px 0; }
+      #gx .gx-store { height: 42px; }
+      #gx .gx-obj { display: none; }
+    }
 
-    /* Motion: only when scripts are on and the visitor allows it */
-    .gx-motion #gx .gx-hero h1, .gx-motion #gx .gx-lede, .gx-motion #gx .gx-jump { animation: gxUp .8s cubic-bezier(.2, .8, .2, 1) both; }
+    /* Motion: only when scripts are on and the visitor allows it. Transform and opacity only. */
+    .gx-motion #gx .gx-head > *, .gx-motion #gx .gx-qr { animation: gxUp .8s cubic-bezier(.2, .8, .2, 1) both; }
     .gx-motion #gx .gx-lede { animation-delay: .08s; }
     .gx-motion #gx .gx-jump { animation-delay: .16s; }
+    .gx-motion #gx .gx-qr { animation-delay: .24s; }
     @keyframes gxUp { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
-    .gx-motion #gx .gx-phone { transform: translate3d(0, 118%, 0); }
+    .gx-motion #gx .gx-phone { opacity: 0; transform: translate3d(0, 56px, 0); }
     .gx-motion #gx .gx-contact { opacity: 0; }
+    .gx-motion #gx .gx-obj-in { opacity: 0; }
     .gx-motion #gx .gx-copy > * { opacity: 0; transform: translate3d(0, 16px, 0); transition: opacity .7s ease, transform .9s cubic-bezier(.2, .8, .2, 1); }
     .gx-motion #gx .is-in .gx-copy > * { opacity: 1; transform: none; }
-    .gx-motion #gx .is-in .gx-copy > :first-child { transition-delay: .18s; }
-    .gx-motion #gx .is-in .gx-copy > :nth-child(2) { transition-delay: .3s; }
-    .gx-motion #gx .is-in .gx-phone { animation: gxRise 1.6s .32s both; }
-    .gx-motion #gx .is-in .gx-contact { animation: gxLand 1.6s .32s both; }
+    .gx-motion #gx .is-in .gx-copy > :first-child { transition-delay: .1s; }
+    .gx-motion #gx .is-in .gx-copy > :nth-child(2) { transition-delay: .22s; }
+    .gx-motion #gx .is-in .gx-phone { animation: gxRise 1.3s .2s both; }
+    .gx-motion #gx .is-in .gx-contact { animation: gxLand 1.3s .2s both; }
+    .gx-motion #gx .is-in .gx-coin--cash .gx-obj-in { animation: gxDrop 1.15s .95s both; }
+    .gx-motion #gx .is-in .gx-coin--btc .gx-obj-in { animation: gxDrop 1.15s 1.1s both; }
+    .gx-motion #gx .is-in .gx-fcard .gx-obj-in { animation: gxSlide 1.25s .9s both; }
     @keyframes gxRise {
-      0% { transform: translate3d(0, 118%, 0); animation-timing-function: cubic-bezier(.33, .55, .28, 1); }
-      60% { transform: translate3d(0, -2.4%, 0); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-      80% { transform: translate3d(0, .6%, 0); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
-      100% { transform: translate3d(0, 0, 0); } }
+      0% { opacity: 0; transform: translate3d(0, 56px, 0); animation-timing-function: cubic-bezier(.3, .6, .3, 1); }
+      18% { opacity: 1; }
+      62% { opacity: 1; transform: translate3d(0, -6px, 0); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+      82% { transform: translate3d(0, 1.5px, 0); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); } }
     @keyframes gxLand {
-      0%, 30% { opacity: 0; transform: scale(.55, .7); animation-timing-function: cubic-bezier(.2, .75, .35, 1); }
-      60% { opacity: .85; transform: scale(.94, .9); }
-      80% { opacity: 1; transform: scale(1.02, 1.02); }
+      0% { opacity: 0; transform: scale(.6, .7); animation-timing-function: cubic-bezier(.3, .6, .3, 1); }
+      62% { opacity: .9; transform: scale(1.04, 1); }
       100% { opacity: 1; transform: none; } }
+    @keyframes gxDrop {
+      0% { opacity: 0; transform: translate3d(0, -54px, 0) rotate(-24deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+      12% { opacity: 1; }
+      46% { opacity: 1; transform: translate3d(0, 5px, 0) rotate(3deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+      68% { transform: translate3d(0, -5px, 0) rotate(-1deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+      86% { transform: translate3d(0, 1px, 0) rotate(0); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); } }
+    @keyframes gxSlide {
+      0% { opacity: 0; transform: translate3d(42%, 6%, 0) rotate(12deg); animation-timing-function: cubic-bezier(.25, .7, .3, 1); }
+      20% { opacity: 1; }
+      64% { opacity: 1; transform: translate3d(-4%, 0, 0) rotate(-2deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+      84% { transform: translate3d(1%, 0, 0) rotate(.5deg); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0); } }
     @media (prefers-reduced-motion: reduce) { #gx *, #gx *::before, #gx *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
 
-<body class="app-page">
+<body class="app-page home-page ks-redesign">
   <div id="header-placeholder"></div>
   <main id="gx">
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
@@ -271,12 +351,14 @@
 <g id="lgfDarkS"><use href="#lgfP" stroke="#00A06F" stroke-opacity="0.5" stroke-width="84" transform="translate(0 24)" filter="url(#lgfCa)"></use><use href="#lgfB" stroke="#FFD400" stroke-opacity="0.55" stroke-width="70" filter="url(#lgfGl)"></use><use href="#lgfP" stroke="#7F8894" stroke-width="88"></use><use href="#lgfP" stroke="url(#lgfEd)" stroke-width="80"></use><rect x="0" y="56" width="1160" height="410" fill="#6E7782" fill-opacity="0.85" mask="url(#lgfMs)"></rect><g fill="none" stroke-linecap="round" stroke-width="6" stroke="url(#lgfSm)"><path d="M94.53 401.38A31 31 0 0 1 46.22 421.39"></path><path d="M357.53 401.38A31 31 0 0 1 309.22 421.39"></path><path d="M568.53 401.38A31 31 0 0 1 538 427A119 119 0 0 1 469.74 405.48"></path><path d="M656.53 401.38A31 31 0 0 1 608.22 421.39"></path><path d="M989.53 401.38A31 31 0 0 1 941.22 421.39"></path><path d="M1129.53 401.38A31 31 0 0 1 1081.22 421.39"></path></g><use href="#lgfHL" stroke="#9AA3AE" stroke-width="11"></use><use href="#lgfHL" stroke="#FFFFFF" stroke-width="7"></use><use href="#lgfB" stroke="url(#lgfG)" stroke-width="64" transform="translate(-14 10)"></use><use href="#lgfB" stroke="url(#lgfY)" stroke-width="64"></use><use href="#lgfB" stroke="#FFF26E" stroke-width="34"></use><use href="#lgfB" stroke="#FFFDE6" stroke-width="16"></use><rect x="0" y="56" width="1160" height="410" fill="#C98F00" fill-opacity="0.75" mask="url(#lgfMc)"></rect><use href="#lgfHB" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="6"></use></g>
 <g id="lgfDark"><use href="#lgfDarkS"></use><path d="M0 -30Q0 0 30 0Q0 0 0 30Q0 0 -30 0Q0 0 0 -30Z" fill="#FFFFFF" transform="translate(770 170)"></path></g>
       <symbol id="gx-out" viewBox="0 0 16 16"><path d="M5 11L11 5M6.2 5H11v4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="gx-apple" viewBox="0 0 384 512"><path fill="currentColor" d="M318.7 268.3c-1.1-64.1 52.4-94.9 54.7-96.3-29.9-43.7-76.3-49.6-92.7-50.2-39.5-4-77.1 23.2-97.2 23.2-20.1 0-51.3-22.6-84.3-22-43.3.6-83.3 25.2-105.6 64.1-45.2 78.3-11.6 194.3 32.5 257.8 21.5 31 47 65.8 80.6 64.5 32.2-1.3 44.5-20.8 83.5-20.8 39 0 50.1 20.8 84.3 20.1 34.8-.7 56.8-31.6 78.2-62.8 24.6-35.9 34.7-70.6 35.3-72.5-.8-.4-68.1-26.2-69.1-103.1zm-64.7-196.1c17.8-21.6 29.8-51.7 26.5-81.8-25.6 1-56.7 17.1-74.8 38.7-16.4 19.1-30.8 49.6-26.9 78.7 28.4 2.2 57.5-14.5 75.2-35.6z"/></symbol>
       <symbol id="gx-down" viewBox="0 0 16 16"><path d="M4 6.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     </defs></svg>
 
     <div class="gx-hero">
+      <div class="gx-grain" aria-hidden="true"></div>
       <div class="gx-wrap">
-        <div>
+        <div class="gx-head">
           <h1 id="gx-title">Get Flash</h1>
           <p class="gx-lede">The app for your money, and the till for your shop.</p>
           <p class="gx-jump"><a class="no-style" href="#flash">Flash<svg aria-hidden="true"><use href="#gx-down"/></svg></a><a class="no-style" href="#flash-pos">Flash POS<svg aria-hidden="true"><use href="#gx-down"/></svg></a></p>
@@ -285,28 +367,28 @@
       </div>
     </div>
 
-    <div class="gx-wrap">
+    <div class="gx-wrap gx-main">
       <div class="gx-grid">
         <div class="gx-col">
           <article class="gx-card gx-card--flash" id="flash" aria-labelledby="flash-h">
-            <div class="gx-art">
-              <div class="gx-bg"></div>
-              <div class="gx-grain"></div>
-              <div class="gx-copy">
-                <h2 class="gx-mark" id="flash-h"><span class="gx-vh">Flash</span><svg viewBox="0 56 1160 410" aria-hidden="true" focusable="false"><use href="#lgfLight"/></svg></h2>
-                <p class="gx-tag">Send, spend and save from your phone.</p>
-              </div>
-              <div class="gx-stage">
-                <span class="gx-contact" aria-hidden="true"></span>
-                <figure class="gx-phone"><div class="gx-float"><div class="gx-tilt"><div class="gx-dev"><div class="gx-scr">
-                  <img src="/assets/app/get-v1/flash-home-360.webp" srcset="/assets/app/get-v1/flash-home-360.webp 360w, /assets/app/get-v1/flash-home-560.webp 560w" sizes="(min-width: 1024px) 196px, (min-width: 600px) 181px, 39vw" width="360" height="779" fetchpriority="high" decoding="async" alt="The Flash home screen: a balance of J$24,850.00, Send and Receive buttons, a reminder to back up, and three recent payments.">
+            <div class="gx-bg" aria-hidden="true"></div>
+            <div class="gx-grain" aria-hidden="true"></div>
+            <div class="gx-copy">
+              <h2 class="gx-mark" id="flash-h"><span class="gx-vh">Flash</span><svg viewBox="0 56 1160 410" aria-hidden="true" focusable="false"><use href="#lgfLight"/></svg></h2>
+              <p class="gx-tag">Send, spend and save from your phone.</p>
+            </div>
+            <div class="gx-stage">
+              <span class="gx-contact" aria-hidden="true"></span>
+                <span class="gx-obj gx-coin gx-coin--cash" data-depth="-26" aria-hidden="true"><span class="gx-obj-in"><img src="/assets/app/get-v1/coin-cash.webp" width="192" height="192" alt="" decoding="async"></span></span>
+                <span class="gx-obj gx-coin gx-coin--btc" data-depth="-14" aria-hidden="true"><span class="gx-obj-in"><img src="/assets/app/get-v1/coin-btc.webp" width="192" height="192" alt="" decoding="async"></span></span>
+              <figure class="gx-phone"><div class="gx-float"><div class="gx-tilt"><div class="gx-dev"><div class="gx-scr">
+                  <img src="/assets/app/get-v1/flash-home-360.webp" srcset="/assets/app/get-v1/flash-home-360.webp 360w, /assets/app/get-v1/flash-home-560.webp 560w" sizes="(min-width: 1024px) 228px, (min-width: 600px) 190px, 42vw" width="360" height="779" fetchpriority="high" decoding="async" alt="The Flash home screen: a balance of J$24,850.00, Send and Receive buttons, a reminder to back up, and three recent payments.">
                 </div></div></div></div></figure>
-              </div>
             </div>
             <div class="gx-get">
               <ul class="gx-rows">
-                <li class="gx-row gx-row--ios"><span class="gx-plat">iPhone</span><a class="gx-store no-style" href="https://apps.apple.com/jm/app/flash-rewards-payments/id6451129095" target="_blank" rel="noopener noreferrer"><span><span class="gx-vh">Flash on the </span>App Store</span><svg aria-hidden="true"><use href="#gx-out"/></svg></a></li>
-                <li class="gx-row gx-row--and"><span class="gx-plat">Android</span><a class="gx-store no-style" href="https://play.google.com/store/apps/details?id=com.lnflash" target="_blank" rel="noopener noreferrer"><span><span class="gx-vh">Flash on </span>Google Play</span><svg aria-hidden="true"><use href="#gx-out"/></svg></a></li>
+                <li class="gx-row gx-row--ios"><span class="gx-plat">iPhone</span><a class="gx-store no-style" href="https://apps.apple.com/jm/app/flash-rewards-payments/id6451129095" target="_blank" rel="noopener noreferrer"><svg class="gx-sm" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#gx-apple"/></svg><span class="gx-lab"><span class="gx-vh">Flash on the </span>App Store</span><svg class="gx-ar" aria-hidden="true"><use href="#gx-out"/></svg></a></li>
+                <li class="gx-row gx-row--and"><span class="gx-plat">Android</span><a class="gx-store no-style" href="https://play.google.com/store/apps/details?id=com.lnflash" target="_blank" rel="noopener noreferrer"><img class="gx-sm" src="/assets/homepage/kingston-v1/media/play-store-mark.png" width="32" height="32" alt="" decoding="async"><span class="gx-lab"><span class="gx-vh">Flash on </span>Google Play</span><svg class="gx-ar" aria-hidden="true"><use href="#gx-out"/></svg></a></li>
               </ul>
             </div>
           </article>
@@ -323,24 +405,23 @@
 
         <div class="gx-col">
           <article class="gx-card gx-card--pos" id="flash-pos" aria-labelledby="pos-h">
-            <div class="gx-art">
-              <div class="gx-bg"></div>
-              <div class="gx-grain"></div>
-              <div class="gx-copy">
-                <h2 class="gx-mark" id="pos-h"><span class="gx-vh">Flash </span><svg viewBox="0 56 1160 410" aria-hidden="true" focusable="false"><use href="#lgfDark"/></svg><span class="gx-pos">POS</span></h2>
-                <p class="gx-tag">Take Bitcoin payments at your counter.</p>
-              </div>
-              <div class="gx-stage">
-                <span class="gx-contact" aria-hidden="true"></span>
-                <figure class="gx-phone"><div class="gx-float"><div class="gx-tilt"><div class="gx-dev"><div class="gx-scr">
-                  <img src="/assets/app/get-v1/pos-keypad-360.webp" srcset="/assets/app/get-v1/pos-keypad-360.webp 360w, /assets/app/get-v1/pos-keypad-560.webp 560w" sizes="(min-width: 1024px) 196px, (min-width: 600px) 181px, 39vw" width="360" height="779" loading="lazy" decoding="async" alt="The Flash POS keypad: a sale of J$ 850 for the shop marcia, the number pad, and more ways to pay.">
+            <div class="gx-bg" aria-hidden="true"></div>
+            <div class="gx-grain" aria-hidden="true"></div>
+            <div class="gx-copy">
+              <h2 class="gx-mark" id="pos-h"><span class="gx-vh">Flash </span><svg viewBox="0 56 1160 410" aria-hidden="true" focusable="false"><use href="#lgfDark"/></svg><span class="gx-pos">POS</span></h2>
+              <p class="gx-tag">Take Bitcoin payments at your counter.</p>
+            </div>
+            <div class="gx-stage">
+              <span class="gx-contact" aria-hidden="true"></span>
+                <span class="gx-obj gx-fcard" data-depth="20" aria-hidden="true"><span class="gx-obj-in"><img src="/assets/app/get-v1/flash-card-420.webp" width="420" height="265" alt="" decoding="async"></span></span>
+              <figure class="gx-phone"><div class="gx-float"><div class="gx-tilt"><div class="gx-dev"><div class="gx-scr">
+                  <img src="/assets/app/get-v1/pos-keypad-360.webp" srcset="/assets/app/get-v1/pos-keypad-360.webp 360w, /assets/app/get-v1/pos-keypad-560.webp 560w" sizes="(min-width: 1024px) 228px, (min-width: 600px) 190px, 42vw" width="360" height="779" loading="lazy" decoding="async" alt="The Flash POS keypad: a sale of J$ 850 for the shop marcia, the number pad, and more ways to pay.">
                 </div></div></div></div></figure>
-              </div>
             </div>
             <div class="gx-get">
               <ul class="gx-rows">
-                <li class="gx-row gx-row--ios"><span class="gx-plat">iPhone</span><a class="gx-store no-style" href="https://apps.apple.com/us/app/flash-pos/id6751569553" target="_blank" rel="noopener noreferrer"><span><span class="gx-vh">Flash POS on the </span>App Store</span><svg aria-hidden="true"><use href="#gx-out"/></svg></a></li>
-                <li class="gx-row gx-row--and"><span class="gx-plat">Android</span><a class="gx-store no-style" href="https://play.google.com/store/apps/details?id=com.flash_pos" target="_blank" rel="noopener noreferrer"><span><span class="gx-vh">Flash POS on </span>Google Play</span><svg aria-hidden="true"><use href="#gx-out"/></svg></a></li>
+                <li class="gx-row gx-row--ios"><span class="gx-plat">iPhone</span><a class="gx-store no-style" href="https://apps.apple.com/us/app/flash-pos/id6751569553" target="_blank" rel="noopener noreferrer"><svg class="gx-sm" viewBox="0 0 384 512" aria-hidden="true" focusable="false"><use href="#gx-apple"/></svg><span class="gx-lab"><span class="gx-vh">Flash POS on the </span>App Store</span><svg class="gx-ar" aria-hidden="true"><use href="#gx-out"/></svg></a></li>
+                <li class="gx-row gx-row--and"><span class="gx-plat">Android</span><a class="gx-store no-style" href="https://play.google.com/store/apps/details?id=com.flash_pos" target="_blank" rel="noopener noreferrer"><img class="gx-sm" src="/assets/homepage/kingston-v1/media/play-store-mark.png" width="32" height="32" alt="" decoding="async"><span class="gx-lab"><span class="gx-vh">Flash POS on </span>Google Play</span><svg class="gx-ar" aria-hidden="true"><use href="#gx-out"/></svg></a></li>
               </ul>
               <a class="gx-more no-style" href="/merchants.html"><span>See how Flash POS works</span><svg width="14" height="14" aria-hidden="true"><use href="#gx-out"/></svg></a>
             </div>
@@ -519,7 +600,7 @@
     })();
   </script>
   <script>
-    /* Get Flash motion: phones rise when their card comes into view, a small scroll parallax, and a pointer tilt on desktops.
+    /* Get Flash motion: each card's phone rises and its object lands just after, a layered scroll parallax, and a pointer tilt on desktops.
        Transforms only; positions are measured on load and resize, never per frame. */
     (function () {
       var root = document.documentElement;
@@ -535,37 +616,42 @@
         card.dataset.gxGo = '1';
         var img = card.querySelector('.gx-scr img'), done = false;
         function go() { if (done) return; done = true; requestAnimationFrame(function () { card.classList.add('is-in'); }); }
-        if (img) { img.loading = 'eager'; }
+        [].forEach.call(card.querySelectorAll('img'), function (i) { i.loading = 'eager'; });
         if (img && img.decode) img.decode().then(go, go); else go();
-        setTimeout(go, 2200);
+        setTimeout(go, 1800);
       }
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting) { reveal(e.target); io.unobserve(e.target); } });
-      }, { threshold: 0.22 });
+      }, { rootMargin: '0px 0px 20% 0px', threshold: 0 });
       cards.forEach(function (c) { io.observe(c); });
 
       var items = cards.map(function (c) {
-        return { art: c.querySelector('.gx-art'), bg: c.querySelector('.gx-bg'), mk: c.querySelector('.gx-copy'),
-          fl: c.querySelector('.gx-float'), tl: c.querySelector('.gx-tilt'), top: 0, h: 0, tx: 0, ty: 0, cx: 0, cy: 0, r: null, live: false };
+        return { card: c, bg: c.querySelector('.gx-bg'), mk: c.querySelector('.gx-copy'), fl: c.querySelector('.gx-float'), tl: c.querySelector('.gx-tilt'),
+          objs: [].slice.call(c.querySelectorAll('.gx-obj')).map(function (o) { return { el: o, d: parseFloat(o.getAttribute('data-depth')) || 0 }; }),
+          top: 0, h: 0, p: 0, tx: 0, ty: 0, cx: 0, cy: 0, r: null, live: false };
       });
       var vh = window.innerHeight, ticking = false;
       function measure() {
         var y = window.pageYOffset;
         vh = window.innerHeight;
-        items.forEach(function (it) { var r = it.art.getBoundingClientRect(); it.top = r.top + y; it.h = r.height; });
+        items.forEach(function (it) { var r = it.card.getBoundingClientRect(); it.top = r.top + y; it.h = r.height; });
         frame();
       }
-      function px(v) { return 'translate3d(0,' + v.toFixed(2) + 'px,0)'; }
+      function px(x, y) { return 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0)'; }
+      function objs(it) {
+        it.objs.forEach(function (o) { o.el.style.transform = px(it.cx * o.d * -.5, it.p * o.d + it.cy * o.d * .3); });
+      }
       function frame() {
         ticking = false;
         var y = window.pageYOffset;
         items.forEach(function (it) {
           var p = (it.top + it.h / 2 - (y + vh / 2)) / vh;
           if (p < -1.3 || p > 1.3) return;
-          p = Math.max(-1, Math.min(1, p));
-          it.bg.style.transform = px(p * -20);
-          it.mk.style.transform = px(p * -8);
-          it.fl.style.transform = px(p * 12);
+          it.p = Math.max(-1, Math.min(1, p));
+          it.bg.style.transform = px(0, it.p * -20);
+          it.mk.style.transform = px(0, it.p * -6);
+          it.fl.style.transform = px(0, it.p * 10);
+          objs(it);
         });
       }
       window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }, { passive: true });
@@ -578,19 +664,19 @@
       if (!fine) return;
       function step(it) {
         it.cx += (it.tx - it.cx) * 0.12; it.cy += (it.ty - it.cy) * 0.12;
-        it.tl.style.transform = 'perspective(900px) rotateX(' + it.cy.toFixed(3) + 'deg) rotateY(' + it.cx.toFixed(3) + 'deg)';
-        if (Math.abs(it.tx - it.cx) > 0.01 || Math.abs(it.ty - it.cy) > 0.01) requestAnimationFrame(function () { step(it); });
+        it.tl.style.transform = 'perspective(900px) rotateX(' + (it.cy * -4).toFixed(3) + 'deg) rotateY(' + (it.cx * 6).toFixed(3) + 'deg)';
+        objs(it);
+        if (Math.abs(it.tx - it.cx) > 0.002 || Math.abs(it.ty - it.cy) > 0.002) requestAnimationFrame(function () { step(it); });
         else it.live = false;
       }
       function kick(it) { if (!it.live) { it.live = true; requestAnimationFrame(function () { step(it); }); } }
       items.forEach(function (it) {
-        it.art.addEventListener('pointerenter', function () { it.r = it.art.getBoundingClientRect(); });
-        it.art.addEventListener('pointermove', function (e) {
-          if (!it.r) it.r = it.art.getBoundingClientRect();
-          var x = (e.clientX - it.r.left) / it.r.width * 2 - 1, yy = (e.clientY - it.r.top) / it.r.height * 2 - 1;
-          it.tx = x * 6; it.ty = yy * -4; kick(it);
+        it.card.addEventListener('pointerenter', function () { it.r = it.card.getBoundingClientRect(); });
+        it.card.addEventListener('pointermove', function (e) {
+          if (!it.r) it.r = it.card.getBoundingClientRect();
+          it.tx = (e.clientX - it.r.left) / it.r.width * 2 - 1; it.ty = (e.clientY - it.r.top) / it.r.height * 2 - 1; kick(it);
         });
-        it.art.addEventListener('pointerleave', function () { it.r = null; it.tx = 0; it.ty = 0; kick(it); });
+        it.card.addEventListener('pointerleave', function () { it.r = null; it.tx = 0; it.ty = 0; kick(it); });
       });
       window.addEventListener('scroll', function () { items.forEach(function (it) { it.r = null; }); }, { passive: true });
     })();
