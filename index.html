@@ -9,9 +9,9 @@
   <title>Flash | Built in the Caribbean. Open to the World.</title>
   <meta name="title" content="Flash | Built in the Caribbean. Open to the World.">
   <meta name="description"
-    content="Flash gives you your own US or EUR account to get paid from anywhere, and the freedom to move your money any way you want. Built in the Caribbean, open to the world.">
+    content="Flash gives you your own US virtual account to get paid from anywhere, and the freedom to move your money any way you want. Built in the Caribbean, open to the world.">
   <meta name="keywords"
-    content="get paid from anywhere, US or EUR account, send money home, move money globally, Bitcoin payments, Flash wallet, Caribbean fintech">
+    content="get paid from anywhere, US virtual account, send money home, move money globally, Bitcoin payments, Flash wallet, Caribbean fintech">
   <meta name="author" content="Flash">
 
   <!-- Open Graph / Facebook -->
@@ -20,7 +20,7 @@
   <meta property="og:url" content="https://getflash.io/">
   <meta property="og:title" content="Flash | Built in the Caribbean. Open to the World.">
   <meta property="og:description"
-    content="Get paid from anywhere with your own US or EUR account, and move your money any way you want. Built in the Caribbean, open to the world.">
+    content="Get paid from anywhere with your own US virtual account, and move your money any way you want. Built in the Caribbean, open to the world.">
   <meta property="og:image" content="https://getflash.io/assets/img/download-og-image-small.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="800">
@@ -31,7 +31,7 @@
   <meta property="twitter:url" content="https://getflash.io/">
   <meta property="twitter:title" content="Flash | Built in the Caribbean. Open to the World.">
   <meta property="twitter:description"
-    content="Get paid from anywhere with your own US or EUR account, and move your money any way you want.">
+    content="Get paid from anywhere with your own US virtual account, and move your money any way you want.">
   <meta property="twitter:image" content="https://getflash.io/assets/img/download-og-image-small.png">
   <meta name="twitter:site" content="@LNFlash">
 
@@ -55,131 +55,42 @@
 
   <!-- Dark Mode Init (must load before body renders to prevent flicker) -->
   <script src="js/core/dark-mode-init.js"></script>
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 </head>
 
-<body class="home-page">
+<body class="home-page ks-redesign">
 
   <!-- Header Component (loaded dynamically) -->
   <div id="header-placeholder"></div>
 
   <main>
+    <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+      <symbol id="flash-diagonal-arrow" viewBox="0 0 16 16">
+        <path d="M3 13 13 3M4 3h9v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+    </svg>
 
     <!-- ① HERO ──────────────────────────────────────────────── -->
-    <section id="pg-hero" class="home-section">
-      <!-- Lightning strike canvas -->
-      <canvas id="lightning-storm" aria-hidden="true"></canvas>
-      <!-- Background -->
-      <div class="hero-bg" aria-hidden="true"></div>
+    <section id="ks-hero"><div class="ks-grid"><div class="ks-intro"><h1><span class="hero-line"><span>Get paid.</span></span> <span class="hero-line"><span>Keep it.</span></span> <span class="hero-line"><em>Move it.</em></span></h1><a class="ks-download" href="/app">Download Flash <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a></div><figure class="ks-film" id="kingston-film">
+<div class="ks-frame">
+<video width="1280" height="720" controls playsinline preload="none" poster="/assets/homepage/kingston-v1/media/cover.jpg" aria-label="A poster for Miami, a 29-second Flash film"><source src="/assets/homepage/kingston-v1/media/kingston.mp4" type="video/mp4"><track kind="captions" srclang="en" label="English" src="/assets/homepage/kingston-v1/media/kingston.vtt"></video>
+<button type="button" class="ks-play" hidden aria-label="Play A poster for Miami with sound"><span class="ks-playpill"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg> Watch film <span class="ks-duration">0:29</span></span></button>
+</div>
+</figure></div></section><!-- /HERO -->
 
-      <div class="hero-body">
-        <div class="hero-wrap">
-          <!-- Left: Copy -->
-          <div class="hero-left">
-            <!-- First-mover mark — no pill, just warmth -->
-            <div class="hero-badge">
-              <span class="hero-badge-flag">🌍</span>
-              <span class="hero-badge-text">Built in the Caribbean. Open to the world.</span>
-            </div>
-
-            <h1 class="hero-h1">
-              Get paid.<br>
-              Keep it.<br>
-              <em>Move it.</em>
-            </h1>
-
-            <p class="hero-sub">
-              Your own US or EUR account. Get paid from anywhere, then move your money any way you want.
-            </p>
-
-            <div class="hero-actions">
-              <a href="/app" class="btn-primary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  aria-hidden="true">
-                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                </svg>
-                Download Flash for Free
-              </a>
-              <a href="/blog/post-5.html" class="btn-secondary">
-                See what's new
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  aria-hidden="true">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
-              </a>
-            </div>
-
-            <!-- Trust strip -->
-            <div class="hero-trust-strip">
-              <span class="hero-trust-item">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  aria-hidden="true">
-                  <rect x="3" y="11" width="18" height="11" rx="2" />
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
-                Your own US or EUR account
-              </span>
-              <span class="hero-trust-item">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  aria-hidden="true">
-                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                </svg>
-                Free to send
-              </span>
-              <span class="hero-trust-item">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  aria-hidden="true">
-                  <path
-                    d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
-                </svg>
-                Your keys, your Bitcoin
-              </span>
-            </div>
-
-            <!-- Social proof -->
-            <div class="hero-social-proof">
-              <div class="hero-stat">
-                <span class="hero-stat-number">0%</span>
-                <span class="hero-stat-label">Transfer fee</span>
-              </div>
-              <div class="hero-stat-divider"></div>
-              <div class="hero-stat">
-                <span class="hero-stat-number">&lt;3s</span>
-                <span class="hero-stat-label">Transfer speed</span>
-              </div>
-              <div class="hero-stat-divider"></div>
-              <div class="hero-stat">
-                <span class="hero-stat-number">12,700+</span>
-                <span class="hero-stat-label">Bitcoin merchants</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Right: Phone -->
-          <div class="hero-right" aria-hidden="true">
-            <div class="hero-phone-wrap">
-              <div class="hero-phone-glow"></div>
-              <img src="assets/img/site-hero.png" alt="The Flash app" class="hero-phone" loading="eager" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- /HERO -->
-
-    <!-- ② US & EUR ACCOUNTS ─────────────────────────────────── -->
+    <!-- ② US VIRTUAL ACCOUNTS ─────────────────────────────────── -->
     <section id="pg-accounts" class="home-section">
       <div class="home-wrap">
 
         <div class="accounts-inner">
           <!-- Left: Copy -->
           <div class="accounts-left" data-reveal>
-            <p class="section-eyebrow">US &amp; EUR Accounts</p>
-            <h2 class="section-title">Get paid from anywhere</h2>
-            <p class="section-subtitle">Your own US or EUR account number, right in Flash. Share your details and
-              anyone can pay you like a local bank: clients, employers, or family sending money home.</p>
+            <p class="section-eyebrow">US Virtual Accounts</p>
+            <h2 class="section-title">How the payment reaches you</h2>
+            <p class="section-subtitle">Share your US virtual account details with a client abroad. They pay from their bank. When the money arrives, you can spend from your Flash wallet.</p>
             <ul class="accounts-features">
-              <li>Your own US or EUR account number</li>
+              <li>Your own US virtual account number</li>
               <li>No US address or bank branch needed</li>
               <li>Get paid by clients, employers, or family</li>
             </ul>
@@ -203,7 +114,7 @@
               <div class="account-card-divider"></div>
 
               <div class="account-card-footer">
-                <span class="account-currency">USD Account</span>
+                <span class="account-currency">USD</span>
                 <span class="account-badge">Active</span>
               </div>
             </div>
@@ -211,9 +122,9 @@
         </div>
 
         <!-- CTA band -->
-        <div class="accounts-cta" data-reveal>
-          <h2 class="accounts-cta-title">Move money like it's 2026.</h2>
-          <p class="accounts-cta-sub">Join the growing community using Flash around the world.</p>
+        <div class="accounts-cta" id="download-flash" data-reveal><div class="app-art" aria-hidden="true"><img src="/assets/homepage/kingston-v1/media/flash-app-tile.webp" width="160" height="160" alt=""></div>
+          <h2 class="accounts-cta-title">Get Flash on your phone.</h2>
+          <p class="accounts-cta-sub">Free on iOS and Android.</p>
           <div class="accounts-cta-actions">
             <a href="https://apps.apple.com/jm/app/flash-send-spend-and-save/id6451129095" class="store-btn"
               target="_blank" rel="noopener">
@@ -221,216 +132,27 @@
                 <path fill="currentColor"
                   d="M318.7 268.3c-1.1-64.1 52.4-94.9 54.7-96.3-29.9-43.7-76.3-49.6-92.7-50.2-39.5-4-77.1 23.2-97.2 23.2-20.1 0-51.3-22.6-84.3-22-43.3.6-83.3 25.2-105.6 64.1-45.2 78.3-11.6 194.3 32.5 257.8 21.5 31 47 65.8 80.6 64.5 32.2-1.3 44.5-20.8 83.5-20.8 39 0 50.1 20.8 84.3 20.1 34.8-.7 56.8-31.6 78.2-62.8 24.6-35.9 34.7-70.6 35.3-72.5-.8-.4-68.1-26.2-69.1-103.1zm-64.7-196.1c17.8-21.6 29.8-51.7 26.5-81.8-25.6 1-56.7 17.1-74.8 38.7-16.4 19.1-30.8 49.6-26.9 78.7 28.4 2.2 57.5-14.5 75.2-35.6z" />
               </svg>
-              Download on iOS
+              <span class="store-type"><small>Download on the</small><strong>App Store</strong></span>
             </a>
             <a href="https://play.google.com/store/apps/details?id=com.lnflash" class="store-btn" target="_blank"
               rel="noopener">
-              <svg viewBox="0 0 512 512" aria-hidden="true">
-                <path fill="currentColor"
-                  d="M325.3 234.3 104.3 102c-13.3-8-28.3-1.4-28.3 14v280c0 15.5 15 22 28.3 14l221-132.3c12.3-7.4 12.4-20.5 0-27.4z" />
-              </svg>
-              Get it on Google Play
+              <img src="/assets/homepage/kingston-v1/media/play-store-mark.png" width="32" height="32" alt="">
+              <span class="store-type"><small>Get it on</small><strong>Google Play</strong></span>
             </a>
           </div>
         </div>
 
       </div>
     </section>
-    <!-- /US & EUR ACCOUNTS -->
+    <!-- /US VIRTUAL ACCOUNTS -->
 
     <!-- ③ THREE WAYS ─────────────────────────────────────────── -->
-    <section id="pg-ways" class="home-section">
-      <div class="home-wrap">
-
-        <div class="ways-header" data-reveal>
-          <p class="section-eyebrow">One App</p>
-          <h2 class="section-title">Everything your<br>money should do</h2>
-          <p class="section-subtitle">Get paid from anywhere, send money home, and move your money any way you want.
-            All in one app.</p>
-        </div>
-
-        <div class="ways-grid">
-
-          <!-- Card 1: Send Money -->
-          <div class="way-card way-send" data-reveal data-reveal-delay="1">
-            <div class="way-icon way-icon--send">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
-            </div>
-            <p class="way-number">01 / Send</p>
-            <h3 class="way-title">Send Money Home</h3>
-            <div class="way-stat-highlight">
-              <span class="way-stat-num">$0</span>
-              <span class="way-stat-label">Flash transfer fee. Always.</span>
-            </div>
-            <p class="way-desc">Transfer money home in seconds, not days. Top up from your bank or card, send
-              instantly, and let family cash out to their bank or spend free at a Flash merchant. Simple from start to
-              finish.</p>
-            <ul class="way-features">
-              <li>Top up from your bank or debit card</li>
-              <li>Flash transfer fee: always zero</li>
-              <li>Arrives in seconds, not days</li>
-              <li>Cash out to a local bank account</li>
-            </ul>
-            <a href="#pg-remittance" class="btn-soft">
-              See how it works
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </a>
-          </div>
-
-          <!-- Card 2: Spend & Earn -->
-          <div class="way-card" data-reveal data-reveal-delay="2">
-            <div class="way-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                stroke-linejoin="round" aria-hidden="true">
-                <rect x="2" y="5" width="20" height="14" rx="2" />
-                <path d="M2 10h20" />
-              </svg>
-            </div>
-            <p class="way-number">02 / Move</p>
-            <h3 class="way-title">Move your money any way</h3>
-            <p class="way-desc">When it's time to take your money out, the choice is yours. A bank account, another
-              Flash wallet, or Bitcoin. However suits you.</p>
-            <ul class="way-features">
-              <li>Cash out to a US, EUR, or local bank</li>
-              <li>Send to another Flash wallet, free</li>
-              <li>Withdraw over Lightning or on-chain Bitcoin</li>
-              <li>Spend anywhere Bitcoin is accepted</li>
-            </ul>
-            <a href="#pg-remittance" class="btn-soft">
-              See how it works
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                aria-hidden="true">
-                <line x1="5" y1="12" x2="19" y2="12" />
-                <polyline points="12 5 19 12 12 19" />
-              </svg>
-            </a>
-          </div>
-
-        </div>
-      </div>
-    </section>
+    
     <!-- /THREE WAYS -->
 
 
     <!-- ③ REMITTANCE ─────────────────────────────────────────── -->
-    <section id="pg-remittance" class="home-section">
-      <div class="home-wrap">
-
-        <div class="remittance-grid">
-
-          <!-- Left: Copy + fee table -->
-          <div class="remittance-left" data-reveal>
-            <p class="section-eyebrow">Send Money Home</p>
-            <h2 class="section-title">Transparent<br>fee breakdown.</h2>
-            <p class="section-subtitle" style="margin-bottom: 36px;">
-              Fund your wallet from your bank or card, send it home in seconds, and your family cashes out to a local
-              bank for 2%, or spends it free at a Flash merchant. Bitcoin runs it all in the background, so you never
-              have to think about it.
-            </p>
-
-            <!-- Fee comparison table -->
-            <div class="fee-table">
-              <div class="fee-row is-highlight">
-                <div class="fee-row-label">
-                  <strong>⚡ Flash transfer fee</strong>
-                  Lightning Network, instant
-                </div>
-                <div class="fee-row-value is-green">Free</div>
-              </div>
-              <div class="fee-row">
-                <div class="fee-row-label">
-                  <strong>Flash cash-out to local bank</strong>
-                  Flash fee to convert to local currency and deposit
-                </div>
-                <div class="fee-row-value" style="color:var(--orange);">2%</div>
-              </div>
-              <div class="fee-row">
-                <div class="fee-row-label">
-                  <strong>Spend at Flash merchant</strong>
-                  No cash-out needed, zero conversion cost
-                </div>
-                <div class="fee-row-value is-green">Free</div>
-              </div>
-            </div>
-
-            <div class="remittance-callout">
-              <p>When your family spends Flash at a local merchant, <strong>sending money home is completely
-                  free</strong>. No on-ramp, no cash-out, no conversion. That's why every new Flash merchant makes
-                sending money home cheaper for the people who spend there.</p>
-            </div>
-          </div>
-
-          <!-- Right: Flow diagram -->
-          <div class="remittance-right">
-            <div class="remittance-visual-card" data-reveal data-reveal-delay="1">
-              <h4>How sending money home works</h4>
-              <div class="flow-steps">
-
-                <div class="flow-step">
-                  <div class="flow-dot">1</div>
-                  <div class="flow-content">
-                    <strong>Fund your wallet</strong>
-                    <span>Top up from your bank account or debit card.</span>
-                    <div class="flow-cost is-free">No exchange required</div>
-                  </div>
-                </div>
-
-                <div class="flow-step">
-                  <div class="flow-dot is-green">⚡</div>
-                  <div class="flow-content">
-                    <strong>Send it home</strong>
-                    <span>Send to any Flash user. Money arrives in seconds, and Flash charges nothing.</span>
-                    <div class="flow-cost is-free">Flash fee: zero</div>
-                  </div>
-                </div>
-
-                <div class="flow-step">
-                  <div class="flow-dot">3a</div>
-                  <div class="flow-content">
-                    <strong>Option A: Spend at Flash merchant</strong>
-                    <span>Groceries, restaurants, shops. Tap to pay. No conversion needed.</span>
-                    <div class="flow-cost is-free">Total cost: zero</div>
-                  </div>
-                </div>
-
-                <div class="flow-step">
-                  <div class="flow-dot">3b</div>
-                  <div class="flow-content">
-                    <strong>Option B: Cash out to bank</strong>
-                    <span>Flash converts to your local currency and deposits to your local bank account.</span>
-                    <div class="flow-cost is-third-party">2% Flash cash-out fee</div>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-
-            <div
-              style="background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 20px 24px; display: flex; gap: 16px; align-items: flex-start;">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="2"
-                style="flex-shrink:0;margin-top:2px" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-              <p style="font-size:13px;color:var(--text-2);line-height:1.6;">
-                Other services charge 5–7% on a $200 transfer, roughly J$1,800. Flash's transfer fee is zero. Cash-out
-                to bank is 2%. Spend at a Flash merchant and pay nothing at all.
-              </p>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </section>
+    
     <!-- /REMITTANCE -->
 
 
@@ -442,84 +164,53 @@
 
     <!-- ⑦ CLOSING STRIP — merged merchant CTA + contact ──────── -->
     <!-- FOR DEVELOPERS -->
-    <section id="pg-developers" class="home-section-sm"
-      style="background: var(--bg); border-top: 1px solid var(--border);">
-      <div class="home-wrap" style="max-width: 860px; text-align: center;">
-        <p class="section-eyebrow">For Developers</p>
-        <h2 class="section-title">Build on Flash</h2>
-        <p class="section-subtitle" style="margin: 0 auto 32px; max-width: 640px;">
-          Flash now offers enhanced API key access. Create scoped, rate-limited keys to move money, read balances, and
-          build payments right into your own apps, then manage them all from the developer console.
-        </p>
-        <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-          <a href="https://console.flashapp.me" target="_blank" rel="noopener noreferrer" class="btn-primary">
-            Open the API console
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-              aria-hidden="true">
-              <line x1="5" y1="12" x2="19" y2="12" />
-              <polyline points="12 5 19 12 12 19" />
-            </svg>
-          </a>
-          <a href="https://docs.flashapp.me" target="_blank" rel="noopener noreferrer" class="btn-soft">Read the docs</a>
-        </div>
-      </div>
-    </section>
+    <section id="pg-developers" class="dev-panel">
+  <div class="dev-inner">
+    <div class="dev-intro">
+      <p class="section-eyebrow">For Developers</p>
+      <h2 class="section-title">Build on Flash</h2>
+      <p>Use scoped API keys to read balances and build payments.</p>
+      <a class="dev-docs" href="https://docs.flashapp.me" target="_blank" rel="noopener noreferrer">Developer API docs <svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></a>
+    </div>
+    <div class="dev-terminal" aria-label="GraphQL wallet query example">
+      <div class="dev-bar"><span><i aria-hidden="true"></i> GraphQL · Example</span><button type="button" class="dev-run" hidden>Run example <span aria-hidden="true">↵</span></button></div>
+      <div class="dev-code"><code><span class="dev-method">POST</span> /graphql</code><code class="dev-query">query { me { defaultAccount {
+  wallets { walletCurrency }
+} } }</code></div>
+      <div class="dev-result"><code><span aria-hidden="true">↳ </span>Wallets: USD, BTC</code></div>
+      <a class="dev-console" href="https://console.flashapp.me" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">›_</span> Open the API console <b aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></b></a>
+    </div>
+  </div>
+</section>
+
     <!-- /FOR DEVELOPERS -->
 
 
-    <section id="pg-contact-strip" class="home-section-sm"
-      style="background: var(--surface-1); border-top: 1px solid var(--border);">
-      <div class="home-wrap">
-        <div style="display:flex; flex-direction:column; gap:32px;">
-
-          <!-- Merchant row -->
-          <div class="merchants-cta-row">
-            <div class="merchants-cta-text">
-              <h3>Ready to accept Flash at your business?</h3>
-              <p>Join merchants across the Caribbean accepting Bitcoin payments. Setup is free, takes under 30 minutes,
-                and requires no hardware.</p>
-            </div>
-            <div style="display:flex;gap:12px;flex-shrink:0;flex-wrap:wrap;">
-              <a href="/app" target="_blank" rel="noopener noreferrer" class="btn-primary">Get
-                Flash POS</a>
-              <a href="/map" class="btn-secondary">See merchant map</a>
-            </div>
-          </div>
-
-          <hr style="border:none; border-top:1px solid var(--border); margin:0;">
-
-          <!-- Contact row -->
-          <div class="contact-strip-inner">
-            <div class="contact-strip-text">
-              <h3>Questions? We're here.</h3>
-              <p>Reach the Flash team directly. We reply fast.</p>
-            </div>
-            <div class="contact-strip-actions">
-              <a href="mailto:support@getflash.io" class="btn-primary">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  aria-hidden="true">
-                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                  <polyline points="22,6 12,13 2,6" />
-                </svg>
-                Email us
-              </a>
-              <a href="https://wa.flashapp.me" target="_blank" rel="noopener noreferrer"
-                class="btn-secondary">WhatsApp</a>
-              <a href="https://docs.flashapp.me" target="_blank" rel="noopener noreferrer"
-                class="btn-soft contact-dev-link">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                  aria-hidden="true">
-                  <polyline points="16 18 22 12 16 6" />
-                  <polyline points="8 6 2 12 8 18" />
-                </svg>
-                Developer API
-              </a>
-            </div>
-          </div>
-
+    <section id="pg-contact-strip" class="home-section-sm">
+  <div class="home-wrap">
+    <article class="merchant-card">
+      <div class="merchant-copy">
+        <h3>Ready to accept Flash at your business?</h3>
+        <p>Accept Bitcoin payments with Flash POS. Set up for free in under 30 minutes using the phone you already have.</p>
+        <div class="merchant-actions">
+          <a class="ks-download" href="/merchants.html">See how Flash POS works <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a>
+          <a class="merchant-map" href="/map">See merchant map <svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.15em"><path d="M2 8h12m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         </div>
       </div>
-    </section>
+      <div class="merchant-scene"><img src="/assets/homepage/kingston-v1/media/merchant-counter.webp" width="960" height="540" loading="lazy" alt="A Kingston merchant holds out his phone for a customer to scan at the counter."></div>
+    </article>
+    <div class="support-row">
+      <div><h3>Questions? We’re here.</h3><p>Talk to the Flash team.</p></div>
+      <div class="support-options">
+        <button type="button" class="support-chat" hidden><span class="chat-glyph" aria-hidden="true"></span>Chat with us</button>
+        <a href="mailto:support@getflash.io">Email us</a>
+        <a href="https://wa.flashapp.me" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      </div>
+      <p id="support-status" role="status"></p>
+    </div>
+  </div>
+</section>
+
     <!-- /CONTACT STRIP -->
 
   </main>
@@ -546,7 +237,7 @@
   <script src="js/modules/animations.js"></script>
   <script src="js/modules/btcTracker.js"></script>
 
-  <!-- Chatwoot -->
+  <!-- Flash support -->
   <style>
     /* Hide Chatwoot's default bubble — Flash custom launcher replaces it */
     .woot--bubble-holder,
@@ -640,67 +331,18 @@
     }
   </style>
 
-  <button id="flash-chat-launcher" aria-label="Chat with Flash support" title="Need help? Chat with us">
+  <button hidden data-host="https://support.getflash.io" data-inbox="8J2iDCw5f6dgxGa1UFvP1aww" id="flash-chat-launcher" aria-label="Chat with Flash support" title="Need help? Chat with us">
     <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="white" />
     </svg>
     <span id="flash-chat-badge" role="status" aria-live="polite" aria-atomic="true"></span>
   </button>
 
-  <script>
-    window.chatwootSettings = { "position": "right", "type": "standard", "launcherTitle": "" };
-    (function (d, t) {
-      var BASE_URL = "https://support.getflash.io/";
-      var g = d.createElement(t), s = d.getElementsByTagName(t)[0];
-      g.src = BASE_URL + "/packs/js/sdk.js";
-      g.async = true;
-      s.parentNode.insertBefore(g, s);
-      g.onload = function () {
-        window.chatwootSDK.run({
-          websiteToken: '8J2iDCw5f6dgxGa1UFvP1aww',
-          baseUrl: BASE_URL
-        })
-      }
-    })(document, "script");
-
-    (function () {
-      var btn = document.getElementById('flash-chat-launcher');
-      var badge = document.getElementById('flash-chat-badge');
-
-      if (!btn) return;
-
-      // Toggle Chatwoot on click
-      btn.addEventListener('click', function () {
-        if (window.$chatwoot) {
-          window.$chatwoot.toggle();
-          // Clear badge when user opens chat
-          if (badge) { badge.style.display = 'none'; badge.textContent = ''; }
-        }
-      });
-
-      // Pulse once Chatwoot is ready (gentle attention-grab)
-      window.addEventListener('chatwoot:ready', function () {
-        setTimeout(function () { btn.classList.add('is-pulsing'); }, 1500);
-        setTimeout(function () { btn.classList.remove('is-pulsing'); }, 6000);
-      });
-
-      // Unread message count badge
-      window.addEventListener('chatwoot:on-unread-message-count-changed', function (e) {
-        if (!badge) return;
-        var count = (e.detail && e.detail.unreadMessageCount) || 0;
-        if (count > 0) {
-          badge.style.display = 'flex';
-          badge.textContent = count > 9 ? '9+' : String(count);
-        } else {
-          badge.style.display = 'none';
-          badge.textContent = '';
-        }
-      });
-    })();
-  </script>
-
-
-  <!-- Treasure Hunt Easter Egg -->
+  
+  <script src="/assets/homepage/kingston-v1/support.js"></script>
+  <script src="/assets/homepage/kingston-v1/film.js"></script>
+  <script src="/assets/homepage/kingston-v1/homepage.js?v=2"></script>
+<!-- Treasure Hunt Easter Egg -->
   <script>
     const styles = {
       title: 'color: #41AD49; font-size: 24px; font-weight: bold; text-shadow: 2px 2px 0px #000;',
