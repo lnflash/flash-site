@@ -46,7 +46,7 @@
   film.append(index);
   function showTime() {
     chapters.forEach(({ start }, i) => {
-      const end = chapters[i + 1]?.start ?? (video.duration || 28.958);
+      const end = chapters[i + 1]?.start ?? (video.duration || 38);
       const current = video.currentTime;
       buttons[i].style.setProperty('--played', clamp((current - start) / (end - start)));
       if (current >= start && current < end && cover.hidden) buttons[i].setAttribute('aria-current','step');
