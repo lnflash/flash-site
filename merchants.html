@@ -199,7 +199,7 @@
     .mxm-live .mx-cap p { grid-column: 1 / -1; margin-top: 8px; max-width: none; }
     .mxm-live .mxm-card { z-index: 1; left: calc(var(--ph-x) + var(--ph-w) * .62); top: calc(var(--ph-y) + var(--ph-h) * .12); width: calc(var(--ph-w) * .72); height: auto; max-width: none; opacity: 0; transform-origin: 30% 50%; filter: drop-shadow(0 14px 16px rgb(13 55 35 / .28)); }
     .mxm-live .mxm-arcs { z-index: 5; left: calc(var(--ph-x) + var(--ph-w) + 4px); top: calc(var(--ph-y) + var(--ph-h) * .22 - 30px); width: 36px; height: 60px; overflow: visible; }
-    .mxm-arcs path { fill: none; stroke: #12382D; stroke-width: 3; stroke-linecap: round; opacity: 0; transform-box: view-box; transform-origin: 0 30px; }
+    .mxm-arcs path { fill: none; stroke: #D2EC78; stroke-width: 3; stroke-linecap: round; opacity: 0; transform-box: view-box; transform-origin: 0 30px; }
     .mxm-live .mxm-pay { z-index: 5; left: calc(var(--ph-x) - var(--cg) - var(--chip)); top: calc(var(--ph-y) + var(--ph-h) / 2 - var(--chip) * 1.15); width: var(--chip); height: calc(var(--chip) * 2.3); opacity: 0; }
     .mxm-pay > * { position: absolute; top: 0; left: 0; width: var(--chip); height: var(--chip); border-radius: 50%; }
     .mxm-pay .mxm-c2, .mxm-pay .mxm-i2 { top: calc(var(--chip) * 1.3); }
@@ -512,6 +512,177 @@
 
   <!-- Load components immediately (after all placeholders exist) -->
   <script src="js/core/component-loader.js"></script>
+
+  <!-- How you get paid: turns the six-step list into the live stage. Reads nothing outside #mx-paid except the header's height. -->
+  <script>
+    (function () {
+      var sec = document.getElementById('mx-paid');
+      if (!sec || !window.matchMedia || !sec.querySelector('.mxm-track')) return;
+      var track = sec.querySelector('.mxm-track'), stage = sec.querySelector('.mxm-stage'), fx = sec.querySelector('.mxm-fx');
+      var lis = [].slice.call(sec.querySelectorAll('.mx-step')), bars = [].slice.call(sec.querySelectorAll('.mxm-rail b'));
+      var icoC = sec.querySelector('.mxm-i1'), icoQ = sec.querySelector('.mxm-i2');
+      var AR = 0.4622, B = [0, .15, .33, .52, .70, .86, 1];
+      var mqR = matchMedia('(prefers-reduced-motion: reduce)'), mqS = matchMedia('(min-height: 540px) and (min-width: 320px)');
+      var EZ = {
+        lin: function (x) { return x; },
+        out: function (x) { return 1 - Math.pow(1 - x, 3); },
+        io: function (x) { return (1 - Math.cos(Math.PI * x)) / 2; },
+        step: function (x) { return x < 1 ? 0 : 1; }
+      };
+      function g(k, t) { return B[k - 1] + t * (B[k] - B[k - 1]); }
+      function rd(n) { return Math.round(n * 1000) / 1000; }
+      function pv(v) { if (typeof v === 'number') return [v, '']; var m = /^(-?[\d.]+)(%|sh|sw|px)?$/.exec(v); return [parseFloat(m[1]), m[2] || 'px']; }
+
+      /* The timeline: [element, { prop: [[step, t in the step, value, ease], ...] }]. Props: x, y (px, % of the element, sh or sw of the screen), r (deg), s, o. */
+      var SCR = [
+        { o: [[2, 0, 1], [2, .2, 0, 'out']], y: [[2, 0, '0%'], [2, .2, '-4%', 'out']] },
+        { o: [[2, 0, 0], [2, .2, 1, 'out'], [3, .36, 1], [3, .46, 0]], y: [[2, 0, '4%'], [2, .2, '0%', 'out']] },
+        { o: [[3, .36, 0], [3, .46, 1], [4, 0, 1], [4, .22, 0, 'io']], s: [[3, .36, 1.02], [3, .46, 1, 'out']], x: [[4, 0, '0%'], [4, .22, '-22%', 'io']] },
+        { o: [[4, 0, 0], [4, .22, 1, 'io'], [5, 0, 1], [5, .2, 0]], x: [[4, 0, '22%'], [4, .22, '0%', 'io']], s: [[5, 0, 1], [5, .2, .98, 'out']] },
+        { o: [[5, 0, 0], [5, .2, 1], [6, 0, 1], [6, .22, 0, 'io']], x: [[6, 0, '0%'], [6, .22, '-18%', 'io']] },
+        { o: [[6, 0, 0], [6, .22, 1, 'io']], x: [[6, 0, '18%'], [6, .22, '0%', 'io']] }
+      ];
+      function press(k, t) { return { o: [[k, t - .01, 0], [k, t + .02, .18], [k, t + .07, 0]], s: [[k, t - .01, .4], [k, t + .07, 1.2, 'out']] }; }
+      function dot(t) { return { o: [[3, t, 0], [3, t + .02, 1]], s: [[3, t, 0], [3, t + .03, 1.15, 'out'], [3, t + .05, 1, 'io']] }; }
+      function arc(a) { return { o: [[3, a, 0], [3, a + .04, .9], [3, a + .09, 0]], s: [[3, a, .8], [3, a + .09, 1.15]] }; }
+      var TL = [
+        ['.mxm-wake', { o: [[1, 0, 1], [1, .22, 0, 'out']] }],
+        ['.mxm-glint', { x: [[1, .1, '-100%'], [1, .4, '100%', 'io']], o: [[1, .1, 0], [1, .16, 1], [1, .34, 1], [1, .4, 0]] }],
+        ['.mxm-focus', { o: [[1, .4, 0], [1, .6, 1, 'out']], s: [[1, .4, 1.04], [1, .6, 1, 'out']] }],
+        ['.mxm-p1', { o: [[1, .62, 0], [1, .68, .18], [1, .78, 0]], s: [[1, .62, .4], [1, .78, 1.2, 'out']] }],
+        ['.mxm-p2', press(2, .28)], ['.mxm-p3', press(2, .44)], ['.mxm-p4', press(2, .60)],
+        ['.mxm-amt img', { y: [[2, .28, '0%'], [2, .31, '-25%', 'out'], [2, .44, '-25%'], [2, .47, '-50%', 'out'], [2, .60, '-50%'], [2, .63, '-75%', 'out']] }],
+        ['.mxm-card', { x: [[3, .05, '110%'], [3, .35, '0%', 'out'], [3, .48, '0%'], [3, .62, '25%', 'io']], r: [[3, .05, 12], [3, .35, -6, 'out']], o: [[3, .05, 0], [3, .15, 1], [3, .48, 1], [3, .62, 0]] }],
+        ['.mxm-arcs path:nth-child(1)', arc(.33)], ['.mxm-arcs path:nth-child(2)', arc(.36)], ['.mxm-arcs path:nth-child(3)', arc(.39)],
+        ['.mxm-glow', { o: [[3, .33, 0], [3, .39, .6], [3, .45, 0]] }],
+        ['.mxm-d1', dot(.50)], ['.mxm-d2', dot(.58)], ['.mxm-d3', dot(.66)], ['.mxm-d4', dot(.74)],
+        ['.mxm-p5', press(3, .50)], ['.mxm-p6', press(3, .58)], ['.mxm-p7', press(3, .66)], ['.mxm-p8', press(3, .74)],
+        ['.mxm-pay', { o: [[3, 0, 0], [3, .15, 1], [5, 0, 1], [5, .2, 0]], y: [[3, 0, 8], [3, .15, 0, 'out']] }],
+        ['.mxm-pill', { y: [[4, 0, '0%'], [4, .22, '130%', 'io']] }],
+        ['.mxm-qrc i', { y: [[4, .28, '0%'], [4, .56, '100%', 'io']] }],
+        ['.mxm-vf', { o: [[4, .58, 0], [4, .72, 1, 'out']], s: [[4, .58, 1.25], [4, .72, 1, 'out']] }],
+        ['.mxm-scan', { y: [[4, .64, '0sh'], [4, .84, '.3456sh', 'io']], o: [[4, .64, 0], [4, .67, 1], [4, .8, 1], [4, .84, 0]] }],
+        ['.mxm-badge', { s: [[5, .22, .6], [5, .33, 1.08, 'out'], [5, .4, 1, 'io']], o: [[5, .22, 0], [5, .28, 1]] }],
+        ['.mxm-ring', { s: [[5, .36, 1], [5, .58, 1.7, 'out']], o: [[5, .355, 0], [5, .36, .45], [5, .58, 0]] }],
+        ['.mxm-title', { y: [[5, .4, 12], [5, .55, 0, 'out']], o: [[5, .4, 0], [5, .55, 1]] }],
+        ['.mxm-rcp i', { y: [[5, .5, '0%'], [5, .78, '100%', 'io']] }]
+      ];
+      SCR.forEach(function (tr, i) {
+        TL.push(['.mx-step:nth-child(' + (i + 1) + ') .mx-shot img', tr]);
+        if (i < 5) TL.push(['.mxm-g' + (i + 1), tr]);
+      });
+      var items = [];
+      TL.forEach(function (e) {
+        var el = sec.querySelector(e[0]); if (!el) return;
+        var it = { el: el, tr: {} };
+        for (var p in e[1]) it.tr[p] = e[1][p].map(function (k) { return [g(k[0], k[1]), pv(k[2]), k[3]]; });
+        items.push(it);
+      });
+      [sec.querySelector('.mxm-phone'), fx].concat([].slice.call(sec.querySelectorAll('.mx-shot'))).forEach(function (el) { items.push({ el: el, tr: {}, settle: true }); });
+
+      var scrW = 0, scrH = 0, head = 57, P = 0, A = 0, S = -1, raf = 0, live = false, inView = false, ioNear = null;
+      function val(tr, p) {
+        var n = tr.length, i, a, b, e;
+        if (p <= tr[0][0]) return tr[0][1];
+        if (p >= tr[n - 1][0]) return tr[n - 1][1];
+        for (i = 1; i < n; i++) if (p < tr[i][0]) {
+          a = tr[i - 1]; b = tr[i]; e = EZ[b[2] || 'lin']((p - a[0]) / (b[0] - a[0]));
+          return [a[1][0] + (b[1][0] - a[1][0]) * e, b[1][0] ? b[1][1] : a[1][1]];
+        }
+      }
+      function len(v) { return v[1] === '%' ? rd(v[0]) + '%' : v[1] === 'sh' ? rd(v[0] * scrH) + 'px' : v[1] === 'sw' ? rd(v[0] * scrW) + 'px' : rd(v[0]) + 'px'; }
+      function render(p) {
+        var a = EZ.out(A), pre = 'translate3d(0,' + rd(48 * (1 - a)) + 'px,0) scale(' + rd(.94 + .06 * a) + ') ', i;
+        for (i = 0; i < items.length; i++) {
+          var it = items[i], t = it.tr, x = t.x ? val(t.x, p) : null, y = t.y ? val(t.y, p) : null;
+          var r = t.r ? val(t.r, p)[0] : 0, s = t.s ? val(t.s, p)[0] : 1;
+          var tf = (it.settle ? pre : '') + (x || y ? 'translate3d(' + (x ? len(x) : 0) + ',' + (y ? len(y) : 0) + ',0) ' : '') + (r ? 'rotate(' + rd(r) + 'deg) ' : '') + (s !== 1 ? 'scale(' + rd(s) + ')' : '');
+          if (tf !== it.tf) { it.el.style.transform = tf; it.tf = tf; }
+          if (t.o) {
+            var o = val(t.o, p)[0], os = o <= .001 ? '0' : String(rd(o));
+            if (os !== it.o) { it.el.style.opacity = os; it.el.style.visibility = os === '0' ? 'hidden' : ''; it.o = os; }
+          }
+        }
+        var k = 1; while (k < 6 && p >= B[k]) k++;
+        var tt = Math.min(1, Math.max(0, (p - B[k - 1]) / (B[k] - B[k - 1])));
+        for (i = 0; i < lis.length; i++) {
+          var li = lis[i], st = i + 1 < k ? 2 : i + 1 === k ? 1 : 0, bar = st === 2 ? 1 : st === 1 ? rd(tt) : 0;
+          if (li._st !== st) { li.classList.toggle('is-on', st === 1); li.classList.toggle('is-past', st === 2); li._st = st; }
+          if (li._bar !== bar) { li.style.setProperty('--bar', bar); if (bars[i]) bars[i].style.transform = 'scaleX(' + bar + ')'; li._bar = bar; }
+        }
+        var q = p >= g(4, .11);
+        if (q !== icoQ._on) { icoQ.classList.toggle('is-on', q); icoC.classList.toggle('is-on', !q); icoQ._on = q; }
+      }
+      function measure() {
+        var h = document.querySelector('header');
+        head = h ? Math.round(h.getBoundingClientRect().height) : 57;
+        sec.style.setProperty('--mx-head', head + 'px');
+        scrW = fx.offsetWidth; scrH = fx.offsetHeight;
+      }
+      function read() {
+        var r = track.getBoundingClientRect(), span = track.offsetHeight - stage.offsetHeight, ih = innerHeight;
+        P = span > 0 ? Math.min(1, Math.max(0, (head - r.top) / span)) : 0;
+        A = Math.min(1, Math.max(0, (ih - r.top) / Math.max(1, ih - head)));
+      }
+      function frame() {
+        raf = 0; read();
+        if (S < 0 || Math.abs(P - S) > .25) S = P;
+        else { S += (P - S) * .2; if (Math.abs(P - S) < .0005) S = P; }
+        render(S);
+        if (S !== P) raf = requestAnimationFrame(frame);
+      }
+      function req() { if (live && !raf) raf = requestAnimationFrame(frame); }
+      function prime() {
+        [].forEach.call(sec.querySelectorAll('img'), function (im) {
+          if (im.loading === 'lazy') im.loading = 'eager';
+          if (im.decode) im.decode().catch(function () {});
+        });
+      }
+      function clear() {
+        items.forEach(function (it) { it.el.style.transform = ''; it.el.style.opacity = ''; it.el.style.visibility = ''; it.tf = it.o = null; });
+        lis.forEach(function (li) { li.classList.remove('is-on', 'is-past'); li.style.removeProperty('--bar'); li._st = li._bar = null; });
+        bars.forEach(function (b) { b.style.transform = ''; });
+        icoQ._on = null;
+      }
+      function flag(sel, cls) {
+        var ims = [].slice.call(sec.querySelectorAll(sel));
+        function chk() { sec.classList.toggle(cls, ims.every(function (im) { return im.complete && im.naturalWidth > 0; })); }
+        ims.forEach(function (im) { im.addEventListener('load', chk); });
+        chk();
+      }
+      /* The sixth picture may be a part of a screen: then it sits at the top and fades out at its foot */
+      var six = sec.querySelector('.mx-step:nth-child(6) .mx-shot'), sixImg = six && six.querySelector('img');
+      function part() {
+        if (!sixImg || !sixImg.naturalWidth) return;
+        var r = sixImg.naturalWidth / sixImg.naturalHeight, off = Math.abs(r / AR - 1) > .03;
+        six.classList.toggle('is-part', off);
+        six.style.setProperty('--pf', off ? (AR / r).toFixed(4) : '1');
+      }
+      function mode() {
+        var want = !mqR.matches && mqS.matches && !!(window.CSS && CSS.supports && CSS.supports('overflow', 'clip')) && 'IntersectionObserver' in window;
+        if (want === live) return;
+        live = want;
+        sec.classList.toggle('mxm-live', live);
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        if (live) {
+          if (!ioNear) {
+            ioNear = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { prime(); ioNear.disconnect(); } }, { rootMargin: '150% 0px' });
+            ioNear.observe(track);
+            new IntersectionObserver(function (es) { inView = es[0].isIntersecting; if (inView) req(); }, { rootMargin: '0px' }).observe(track);
+          }
+          measure(); S = -1; frame();
+        } else clear();
+      }
+      function onMq(m) { if (m.addEventListener) m.addEventListener('change', mode); else if (m.addListener) m.addListener(mode); }
+      onMq(mqR); onMq(mqS);
+      addEventListener('scroll', function () { if (live && inView) req(); }, { passive: true });
+      addEventListener('resize', function () { if (!live) return; measure(); S = -1; req(); });
+      flag('.mxm-card', 'mxm-okc'); flag('.mxm-amt img', 'mxm-oka'); flag('.mxm-badge, .mxm-title', 'mxm-okp');
+      if (sixImg) { sixImg.addEventListener('load', part); part(); }
+      mode();
+    })();
+  </script>
 
   <!-- jQuery CDN -->
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"
