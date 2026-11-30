@@ -152,6 +152,110 @@
     .mx-start h3 { margin: 0; align-self: end; }
     .mx-start p { margin-top: 4px; align-self: start; }
     @media (min-width: 720px) { .mx-start { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+
+    /* How you get paid, still list: the step pictures are whole screens, shown cropped to the top as before */
+    .mx-shot { aspect-ratio: 480 / 671; }
+    .mx-shot img { height: 100%; object-fit: cover; object-position: 50% 0; }
+    .mxm-deco { display: none; }
+
+    /* Sticky needs body and main to clip their overflow without becoming scroll boxes. This page only. */
+    @supports (overflow: clip) {
+      body.home-page { overflow-x: clip; }
+      body.home-page main { overflow: clip; }
+    }
+
+    /* How you get paid, live stage (.mxm-live, added by the script below): one phone makes the J$ 850 sale as the page scrolls */
+    #mx-paid { --mx-head: 57px; --vh: 100vh; }
+    @supports (height: 100svh) { #mx-paid { --vh: 100svh; } }
+    @media (min-width: 800px) { #mx-paid { --mx-head: 73px; } }
+    .mxm-live .mxm-track { height: calc(var(--vh) * 4.4 - var(--mx-head)); }
+    .mxm-live .mxm-stage {
+      position: sticky; top: var(--mx-head); height: calc(var(--vh) - var(--mx-head));
+      --sh: calc(var(--vh) - var(--mx-head)); --ar: 0.4622; --bz: 7px; --ph-r: 30px; --chip: 40px; --cg: 14px;
+      --ph-h: min(clamp(300px, calc(var(--sh) - 176px), 660px), calc((100vw - 178px) / var(--ar) + 14px));
+      --scr-h: calc(var(--ph-h) - 2 * var(--bz)); --scr-w: calc(var(--scr-h) * var(--ar)); --ph-w: calc(var(--scr-w) + 2 * var(--bz));
+      --ph-x: calc(50% - var(--ph-w) / 2);
+      --ph-y: calc(136px + max(0px, (var(--sh) - 162px - var(--ph-h)) / 2));
+    }
+    @media (max-width: 359px) { .mxm-live .mxm-stage { --chip: 34px; } }
+    .mxm-live .mxm-deco { display: block; position: absolute; }
+    .mxm-live .mx-steps, .mxm-live .mx-step { display: block; }
+    .mxm-live .mx-shot, .mxm-live .mxm-fx { position: absolute; z-index: 3; left: calc(var(--ph-x) + var(--bz)); top: calc(var(--ph-y) + var(--bz)); width: var(--scr-w); height: var(--scr-h); max-width: none; aspect-ratio: auto; margin: 0; border: 0; border-radius: calc(var(--ph-r) - var(--bz)); overflow: hidden; background: none; box-shadow: none; pointer-events: none; will-change: transform; }
+    .mxm-live .mxm-fx { z-index: 4; }
+    .mxm-live .mx-shot img { width: 100%; height: 100%; will-change: transform, opacity; }
+    .mxm-live .mx-shot.is-part img { object-fit: contain; -webkit-mask-image: linear-gradient(#000 calc(var(--pf, 1) * 85%), transparent calc(var(--pf, 1) * 100%)); mask-image: linear-gradient(#000 calc(var(--pf, 1) * 85%), transparent calc(var(--pf, 1) * 100%)); }
+    .mxm-live .mxm-phone { z-index: 2; left: var(--ph-x); top: var(--ph-y); width: var(--ph-w); height: var(--ph-h); box-sizing: border-box; padding: var(--bz); border-radius: var(--ph-r); background: linear-gradient(#F8F8F1, #F8F8F1) content-box no-repeat, #0E1A15; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14), inset 1px 1px 0 rgb(255 255 255 / .22), 0 2px 4px rgb(13 55 35 / .10), 0 18px 40px -12px rgb(13 55 35 / .35), 0 40px 80px -30px rgb(13 55 35 / .30); will-change: transform; }
+    .mxm-glow { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 3px #D2EC78, 0 0 24px #D2EC78; opacity: 0; }
+    .mxm-live .mxm-floor { z-index: 1; left: calc(var(--ph-x) + var(--ph-w) * .08); width: calc(var(--ph-w) * .84); top: calc(var(--ph-y) + var(--ph-h) - 14px); height: 30px; border-radius: 50%; background: radial-gradient(closest-side, rgb(13 55 35 / .28), rgb(13 55 35 / 0)); }
+    .mxm-live .mxm-panel { z-index: 0; left: -24px; right: -24px; top: calc(var(--ph-y) + var(--ph-h) * .1); height: calc(var(--ph-h) * .8); background: radial-gradient(closest-side, #EEF3EA, rgb(238 243 234 / 0)); }
+    .mxm-live .mxm-rail { display: flex; gap: 6px; top: 12px; left: 0; right: 0; height: 4px; }
+    .mxm-rail i { flex: 1; border-radius: 2px; background: #DDE0EE; overflow: hidden; }
+    .mxm-rail b { display: block; height: 100%; background: #12382D; transform-origin: 0 50%; transform: scaleX(0); }
+    .mxm-live .mx-cap { position: absolute; top: 26px; left: 0; right: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; align-items: center; opacity: 0; transform: translateY(6px); transition: opacity .22s ease-out, transform .22s ease-out; pointer-events: none; }
+    .mxm-live .is-past .mx-cap { transform: translateY(-6px); }
+    .mxm-live .is-on .mx-cap { opacity: 1; transform: none; pointer-events: auto; }
+    .mxm-live .mx-cap .mx-num { width: 28px; height: 28px; margin: 0; font-size: 13px; }
+    .mxm-live .mx-cap h3 { margin: 0; }
+    .mxm-live .mx-cap p { grid-column: 1 / -1; margin-top: 8px; max-width: none; }
+    .mxm-live .mxm-card { z-index: 1; left: calc(var(--ph-x) + var(--ph-w) * .62); top: calc(var(--ph-y) + var(--ph-h) * .12); width: calc(var(--ph-w) * .72); height: auto; max-width: none; opacity: 0; transform-origin: 30% 50%; filter: drop-shadow(0 14px 16px rgb(13 55 35 / .28)); }
+    .mxm-live .mxm-arcs { z-index: 5; left: calc(var(--ph-x) + var(--ph-w) + 4px); top: calc(var(--ph-y) + var(--ph-h) * .22 - 30px); width: 36px; height: 60px; overflow: visible; }
+    .mxm-arcs path { fill: none; stroke: #12382D; stroke-width: 3; stroke-linecap: round; opacity: 0; transform-box: view-box; transform-origin: 0 30px; }
+    .mxm-live .mxm-pay { z-index: 5; left: calc(var(--ph-x) - var(--cg) - var(--chip)); top: calc(var(--ph-y) + var(--ph-h) / 2 - var(--chip) * 1.15); width: var(--chip); height: calc(var(--chip) * 2.3); opacity: 0; }
+    .mxm-pay > * { position: absolute; top: 0; left: 0; width: var(--chip); height: var(--chip); border-radius: 50%; }
+    .mxm-pay .mxm-c2, .mxm-pay .mxm-i2 { top: calc(var(--chip) * 1.3); }
+    .mxm-chip { background: #FFFFFF; box-shadow: inset 0 0 0 1px #DDE0EE; }
+    .mxm-pill { background: #12382D; }
+    .mxm-ico { display: grid; place-items: center; color: #12382D; transition: color .2s; }
+    .mxm-ico svg { width: 55%; height: 55%; }
+    .mxm-ico.is-on { color: #D2EC78; }
+    .mxm-fx > *, .mxm-g > * { position: absolute; }
+    .mxm-g { inset: 0; }
+    .mxm-wake { inset: 0; background: #0B1310; }
+    .mxm-glint { inset: 0; opacity: 0; background: linear-gradient(115deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / .5) 50%, rgb(255 255 255 / 0) 62%); }
+    .mxm-cam { left: 50%; top: 1.1%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #050A08; box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+    .mxm-focus { left: 8.97%; top: 60.19%; width: 82.05%; height: 7.58%; border-radius: calc(var(--scr-w) * .082); box-shadow: 0 0 0 2px #12382D; opacity: 0; }
+    .mxm-press { aspect-ratio: 1; border-radius: 50%; background: #12382D; opacity: 0; }
+    .mxm-p1 { left: 50%; top: 91.94%; width: 22%; margin: -11% 0 0 -11%; }
+    .mxm-p2, .mxm-p3, .mxm-p4 { left: 50%; width: 22%; margin: -11% 0 0 -11%; }
+    .mxm-p2 { top: 57.53%; } .mxm-p3 { top: 45.49%; } .mxm-p4 { top: 69.57%; }
+    .mxm-p5, .mxm-p6, .mxm-p7, .mxm-p8 { width: 16%; margin: -8% 0 0 -8%; }
+    .mxm-p5 { left: 81.31%; top: 44.01%; } .mxm-p6 { left: 18.69%; top: 54.59%; } .mxm-p7 { left: 18.69%; top: 44.01%; } .mxm-p8 { left: 81.31%; top: 54.59%; }
+    .mxm-amt { left: 0; top: 14.155%; width: 100%; height: 8.522%; overflow: hidden; }
+    .mxm-amt img { display: block; width: 100%; height: 400%; }
+    .mxm-dot { top: 38.715%; width: 1.89%; aspect-ratio: 1; margin: -.945% 0 0 -.945%; border-radius: 50%; background: #111218; opacity: 0; }
+    .mxm-d1 { left: 44.11%; } .mxm-d2 { left: 47.72%; } .mxm-d3 { left: 51.34%; } .mxm-d4 { left: 54.96%; }
+    .mxm-qrc { left: 12.62%; top: 22.35%; width: 74.77%; height: 34.56%; overflow: hidden; }
+    .mxm-qrc i, .mxm-rcp i { position: absolute; inset: 0; background: #FFFFFF; }
+    .mxm-vf { left: 9.62%; top: 20.96%; width: 80.77%; height: 37.33%; opacity: 0; }
+    .mxm-vf i { position: absolute; width: 16%; height: 16%; border: 3px solid #12382D; }
+    .mxm-vf i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; border-radius: 6px 0 0 0; }
+    .mxm-vf i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; border-radius: 0 6px 0 0; }
+    .mxm-vf i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 6px; }
+    .mxm-vf i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; border-radius: 0 0 6px 0; }
+    .mxm-scan { left: 12.62%; top: 22.35%; width: 74.77%; height: 2px; background: #D2EC78; box-shadow: 0 0 8px 2px rgb(210 236 120 / .8); opacity: 0; }
+    .mxm-cov { background: #ECEEF2; }
+    .mxm-cm, .mxm-badge { left: 39.58%; top: 10.95%; width: 20.83%; height: 9.63%; }
+    .mxm-ct, .mxm-title { left: 33.33%; top: 22.73%; width: 33.33%; height: 17.91%; }
+    .mxm-rcp { left: 4.67%; top: 44.6%; width: 90.65%; height: 46.33%; overflow: hidden; }
+    .mxm-rcp i { background: #ECEEF2; }
+    .mxm-ring { left: 50%; top: 15.77%; width: 17.29%; aspect-ratio: 1; margin: -8.645% 0 0 -8.645%; box-sizing: border-box; border: 2px solid #12382D; border-radius: 50%; opacity: 0; }
+    .mxm-live:not(.mxm-okc) .mxm-card, .mxm-live:not(.mxm-oka) .mxm-amt, .mxm-live:not(.mxm-okp) .mxm-cov, .mxm-live:not(.mxm-okp) .mxm-badge, .mxm-live:not(.mxm-okp) .mxm-title { display: none; }
+    @media (min-width: 900px) {
+      .mxm-live .mxm-track { height: calc(var(--vh) * 4.2 - var(--mx-head)); }
+      .mxm-live .mxm-stage { display: grid; grid-template-columns: 400px minmax(0, 1fr); column-gap: 48px; align-items: center; --bz: 10px; --ph-r: 42px; --cg: 18px; --col: 448px; --ph-h: clamp(420px, calc(var(--sh) - 150px), 680px); --ph-x: calc(var(--col) + (100% - var(--col) - var(--ph-w)) / 2); --ph-y: calc((var(--sh) - var(--ph-h)) / 2); }
+      .mxm-live .mxm-rail { display: none; }
+      .mxm-live .mxm-panel { left: var(--col); right: 0; top: 48px; bottom: 48px; height: auto; border-radius: 28px; border: 1px solid #E3E8E0; background: radial-gradient(120% 90% at 50% 35%, #FFFFFF 0%, #F1F4EE 70%, #E9EEE6 100%); }
+      .mxm-live .mx-steps { grid-column: 1; align-self: center; }
+      .mxm-live .mx-step + .mx-step { margin-top: 18px; }
+      .mxm-live .mx-step .mx-cap { position: static; opacity: 1; transform: none; grid-template-columns: 30px minmax(0, 1fr); column-gap: 14px; transition: none; pointer-events: auto; }
+      .mxm-live .mx-step .mx-cap .mx-num { width: 30px; height: 30px; background: transparent; color: #12382D; box-shadow: inset 0 0 0 1.5px #12382D; transition: background .22s, color .22s; }
+      .mxm-live .is-on .mx-cap .mx-num { background: #12382D; color: #D2EC78; }
+      .mxm-live .mx-step .mx-cap h3 { color: var(--text-2); transition: color .22s; }
+      .mxm-live .is-on .mx-cap h3 { color: var(--text-1); }
+      .mxm-live .mx-step .mx-cap p { grid-column: 2; margin-top: 4px; }
+      .mxm-live .mx-cap::after { content: ""; grid-column: 2; height: 2px; margin-top: 10px; background: #12382D; transform-origin: 0 50%; transform: scaleX(var(--bar, 0)); }
+      .mxm-live .is-past .mx-cap::after { opacity: .45; }
+    }
   </style>
 </head>
 
@@ -183,10 +287,10 @@
             </a>
           </div>
         </div>
-        <!-- Flash POS film: self-contained block (.fpv), files in /assets/merchants/flash-pos-v1/media/ -->
+        <!-- Flash POS film: self-contained block (.fpv), files in /assets/merchants/flash-pos-v2/media/ -->
         <figure class="fpv">
           <div class="fpv-frame">
-            <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v1/media/cover.jpg" aria-label="The new Flash POS, a 38-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v1/media/flash-pos.mp4" type="video/mp4"></video>
+            <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v2/media/cover.jpg" aria-label="The new Flash POS, a 38-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v2/media/flash-pos.mp4" type="video/mp4"></video>
             <button type="button" class="fpv-play" hidden aria-label="Play the Flash POS film with sound"><span class="fpv-play-icon"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg></span><span class="fpv-playpill">Watch film <span class="fpv-duration">0:38</span></span></button>
           </div>
           <figcaption class="fpv-desc" id="fpv-desc">A busy food shop takes payments on a phone with Flash POS: amount, card tap, QR code and the day's sales. The sound is music only.</figcaption>
@@ -220,32 +324,52 @@
           <h2 class="section-title">From the amount to the receipt</h2>
           <p class="section-subtitle">The screens from the film, step by step.</p>
         </div>
-        <ol class="mx-steps">
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/login.webp"><img src="/assets/merchants/flash-pos-v1/screens/login.jpg" width="480" height="671" loading="lazy" decoding="async" alt="The Flash POS sign-in screen: currency choices, the shop's own banner photo and the Flash username."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">1</span><h3>Sign in</h3><p>Use your Flash username. Your shop's own picture sits at the top.</p></div>
-          </li>
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/keypad.webp"><img src="/assets/merchants/flash-pos-v1/screens/keypad.jpg" width="480" height="671" loading="lazy" decoding="async" alt="The keypad under the shop's banner, showing J$ 850."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">2</span><h3>Key in the amount</h3><p>Prices show in your own currency.</p></div>
-          </li>
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/pin.webp"><img src="/assets/merchants/flash-pos-v1/screens/pin.jpg" width="480" height="671" loading="lazy" decoding="async" alt="The Enter card PIN screen with a number pad."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">3</span><h3>Tap and PIN</h3><p>Your customer taps a card to the back of your phone and enters a PIN.</p></div>
-          </li>
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/qr.webp"><img src="/assets/merchants/flash-pos-v1/screens/qr.jpg" width="480" height="671" loading="lazy" decoding="async" alt="A QR code for J$ 650 on the till's screen."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">4</span><h3>Or scan</h3><p>Your customer can scan the QR code on your screen instead.</p></div>
-          </li>
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/paid.webp"><img src="/assets/merchants/flash-pos-v1/screens/paid.jpg" width="480" height="671" loading="lazy" decoding="async" alt="The PAID screen with a green tick and the merchant receipt."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">5</span><h3>Paid</h3><p>The till shows PAID and a receipt you can print.</p></div>
-          </li>
-          <li class="mx-step">
-            <figure class="mx-shot"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/screens/sales.webp"><img src="/assets/merchants/flash-pos-v1/screens/sales.jpg" width="480" height="656" loading="lazy" decoding="async" alt="A list of the day's payments, each marked PAID."></picture></figure>
-            <div><span class="mx-num" aria-hidden="true">6</span><h3>The day's sales</h3><p>Your sales for the day, listed on one screen.</p></div>
-          </li>
-        </ol>
+        <!-- The list is the content. With motion allowed, the script below turns it into one phone on a sticky stage; the decorations are hidden from screen readers. Step pictures: /assets/merchants/flash-pos-v2/steps/ -->
+        <div class="mxm-track">
+          <div class="mxm-stage">
+            <div class="mxm-deco mxm-panel" aria-hidden="true"></div>
+            <div class="mxm-deco mxm-floor" aria-hidden="true"></div>
+            <div class="mxm-deco mxm-rail" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+            <img class="mxm-deco mxm-card" src="/assets/merchants/flash-pos-v1/cards/flash-card.webp" width="720" height="455" alt="" loading="lazy" decoding="async">
+            <div class="mxm-deco mxm-phone" aria-hidden="true"><div class="mxm-glow"></div></div>
+            <svg class="mxm-deco mxm-arcs" viewBox="0 0 36 60" aria-hidden="true" focusable="false"><path d="M6 19.6A12 12 0 0 1 6 40.4"/><path d="M10 12.7A20 20 0 0 1 10 47.3"/><path d="M14 5.8A28 28 0 0 1 14 54.2"/></svg>
+            <div class="mxm-deco mxm-pay" aria-hidden="true"><b class="mxm-chip mxm-c1"></b><b class="mxm-chip mxm-c2"></b><b class="mxm-pill"></b><span class="mxm-ico mxm-i1 is-on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" focusable="false"><path d="M8 8.5a5 5 0 0 1 0 7"/><path d="M11.5 6a9 9 0 0 1 0 12"/><path d="M15 3.5a13 13 0 0 1 0 17"/></svg></span><span class="mxm-ico mxm-i2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" focusable="false"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zM19.5 19.5h1M15 20.5h1"/></svg></span></div>
+            <div class="mxm-deco mxm-fx" aria-hidden="true">
+              <div class="mxm-g mxm-g1"><i class="mxm-focus"></i><i class="mxm-press mxm-p1"></i></div>
+              <div class="mxm-g mxm-g2"><div class="mxm-amt"><img src="/assets/merchants/flash-pos-v2/steps/amounts.webp" width="600" height="444" alt="" loading="lazy" decoding="async"></div><i class="mxm-press mxm-p2"></i><i class="mxm-press mxm-p3"></i><i class="mxm-press mxm-p4"></i></div>
+              <div class="mxm-g mxm-g3"><i class="mxm-dot mxm-d1"></i><i class="mxm-dot mxm-d2"></i><i class="mxm-dot mxm-d3"></i><i class="mxm-dot mxm-d4"></i><i class="mxm-press mxm-p5"></i><i class="mxm-press mxm-p6"></i><i class="mxm-press mxm-p7"></i><i class="mxm-press mxm-p8"></i></div>
+              <div class="mxm-g mxm-g4"><div class="mxm-qrc"><i></i></div><div class="mxm-vf"><i></i><i></i><i></i><i></i></div><i class="mxm-scan"></i></div>
+              <div class="mxm-g mxm-g5"><i class="mxm-cov mxm-cm"></i><i class="mxm-cov mxm-ct"></i><div class="mxm-rcp"><i></i></div><img class="mxm-badge" src="/assets/merchants/flash-pos-v2/steps/paid-badge.webp" width="125" height="125" alt="" loading="lazy" decoding="async"><img class="mxm-title" src="/assets/merchants/flash-pos-v2/steps/paid-title.webp" width="200" height="233" alt="" loading="lazy" decoding="async"><i class="mxm-ring"></i></div>
+              <i class="mxm-wake"></i><i class="mxm-glint"></i><i class="mxm-cam"></i>
+            </div>
+            <ol class="mx-steps">
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/1-sign-in.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Flash POS sign-in screen: currency choices, the shop's own banner photo and the Flash username."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">1</span><h3>Sign in</h3><p>Use your Flash username. Your shop's own picture sits at the top.</p></div>
+              </li>
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/2-amount.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The keypad under the shop's banner, showing J$ 850."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">2</span><h3>Key in the amount</h3><p>Prices show in your own currency.</p></div>
+              </li>
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/3-pin.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Enter card PIN screen for J$ 850, with 5,667 sats beneath and a number pad."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">3</span><h3>Tap and PIN</h3><p>Your customer taps a card to the back of your phone and enters a PIN.</p></div>
+              </li>
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/4-scan.webp" width="600" height="1298" loading="lazy" decoding="async" alt="A QR code for J$ 650 on the till's screen."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">4</span><h3>Or scan</h3><p>Your customer can scan the QR code on your screen instead.</p></div>
+              </li>
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/5-paid.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The PAID screen for J$ 850 with a green tick and the merchant receipt."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">5</span><h3>Paid</h3><p>The till shows PAID and a receipt you can print.</p></div>
+              </li>
+              <li class="mx-step">
+                <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/6-sales.webp" width="480" height="656" loading="lazy" decoding="async" alt="A list of the day's payments, each marked PAID."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">6</span><h3>The day's sales</h3><p>Your sales for the day, listed on one screen.</p></div>
+              </li>
+            </ol>
+          </div>
+        </div>
       </div>
     </section>
     <!-- /HOW YOU GET PAID -->
