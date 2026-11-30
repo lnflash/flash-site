@@ -158,10 +158,10 @@
     .mx-shot img { height: 100%; object-fit: cover; object-position: 50% 0; }
     .mxm-deco { display: none; }
 
-    /* Sticky needs body and main to clip their overflow without becoming scroll boxes. This page only. */
+    /* Sticky needs body and main to clip their overflow without becoming scroll boxes; flow-root keeps the block formatting that hidden gave them. This page only. */
     @supports (overflow: clip) {
-      body.home-page { overflow-x: clip; }
-      body.home-page main { overflow: clip; }
+      body.home-page { overflow-x: clip; display: flow-root; }
+      body.home-page main { overflow: clip; display: flow-root; }
     }
 
     /* How you get paid, live stage (.mxm-live, added by the script below): one phone makes the J$ 850 sale as the page scrolls */
@@ -172,7 +172,7 @@
     .mxm-live .mxm-stage {
       position: sticky; top: var(--mx-head); height: calc(var(--vh) - var(--mx-head));
       --sh: calc(var(--vh) - var(--mx-head)); --ar: 0.4622; --bz: 7px; --ph-r: 30px; --chip: 40px; --cg: 14px;
-      --ph-h: min(clamp(300px, calc(var(--sh) - 176px), 660px), calc((100vw - 178px) / var(--ar) + 14px));
+      --ph-h: min(clamp(300px, calc(var(--sh) - 176px), 660px), calc((100vw - 182px) / var(--ar) + 14px));
       --scr-h: calc(var(--ph-h) - 2 * var(--bz)); --scr-w: calc(var(--scr-h) * var(--ar)); --ph-w: calc(var(--scr-w) + 2 * var(--bz));
       --ph-x: calc(50% - var(--ph-w) / 2);
       --ph-y: calc(136px + max(0px, (var(--sh) - 162px - var(--ph-h)) / 2));
