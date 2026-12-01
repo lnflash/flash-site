@@ -128,8 +128,8 @@
     @media (hover: hover) { .msr-frame button.msr-cover:hover .msr-pill { background: #fff; } }
     @media (max-width: 420px) { .msr-frame { border-radius: 10px; } .msr-frame button.msr-btn { height: 36px !important; min-width: 36px !important; font-size: 13px !important; } .msr-frame button.msr-pp { width: 36px !important; } }
 
-    /* The Flash POS film section, under the hero */
-    .mx-film-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(28px, 5vw, 80px); }
+    /* How you get paid opens with the Flash POS film beside its heading (above it on phones), then the seven steps */
+    .mx-film-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(28px, 5vw, 80px); margin: 0 0 clamp(36px, 5vw, 72px); }
     .mx-film-wrap .mx-head { margin: 0; }
     .mx-film-wrap .fpv { margin: 0 auto; }
     @media (max-width: 820px) { .mx-film-wrap { grid-template-columns: 1fr; } }
@@ -165,7 +165,7 @@
     @media (max-width: 600px) { .fpv-desc { text-align: left; padding-right: 72px; } }
 
     /* Section labels: a darker amber of the site's eyebrow, 4.5:1 or better on white */
-    #mx-film .section-eyebrow, #mx-paid .section-eyebrow, #mx-start .section-eyebrow, #pg-testimonials .section-eyebrow { color: #9A5F00 !important; }
+    #mx-paid .section-eyebrow, #mx-start .section-eyebrow, #pg-testimonials .section-eyebrow { color: #9A5F00 !important; }
 
     /* Section heads */
     .mx-head { max-width: 640px; margin: 0 0 clamp(28px, 4vw, 48px); }
@@ -410,49 +410,39 @@
     <!-- /FILM HERO -->
 
 
-    <!-- ② THE FLASH POS FILM ───────────────────────────────── -->
-    <section id="mx-film" class="home-section">
-      <div class="home-wrap mx-film-wrap">
-        <div class="mx-head">
-          <p class="section-eyebrow">Flash POS</p>
-          <h2 class="section-title">A day at the counter</h2>
-        </div>
-        <!-- Flash POS film: self-contained block (.fpv), files in /assets/merchants/flash-pos-v2/media/ -->
-        <figure class="fpv">
-          <div class="fpv-frame">
-            <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v2/media/cover.jpg" aria-label="The new Flash POS, a 31-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v2/media/flash-pos-v13.mp4" type="video/mp4"></video>
-            <button type="button" class="fpv-play" hidden aria-label="Play the Flash POS film with sound"><span class="fpv-play-icon"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg></span><span class="fpv-playpill">Watch film <span class="fpv-duration">0:31</span></span></button>
-          </div>
-          <figcaption class="fpv-desc" id="fpv-desc">A busy food shop takes payments on a phone with Flash POS: amount, card tap, QR code and the day's sales. The sound is music only.</figcaption>
-          <script>
-            /* The homepage film's cover pattern (assets/homepage/kingston-v1/film.js), for this block only */
-            document.querySelectorAll('.fpv-frame').forEach(function (frame) {
-              var video = frame.querySelector('video'), play = frame.querySelector('.fpv-play');
-              if (!video || !play) return;
-              function showCover() { video.controls = false; play.hidden = false; }
-              showCover();
-              play.addEventListener('click', function () {
-                play.hidden = true;
-                video.controls = true;
-                var p = video.play();
-                if (p && p.then) p.then(function () { video.focus(); }).catch(function () { video.controls = true; });
-              });
-              video.addEventListener('ended', function () { video.load(); showCover(); play.focus({ preventScroll: true }); });
-            });
-          </script>
-        </figure>
-      </div>
-    </section>
-    <!-- /THE FLASH POS FILM -->
-
-
-    <!-- ③ HOW YOU GET PAID ───────────────────────────────────── -->
+    <!-- ② HOW YOU GET PAID ───────────────────────────────────── -->
     <section id="mx-paid" class="home-section">
       <div class="home-wrap">
-        <div class="mx-head">
-          <p class="section-eyebrow">How you get paid</p>
-          <h2 class="section-title">From the amount to the receipt</h2>
-          <p class="section-subtitle">One card sale, step by step.</p>
+        <div class="mx-film-wrap">
+          <div class="mx-head">
+            <p class="section-eyebrow">How you get paid</p>
+            <h2 class="section-title">From the amount to the receipt</h2>
+            <p class="section-subtitle">One card sale, step by step.</p>
+          </div>
+          <!-- Flash POS film: self-contained block (.fpv), files in /assets/merchants/flash-pos-v2/media/ -->
+          <figure class="fpv">
+            <div class="fpv-frame">
+              <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v2/media/cover.jpg" aria-label="The new Flash POS, a 31-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v2/media/flash-pos-v13.mp4" type="video/mp4"></video>
+              <button type="button" class="fpv-play" hidden aria-label="Play the Flash POS film with sound"><span class="fpv-play-icon"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg></span><span class="fpv-playpill">Watch film <span class="fpv-duration">0:31</span></span></button>
+            </div>
+            <figcaption class="fpv-desc" id="fpv-desc">A busy food shop takes payments on a phone with Flash POS: amount, card tap, QR code and the day's sales. The sound is music only.</figcaption>
+            <script>
+              /* The homepage film's cover pattern (assets/homepage/kingston-v1/film.js), for this block only */
+              document.querySelectorAll('.fpv-frame').forEach(function (frame) {
+                var video = frame.querySelector('video'), play = frame.querySelector('.fpv-play');
+                if (!video || !play) return;
+                function showCover() { video.controls = false; play.hidden = false; }
+                showCover();
+                play.addEventListener('click', function () {
+                  play.hidden = true;
+                  video.controls = true;
+                  var p = video.play();
+                  if (p && p.then) p.then(function () { video.focus(); }).catch(function () { video.controls = true; });
+                });
+                video.addEventListener('ended', function () { video.load(); showCover(); play.focus({ preventScroll: true }); });
+              });
+            </script>
+          </figure>
         </div>
         <!-- The list is the content. With motion allowed, the script below turns it into one phone on a sticky stage; the decorations are hidden from screen readers. Step pictures: /assets/merchants/flash-pos-v2/steps/ -->
         <div class="mxm-track">
@@ -515,7 +505,7 @@
     <!-- /HOW YOU GET PAID -->
 
 
-    <!-- ④ THE CARD ───────────────────────────────────────────── -->
+    <!-- ③ THE CARD ───────────────────────────────────────────── -->
     <section id="mx-card" class="ks-insert">
       <div class="ks-insert-inner">
         <div class="ks-insert-copy">
@@ -532,7 +522,7 @@
     <!-- /THE CARD -->
 
 
-    <!-- ⑤ HOW TO START ───────────────────────────────────────── -->
+    <!-- ④ HOW TO START ───────────────────────────────────────── -->
     <section id="mx-start" class="home-section">
       <div class="home-wrap">
         <div class="mx-head">
@@ -577,7 +567,7 @@
     </section>
     <!-- /HOW TO START -->
 
-    <!-- ⑥ TESTIMONIALS ──────────────────────────────────────── -->
+    <!-- ⑤ TESTIMONIALS ──────────────────────────────────────── -->
     <section id="pg-testimonials" class="home-section">
       <div class="home-wrap">
 
