@@ -128,17 +128,26 @@
     @media (hover: hover) { .msr-frame button.msr-cover:hover .msr-pill { background: #fff; } }
     @media (max-width: 420px) { .msr-frame { border-radius: 10px; } .msr-frame button.msr-btn { height: 36px !important; min-width: 36px !important; font-size: 13px !important; } .msr-frame button.msr-pp { width: 36px !important; } }
 
-    /* How you get paid opens with the Flash POS film beside its heading (above it on phones), then the seven steps */
-    .mx-film-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(28px, 5vw, 80px); margin: 0 0 clamp(36px, 5vw, 72px); }
-    .mx-film-wrap .mx-head { margin: 0; }
-    .mx-film-wrap .fpv { margin: 0 auto; }
-    @media (max-width: 820px) { .mx-film-wrap { grid-template-columns: 1fr; } }
+    /* Step 0 of How you get paid: the Flash POS film. Without motion it is the first item of the list; with motion (.mxm-live) it plays on the stage phone's screen while step 0 is on (.mxm-s0) */
+    .mx-step.mx-step0 { grid-template-columns: minmax(0, 1fr); }
+    .mx-step0 .fpv { margin: 0; }
+    .mx-step0 .mx-num svg { display: block; width: 11px; height: 11px; margin-left: 2px; }
+    .mx-step0 .mx-cap p { max-width: 44ch; }
+    @media (max-width: 719px) { .mx-step0 .mx-cap p { padding-right: 64px; } }
+    .mxm-live .mx-step0 .fpv { position: absolute; z-index: 6; left: calc(var(--ph-x) + var(--bz)); top: calc(var(--ph-y) + var(--bz)); width: var(--scr-w); height: var(--scr-h); margin: 0; opacity: 0; visibility: hidden; transform: translate3d(0, calc(48px * (1 - var(--mxa, 1))), 0) scale(calc(.94 + .06 * var(--mxa, 1))); transition: opacity .25s ease-out, visibility 0s .25s; }
+    .mxm-live.mxm-s0 .mx-step0 .fpv { opacity: 1; visibility: visible; transition: opacity .25s ease-out; }
+    .mxm-live .mx-step0 .fpv-frame { aspect-ratio: auto; height: 100%; border-radius: calc(var(--ph-r) - var(--bz)); box-shadow: none; background: #071813; }
+    .mxm-live .mx-step0 .fpv-frame video { object-fit: contain; }
+    .mxm-live .mx-step0 .fpv-frame .fpv-play .fpv-play-icon { width: 64px !important; height: 64px !important; }
+    .mxm-live .mx-step0 .fpv-frame .fpv-play .fpv-play-icon svg { width: 24px !important; height: 24px !important; }
+    .mxm-live .mx-step0 .mx-cap p { padding-right: 0; }
+    @media (max-width: 719px) { .mxm-live .mx-step0 .mx-cap p { font-size: 13px; line-height: 1.45; } }
+    @media (min-width: 900px) { .mxm-live .mx-step0 .mx-cap p { display: none; } .mxm-live.mxm-s0 .mx-step0 .mx-cap p { display: block; } }
 
     /* Flash POS film (.fpv): self-contained, depends on no other page class */
     .fpv { margin: 8px auto 4px; width: min(100%, 360px, max(220px, calc(70vh * 9 / 16))); min-width: 0; }
     .fpv-frame { position: relative; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 20px; background: #071813; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
     .fpv-frame video { display: block; width: 100%; height: 100%; object-fit: cover; background: #071813; }
-    .fpv-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-2, #5C5F7A); text-align: center; }
     /* Cover button: scoped under .fpv-frame and marked !important so the site's general button rules (main.css) cannot reshape it */
     .fpv-frame button.fpv-play,
     .fpv-frame button.fpv-play:hover,
@@ -161,8 +170,6 @@
     .fpv-frame .fpv-play .fpv-playpill { display: inline-flex !important; align-items: center !important; flex: none !important; gap: 10px !important; margin: 0 !important; padding: 8px 14px !important; border-radius: 25px !important; background: #f9f8eccf !important; color: #152c20 !important; font: 650 14px/1.2 var(--font-body, sans-serif) !important; }
     .fpv-frame .fpv-play .fpv-duration { display: inline !important; margin: 0 !important; border-left: 1px solid #8d978e !important; padding: 0 0 0 10px !important; font-weight: 450 !important; font-variant-numeric: tabular-nums; }
     @media (hover: hover) { .fpv-frame button.fpv-play:hover .fpv-play-icon { background: #fff !important; } }
-    /* Keep the caption clear of the site's floating chat button on phones */
-    @media (max-width: 600px) { .fpv-desc { text-align: left; padding-right: 72px; } }
 
     /* Section labels: a darker amber of the site's eyebrow, 4.5:1 or better on white */
     #mx-paid .section-eyebrow, #mx-start .section-eyebrow, #pg-testimonials .section-eyebrow { color: #9A5F00 !important; }
@@ -183,6 +190,7 @@
       .mx-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 44px 28px; }
       .mx-step { flex: 0 0 calc((100% - 84px) / 4); grid-template-columns: 1fr; align-items: start; gap: 16px; }
       .mx-shot { max-width: 280px; }
+      .mx-step.mx-step0 { flex: 0 0 100%; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: center; gap: 28px; max-width: 760px; }
     }
 
     /* The card: the homepage's dark insert band */
@@ -205,10 +213,10 @@
     .mx-shot { aspect-ratio: 2 / 3; }
     .mx-shot img { height: 100%; object-fit: cover; object-position: 50% 0; }
     /* Step 3: shift the crop down so both the amount and the chosen card in the row of ways to pay show */
-    .mx-step:nth-child(3) .mx-shot img { object-position: 50% 42%; }
+    .mx-step:nth-child(4) .mx-shot img { object-position: 50% 42%; }
     /* Step 6: the PAID screen's last line sits at the picture's foot, so a still mask fades the foot out. The mask is sized to the whole picture; in the still crop the fade falls below the part that shows. */
-    .mx-step:nth-child(6) .mx-shot img { -webkit-mask-image: linear-gradient(#000 97.3%, transparent 99.6%); mask-image: linear-gradient(#000 97.3%, transparent 99.6%); -webkit-mask-size: 100% 144.24%; mask-size: 100% 144.24%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
-    .mxm-live .mx-step:nth-child(6) .mx-shot img { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
+    .mx-step:nth-child(7) .mx-shot img { -webkit-mask-image: linear-gradient(#000 97.3%, transparent 99.6%); mask-image: linear-gradient(#000 97.3%, transparent 99.6%); -webkit-mask-size: 100% 144.24%; mask-size: 100% 144.24%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+    .mxm-live .mx-step:nth-child(7) .mx-shot img { -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
     .mxm-deco { display: none; }
 
     /* Sticky needs body and main to clip their overflow without becoming scroll boxes; flow-root keeps the block formatting that hidden gave them. This page only. The !important keeps the phone menu's inline overflow: hidden on body from turning body into a scroll box, which would drop the stage out of view while the menu is open. */
@@ -221,7 +229,7 @@
     #mx-paid { --mx-head: 57px; --vh: 100vh; }
     @supports (height: 100svh) { #mx-paid { --vh: 100svh; } }
     @media (min-width: 800px) { #mx-paid { --mx-head: 73px; } }
-    .mxm-live .mxm-track { height: calc(var(--vh) * 5 - var(--mx-head)); }
+    .mxm-live .mxm-track { height: calc(var(--vh) * 5 - var(--mx-head) + var(--mx-z0, 0px)); }
     .mxm-live .mxm-stage {
       position: sticky; top: var(--mx-head); height: calc(var(--vh) - var(--mx-head));
       --sh: calc(var(--vh) - var(--mx-head)); --ar: 0.4622; --bz: 7px; --ph-r: 30px;
@@ -292,7 +300,7 @@
     .mxm-tp { left: 80%; top: 22%; width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; box-sizing: border-box; border: 2px solid #12382D; border-radius: 50%; background: rgb(210 236 120 / .22); box-shadow: 0 0 22px 4px rgb(210 236 120 / .8); opacity: 0; }
     .mxm-live:not(.mxm-okc) .mxm-card, .mxm-live:not(.mxm-oka) .mxm-amt, .mxm-live:not(.mxm-okp) .mxm-cov, .mxm-live:not(.mxm-okp) .mxm-badge, .mxm-live:not(.mxm-okp) .mxm-title { display: none; }
     @media (min-width: 900px) {
-      .mxm-live .mxm-track { height: calc(var(--vh) * 4.75 - var(--mx-head)); }
+      .mxm-live .mxm-track { height: calc(var(--vh) * 4.75 - var(--mx-head) + var(--mx-z0, 0px)); }
       .mxm-live .mxm-stage { display: grid; grid-template-columns: 400px minmax(0, 1fr); column-gap: 48px; align-items: center; --bz: 10px; --ph-r: 42px; --col: 448px; --ph-h: clamp(420px, calc(var(--sh) - 150px), 680px); --ph-x: calc(var(--col) + (100% - var(--col) - var(--ph-w)) / 2); --ph-y: calc((var(--sh) - var(--ph-h)) / 2); }
       .mxm-live .mxm-rail { display: none; }
       .mxm-live .mxm-panel { left: var(--col); right: 0; top: 48px; bottom: 48px; height: auto; border-radius: 28px; border: 1px solid #E3E8E0; background: radial-gradient(120% 90% at 50% 35%, #FFFFFF 0%, #F1F4EE 70%, #E9EEE6 100%); }
@@ -413,43 +421,17 @@
     <!-- ② HOW YOU GET PAID ───────────────────────────────────── -->
     <section id="mx-paid" class="home-section">
       <div class="home-wrap">
-        <div class="mx-film-wrap">
-          <div class="mx-head">
-            <p class="section-eyebrow">How you get paid</p>
-            <h2 class="section-title">From the amount to the receipt</h2>
-            <p class="section-subtitle">One card sale, step by step.</p>
-          </div>
-          <!-- Flash POS film: self-contained block (.fpv), files in /assets/merchants/flash-pos-v2/media/ -->
-          <figure class="fpv">
-            <div class="fpv-frame">
-              <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v2/media/cover.jpg" aria-label="The new Flash POS, a 31-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v2/media/flash-pos-v13.mp4" type="video/mp4"></video>
-              <button type="button" class="fpv-play" hidden aria-label="Play the Flash POS film with sound"><span class="fpv-play-icon"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg></span><span class="fpv-playpill">Watch film <span class="fpv-duration">0:31</span></span></button>
-            </div>
-            <figcaption class="fpv-desc" id="fpv-desc">A busy food shop takes payments on a phone with Flash POS: amount, card tap, QR code and the day's sales. The sound is music only.</figcaption>
-            <script>
-              /* The homepage film's cover pattern (assets/homepage/kingston-v1/film.js), for this block only */
-              document.querySelectorAll('.fpv-frame').forEach(function (frame) {
-                var video = frame.querySelector('video'), play = frame.querySelector('.fpv-play');
-                if (!video || !play) return;
-                function showCover() { video.controls = false; play.hidden = false; }
-                showCover();
-                play.addEventListener('click', function () {
-                  play.hidden = true;
-                  video.controls = true;
-                  var p = video.play();
-                  if (p && p.then) p.then(function () { video.focus(); }).catch(function () { video.controls = true; });
-                });
-                video.addEventListener('ended', function () { video.load(); showCover(); play.focus({ preventScroll: true }); });
-              });
-            </script>
-          </figure>
+        <div class="mx-head">
+          <p class="section-eyebrow">How you get paid</p>
+          <h2 class="section-title">From the amount to the receipt</h2>
+          <p class="section-subtitle">One card sale, step by step.</p>
         </div>
         <!-- The list is the content. With motion allowed, the script below turns it into one phone on a sticky stage; the decorations are hidden from screen readers. Step pictures: /assets/merchants/flash-pos-v2/steps/ -->
         <div class="mxm-track">
           <div class="mxm-stage">
             <div class="mxm-deco mxm-panel" aria-hidden="true"></div>
             <div class="mxm-deco mxm-floor" aria-hidden="true"></div>
-            <div class="mxm-deco mxm-rail" aria-hidden="true"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+            <div class="mxm-deco mxm-rail" aria-hidden="true"><i class="mxm-r0"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
             <img class="mxm-deco mxm-card" src="/assets/merchants/flash-pos-v1/cards/flash-card.webp" width="720" height="455" alt="" loading="lazy" decoding="async">
             <div class="mxm-deco mxm-phone" aria-hidden="true"><div class="mxm-glow"></div></div>
             <svg class="mxm-deco mxm-arcs" viewBox="0 0 36 60" aria-hidden="true" focusable="false"><path d="M6 19.6A12 12 0 0 1 6 40.4"/><path d="M10 12.7A20 20 0 0 1 10 47.3"/><path d="M14 5.8A28 28 0 0 1 14 54.2"/></svg>
@@ -469,6 +451,32 @@
               <i class="mxm-wake"></i><i class="mxm-glint"></i><i class="mxm-cam"></i>
             </div>
             <ol class="mx-steps">
+              <li class="mx-step mx-step0">
+                <!-- Step 0, the Flash POS film (.fpv), files in /assets/merchants/flash-pos-v2/media/. With motion it plays on the phone's screen while step 0 is on -->
+                <figure class="fpv">
+                  <div class="fpv-frame">
+                    <video width="720" height="1280" controls playsinline preload="none" poster="/assets/merchants/flash-pos-v2/media/cover.jpg" aria-label="The new Flash POS, a 31-second film" aria-describedby="fpv-desc"><source src="/assets/merchants/flash-pos-v2/media/flash-pos-v13.mp4" type="video/mp4"></video>
+                    <button type="button" class="fpv-play" hidden aria-label="Play the Flash POS film with sound"><span class="fpv-play-icon"><svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg></span><span class="fpv-playpill">Watch film <span class="fpv-duration">0:31</span></span></button>
+                  </div>
+                  <script>
+                    /* The homepage film's cover pattern (assets/homepage/kingston-v1/film.js), for this block only */
+                    document.querySelectorAll('.fpv-frame').forEach(function (frame) {
+                      var video = frame.querySelector('video'), play = frame.querySelector('.fpv-play');
+                      if (!video || !play) return;
+                      function showCover() { video.controls = false; play.hidden = false; }
+                      showCover();
+                      play.addEventListener('click', function () {
+                        play.hidden = true;
+                        video.controls = true;
+                        var p = video.play();
+                        if (p && p.then) p.then(function () { video.focus(); }).catch(function () { video.controls = true; });
+                      });
+                      video.addEventListener('ended', function () { video.load(); showCover(); play.focus({ preventScroll: true }); });
+                    });
+                  </script>
+                </figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true"><svg viewBox="0 0 12 12" focusable="false"><path d="M3 1.5 10.5 6 3 10.5Z" fill="currentColor"/></svg></span><h3>Watch it in action</h3><p id="fpv-desc">A busy food shop takes payments on a phone with Flash POS: amount, card tap, QR code and the day's sales. The sound is music only.</p></div>
+              </li>
               <li class="mx-step">
                 <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/1-sign-in.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Flash POS sign-in screen: currency choices, the shop's own banner photo and the Flash username."></figure>
                 <div class="mx-cap"><span class="mx-num" aria-hidden="true">1</span><h3>Sign in</h3><p>Use your Flash username. Your shop's own picture sits at the top.</p></div>
@@ -649,7 +657,9 @@
       var sec = document.getElementById('mx-paid');
       if (!sec || !window.matchMedia || !sec.querySelector('.mxm-track')) return;
       var track = sec.querySelector('.mxm-track'), stage = sec.querySelector('.mxm-stage'), fx = sec.querySelector('.mxm-fx');
-      var lis = [].slice.call(sec.querySelectorAll('.mx-step')), bars = [].slice.call(sec.querySelectorAll('.mxm-rail b'));
+      var lis = [].slice.call(sec.querySelectorAll('.mx-step:not(.mx-step0)')), bars = [].slice.call(sec.querySelectorAll('.mxm-rail i:not(.mxm-r0) b'));
+      /* Step 0, the Flash POS film: a zone at the top of the track, before the seven steps' timeline (which keeps its own 0 to 1) */
+      var li0 = sec.querySelector('.mx-step0'), bar0 = sec.querySelector('.mxm-r0 b'), film = li0 && li0.querySelector('video'), zone = 0, zero = false, z0st = -1, z0bar = -1;
       var B = [0, .12, .26, .40, .55, .71, .87, 1];
       var mqR = matchMedia('(prefers-reduced-motion: reduce)'), mqS = matchMedia('(min-height: 540px) and (min-width: 320px)');
       var EZ = {
@@ -720,7 +730,8 @@
         /* Step 7: one calm pulse on the newest sale */
         ['.mxm-row', { o: [[7, .34, 0], [7, .5, 1, 'io'], [7, .72, 0, 'io']], s: [[7, .34, .985], [7, .5, 1, 'out']] }]
       ];
-      SCR.forEach(function (tr, i) { TL.push(['.mx-step:nth-child(' + (i + 1) + ') .mx-shot img', tr, true]); });
+      /* Step 0 (the film) is the list's first child, so step n is child n + 1 */
+      SCR.forEach(function (tr, i) { TL.push(['.mx-step:nth-child(' + (i + 2) + ') .mx-shot img', tr, true]); });
       GL.forEach(function (e) { TL.push(['.mxm-g' + e[0], e[1]]); });
       var items = [];
       TL.forEach(function (e) {
@@ -767,7 +778,7 @@
         var tt = Math.min(1, Math.max(0, (p - B[k - 1]) / (B[k] - B[k - 1])));
         cK = k; cT = tt;
         for (i = 0; i < lis.length; i++) {
-          var li = lis[i], st = i + 1 < k ? 2 : i + 1 === k ? 1 : 0, bar = st === 2 ? 1 : st === 1 ? rd(tt) : 0;
+          var li = lis[i], st = zero ? 0 : i + 1 < k ? 2 : i + 1 === k ? 1 : 0, bar = st === 2 ? 1 : st === 1 ? rd(tt) : 0;
           if (li._st !== st) { li.classList.toggle('is-on', st === 1); li.classList.toggle('is-past', st === 2); li._st = st; }
           if (li._bar !== bar) { li.style.setProperty('--bar', bar); if (bars[i]) bars[i].style.transform = 'scaleX(' + bar + ')'; li._bar = bar; }
         }
@@ -778,10 +789,20 @@
         hd();
         sec.style.setProperty('--mx-head', head + 'px');
         scrW = fx.offsetWidth; scrH = fx.offsetHeight;
+        zone = li0 ? Math.round(stage.offsetHeight * .9) : 0;
+        sec.style.setProperty('--mx-z0', zone + 'px');
+      }
+      function step0(raw) {
+        var st = raw < zone ? 1 : 2, b = st === 2 ? 1 : rd(Math.max(0, raw) / zone);
+        zero = st === 1;
+        if (z0st !== st) { li0.classList.toggle('is-on', st === 1); li0.classList.toggle('is-past', st === 2); sec.classList.toggle('mxm-s0', st === 1); z0st = st; if (st !== 1 && film && !film.paused) film.pause(); }
+        if (z0bar !== b) { li0.style.setProperty('--bar', b); if (bar0) bar0.style.transform = 'scaleX(' + b + ')'; z0bar = b; }
+        sec.style.setProperty('--mxa', rd(EZ.out(A)));
       }
       function read() {
-        var r = track.getBoundingClientRect(), span = track.offsetHeight - stage.offsetHeight, ih = innerHeight;
-        P = span > 0 ? Math.min(1, Math.max(0, (head - r.top) / span)) : 0;
+        var r = track.getBoundingClientRect(), span = track.offsetHeight - stage.offsetHeight - zone, ih = innerHeight;
+        P = span > 0 ? Math.min(1, Math.max(0, (head - r.top - zone) / span)) : 0;
+        if (li0) step0(head - r.top);
         A = Math.min(1, Math.max(0, (ih - r.top) / Math.max(1, ih - head)));
       }
       function frame() {
@@ -801,6 +822,7 @@
       function clear() {
         items.forEach(function (it) { it.el.style.transform = ''; it.el.style.opacity = ''; it.el.style.visibility = ''; it.el.style.filter = ''; it.el.style.clipPath = ''; it.tf = it.o = it.fl = it.cp = null; });
         lis.forEach(function (li) { li.classList.remove('is-on', 'is-past'); li.style.removeProperty('--bar'); li._st = li._bar = null; });
+        if (li0) { li0.classList.remove('is-on', 'is-past'); li0.style.removeProperty('--bar'); sec.classList.remove('mxm-s0'); sec.style.removeProperty('--mx-z0'); zone = 0; zero = false; z0st = z0bar = -1; }
         bars.forEach(function (b) { b.style.transform = ''; });
       }
       function flag(sel, cls) {
@@ -832,7 +854,7 @@
             new IntersectionObserver(function (es) { inView = es[0].isIntersecting; if (inView) req(); }, { rootMargin: '0px' }).observe(track);
           }
           measure();
-          if (k) { r = track.getBoundingClientRect(); go(scrollY + r.top - head + g(k, t) * (track.offsetHeight - stage.offsetHeight)); }
+          if (k) { r = track.getBoundingClientRect(); go(scrollY + r.top - head + zone + g(k, t) * (track.offsetHeight - stage.offsetHeight - zone)); }
           S = -1; frame();
         } else {
           clear();
@@ -843,6 +865,14 @@
       onMq(mqR); onMq(mqS);
       addEventListener('scroll', function () { if (live && inView) req(); }, { passive: true });
       addEventListener('resize', function () { if (!live) return; measure(); S = -1; req(); });
+      /* The film stops when it leaves the screen */
+      if (film && 'IntersectionObserver' in window) new IntersectionObserver(function (es) { if (!es[0].isIntersecting && !film.paused) film.pause(); }).observe(li0.querySelector('.fpv'));
+      /* When the film ends on the stage, the page moves on to step 1 */
+      if (film) film.addEventListener('ended', function () {
+        if (!live || !zero) return;
+        var r = track.getBoundingClientRect(), y = Math.round(scrollY + r.top - head + zone + 2);
+        try { scrollTo({ top: y, behavior: 'smooth' }); } catch (e) { scrollTo(0, y); }
+      });
       flag('.mxm-card', 'mxm-okc'); flag('.mxm-amt img', 'mxm-oka'); flag('.mxm-badge, .mxm-title', 'mxm-okp');
       mode();
     })();
