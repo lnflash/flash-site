@@ -146,11 +146,12 @@
     /* Steps 8 and 9, cash out in the Flash app: a zone after the seven steps' timeline; each screen pushes in from the right over the phone's screen */
     .mxm-live .mx-stepx .mx-shot { z-index: 5; visibility: hidden; }
     .mxm-live .mx-stepx .mx-shot img { transform: translate3d(100%, 0, 0); will-change: auto; }
-    /* Ten items in the desktop list: a little less space between them, and the cash-out steps show their line only while on, so the list fits the stage */
+    /* Ten items in the desktop list: a little less space between them, and every step shows its line only while it is the active one, so the list fits the stage */
     @media (min-width: 900px) {
       #mx-paid.mxm-live .mx-step + .mx-step { margin-top: 9px; }
-      #mx-paid.mxm-live .mx-stepx .mx-cap p { display: none; }
-      #mx-paid.mxm-live .mx-stepx.is-on .mx-cap p { display: block; }
+      #mx-paid.mxm-live .mx-step .mx-cap p { display: block; max-height: 0; margin-top: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: max-height .3s ease-out, margin-top .3s ease-out, opacity .22s ease-out, visibility 0s .3s; }
+      #mx-paid.mxm-live .mx-step.is-on .mx-cap p { max-height: 8em; margin-top: 4px; opacity: 1; visibility: visible; transition: max-height .3s ease-out, margin-top .3s ease-out, opacity .22s ease-out .08s; }
+      @media (prefers-reduced-motion: reduce) { #mx-paid.mxm-live .mx-step .mx-cap p { transition: none; } }
     }
 
     /* Flash POS film (.fpv): self-contained, depends on no other page class */
