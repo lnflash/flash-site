@@ -143,6 +143,15 @@
     .mxm-live .mx-step0 .mx-cap p { padding-right: 0; }
     @media (max-width: 719px) { .mxm-live .mx-step0 .mx-cap p { font-size: 13px; line-height: 1.45; } }
     @media (min-width: 900px) { .mxm-live .mx-step0 .mx-cap p { display: none; } .mxm-live.mxm-s0 .mx-step0 .mx-cap p { display: block; } }
+    /* Steps 8 and 9, cash out in the Flash app: a zone after the seven steps' timeline; each screen pushes in from the right over the phone's screen */
+    .mxm-live .mx-stepx .mx-shot { z-index: 5; visibility: hidden; }
+    .mxm-live .mx-stepx .mx-shot img { transform: translate3d(100%, 0, 0); will-change: auto; }
+    /* Ten items in the desktop list: a little less space between them, and the cash-out steps show their line only while on, so the list fits the stage */
+    @media (min-width: 900px) {
+      #mx-paid.mxm-live .mx-step + .mx-step { margin-top: 9px; }
+      #mx-paid.mxm-live .mx-stepx .mx-cap p { display: none; }
+      #mx-paid.mxm-live .mx-stepx.is-on .mx-cap p { display: block; }
+    }
 
     /* Flash POS film (.fpv): self-contained, depends on no other page class */
     .fpv { margin: 8px auto 4px; width: min(100%, 360px, max(220px, calc(70vh * 9 / 16))); min-width: 0; }
@@ -229,7 +238,7 @@
     #mx-paid { --mx-head: 57px; --vh: 100vh; }
     @supports (height: 100svh) { #mx-paid { --vh: 100svh; } }
     @media (min-width: 800px) { #mx-paid { --mx-head: 73px; } }
-    .mxm-live .mxm-track { height: calc(var(--vh) * 5 - var(--mx-head) + var(--mx-z0, 0px)); }
+    .mxm-live .mxm-track { height: calc(var(--vh) * 5 - var(--mx-head) + var(--mx-z0, 0px) + var(--mx-z9, 0px)); }
     .mxm-live .mxm-stage {
       position: sticky; top: var(--mx-head); height: calc(var(--vh) - var(--mx-head));
       --sh: calc(var(--vh) - var(--mx-head)); --ar: 0.4622; --bz: 7px; --ph-r: 30px;
@@ -300,7 +309,7 @@
     .mxm-tp { left: 80%; top: 22%; width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; box-sizing: border-box; border: 2px solid #12382D; border-radius: 50%; background: rgb(210 236 120 / .22); box-shadow: 0 0 22px 4px rgb(210 236 120 / .8); opacity: 0; }
     .mxm-live:not(.mxm-okc) .mxm-card, .mxm-live:not(.mxm-oka) .mxm-amt, .mxm-live:not(.mxm-okp) .mxm-cov, .mxm-live:not(.mxm-okp) .mxm-badge, .mxm-live:not(.mxm-okp) .mxm-title { display: none; }
     @media (min-width: 900px) {
-      .mxm-live .mxm-track { height: calc(var(--vh) * 4.75 - var(--mx-head) + var(--mx-z0, 0px)); }
+      .mxm-live .mxm-track { height: calc(var(--vh) * 4.75 - var(--mx-head) + var(--mx-z0, 0px) + var(--mx-z9, 0px)); }
       .mxm-live .mxm-stage { display: grid; grid-template-columns: 400px minmax(0, 1fr); column-gap: 48px; align-items: center; --bz: 10px; --ph-r: 42px; --col: 448px; --ph-h: clamp(420px, calc(var(--sh) - 150px), 680px); --ph-x: calc(var(--col) + (100% - var(--col) - var(--ph-w)) / 2); --ph-y: calc((var(--sh) - var(--ph-h)) / 2); }
       .mxm-live .mxm-rail { display: none; }
       .mxm-live .mxm-panel { left: var(--col); right: 0; top: 48px; bottom: 48px; height: auto; border-radius: 28px; border: 1px solid #E3E8E0; background: radial-gradient(120% 90% at 50% 35%, #FFFFFF 0%, #F1F4EE 70%, #E9EEE6 100%); }
@@ -431,7 +440,7 @@
           <div class="mxm-stage">
             <div class="mxm-deco mxm-panel" aria-hidden="true"></div>
             <div class="mxm-deco mxm-floor" aria-hidden="true"></div>
-            <div class="mxm-deco mxm-rail" aria-hidden="true"><i class="mxm-r0"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+            <div class="mxm-deco mxm-rail" aria-hidden="true"><i class="mxm-r0"><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i class="mxm-rx"><b></b></i><i class="mxm-rx"><b></b></i></div>
             <img class="mxm-deco mxm-card" src="/assets/merchants/flash-pos-v1/cards/flash-card.webp" width="720" height="455" alt="" loading="lazy" decoding="async">
             <div class="mxm-deco mxm-phone" aria-hidden="true"><div class="mxm-glow"></div></div>
             <svg class="mxm-deco mxm-arcs" viewBox="0 0 36 60" aria-hidden="true" focusable="false"><path d="M6 19.6A12 12 0 0 1 6 40.4"/><path d="M10 12.7A20 20 0 0 1 10 47.3"/><path d="M14 5.8A28 28 0 0 1 14 54.2"/></svg>
@@ -504,6 +513,14 @@
               <li class="mx-step">
                 <figure class="mx-shot"><img src="/assets/merchants/flash-pos-v2/steps/7-history.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Transaction History screen: six sales listed, the J$ 850 sale at the top."></figure>
                 <div class="mx-cap"><span class="mx-num" aria-hidden="true">7</span><h3>Transaction history</h3><p>Every sale is listed with its amount and time.</p></div>
+              </li>
+              <li class="mx-step mx-stepx mx-step8">
+                <figure class="mx-shot"><img src="/assets/merchants/steps-cashout-v1/8-cash-out.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Flash app's Settle screen: from the Cash Account, J$65,079.64 at 100%, withdraw to the bank account ending 4821, about J$64,633.76 to receive."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">8</span><h3>Cash out</h3><p>In the Flash app, settle from your Cash Account to your bank account.</p></div>
+              </li>
+              <li class="mx-step mx-stepx mx-step9">
+                <figure class="mx-shot"><img src="/assets/merchants/steps-cashout-v1/9-bank.webp" width="600" height="1298" loading="lazy" decoding="async" alt="The Flash app's success screen: Settlement request initiated successfully."></figure>
+                <div class="mx-cap"><span class="mx-num" aria-hidden="true">9</span><h3>On its way to your bank</h3><p>Flash confirms the settlement request.</p></div>
               </li>
             </ol>
           </div>
@@ -657,9 +674,11 @@
       var sec = document.getElementById('mx-paid');
       if (!sec || !window.matchMedia || !sec.querySelector('.mxm-track')) return;
       var track = sec.querySelector('.mxm-track'), stage = sec.querySelector('.mxm-stage'), fx = sec.querySelector('.mxm-fx');
-      var lis = [].slice.call(sec.querySelectorAll('.mx-step:not(.mx-step0)')), bars = [].slice.call(sec.querySelectorAll('.mxm-rail i:not(.mxm-r0) b'));
+      var lis = [].slice.call(sec.querySelectorAll('.mx-step:not(.mx-step0):not(.mx-stepx)')), bars = [].slice.call(sec.querySelectorAll('.mxm-rail i:not(.mxm-r0):not(.mxm-rx) b'));
       /* Step 0, the Flash POS film: a zone at the top of the track, before the seven steps' timeline (which keeps its own 0 to 1) */
       var li0 = sec.querySelector('.mx-step0'), bar0 = sec.querySelector('.mxm-r0 b'), film = li0 && li0.querySelector('video'), zone = 0, zero = false, z0st = -1, z0bar = -1;
+      /* Steps 8 and 9 (cash out): a zone after the timeline's end */
+      var lx = [].slice.call(sec.querySelectorAll('.mx-stepx')), bx = [].slice.call(sec.querySelectorAll('.mxm-rx b')), tail = 0, past = false, xs = [];
       var B = [0, .12, .26, .40, .55, .71, .87, 1];
       var mqR = matchMedia('(prefers-reduced-motion: reduce)'), mqS = matchMedia('(min-height: 540px) and (min-width: 320px)');
       var EZ = {
@@ -778,7 +797,7 @@
         var tt = Math.min(1, Math.max(0, (p - B[k - 1]) / (B[k] - B[k - 1])));
         cK = k; cT = tt;
         for (i = 0; i < lis.length; i++) {
-          var li = lis[i], st = zero ? 0 : i + 1 < k ? 2 : i + 1 === k ? 1 : 0, bar = st === 2 ? 1 : st === 1 ? rd(tt) : 0;
+          var li = lis[i], st = zero ? 0 : past ? 2 : i + 1 < k ? 2 : i + 1 === k ? 1 : 0, bar = st === 2 ? 1 : st === 1 ? rd(tt) : 0;
           if (li._st !== st) { li.classList.toggle('is-on', st === 1); li.classList.toggle('is-past', st === 2); li._st = st; }
           if (li._bar !== bar) { li.style.setProperty('--bar', bar); if (bars[i]) bars[i].style.transform = 'scaleX(' + bar + ')'; li._bar = bar; }
         }
@@ -791,6 +810,19 @@
         scrW = fx.offsetWidth; scrH = fx.offsetHeight;
         zone = li0 ? Math.round(stage.offsetHeight * .9) : 0;
         sec.style.setProperty('--mx-z0', zone + 'px');
+        tail = lx.length ? Math.round(stage.offsetHeight * 1.4) : 0;
+        sec.style.setProperty('--mx-z9', tail + 'px');
+      }
+      function stepx(t) {
+        past = t > 0;
+        lx.forEach(function (li, i) {
+          var a = i / lx.length, b = (i + 1) / lx.length, st = t <= a ? 0 : t < b || i === lx.length - 1 ? 1 : 2;
+          var sl = Math.min(1, Math.max(0, (t - a) / .14)), x = rd(100 * (1 - EZ.io(sl))), bar = st === 2 ? 1 : st === 1 ? rd(Math.min(1, (t - a) / (b - a))) : 0;
+          var c = xs[i] || (xs[i] = { shot: li.querySelector('.mx-shot'), img: li.querySelector('.mx-shot img') });
+          if (c.st !== st) { li.classList.toggle('is-on', st === 1); li.classList.toggle('is-past', st === 2); c.shot.style.visibility = st ? 'visible' : ''; c.st = st; }
+          if (c.x !== x) { c.img.style.transform = 'translate3d(' + x + '%,0,0)'; c.x = x; }
+          if (c.bar !== bar) { li.style.setProperty('--bar', bar); if (bx[i]) bx[i].style.transform = 'scaleX(' + bar + ')'; c.bar = bar; }
+        });
       }
       function step0(raw) {
         var st = raw < zone ? 1 : 2, b = st === 2 ? 1 : rd(Math.max(0, raw) / zone);
@@ -800,9 +832,10 @@
         sec.style.setProperty('--mxa', rd(EZ.out(A)));
       }
       function read() {
-        var r = track.getBoundingClientRect(), span = track.offsetHeight - stage.offsetHeight - zone, ih = innerHeight;
+        var r = track.getBoundingClientRect(), span = track.offsetHeight - stage.offsetHeight - zone - tail, ih = innerHeight;
         P = span > 0 ? Math.min(1, Math.max(0, (head - r.top - zone) / span)) : 0;
         if (li0) step0(head - r.top);
+        if (lx.length) stepx(tail > 0 ? Math.min(1, Math.max(0, (head - r.top - zone - span) / tail)) : 0);
         A = Math.min(1, Math.max(0, (ih - r.top) / Math.max(1, ih - head)));
       }
       function frame() {
@@ -822,6 +855,8 @@
       function clear() {
         items.forEach(function (it) { it.el.style.transform = ''; it.el.style.opacity = ''; it.el.style.visibility = ''; it.el.style.filter = ''; it.el.style.clipPath = ''; it.tf = it.o = it.fl = it.cp = null; });
         lis.forEach(function (li) { li.classList.remove('is-on', 'is-past'); li.style.removeProperty('--bar'); li._st = li._bar = null; });
+        lx.forEach(function (li, i) { li.classList.remove('is-on', 'is-past'); li.style.removeProperty('--bar'); var sh = li.querySelector('.mx-shot'); sh.style.visibility = ''; sh.querySelector('img').style.transform = ''; if (bx[i]) bx[i].style.transform = ''; });
+        xs = []; past = false; tail = 0; sec.style.removeProperty('--mx-z9');
         if (li0) { li0.classList.remove('is-on', 'is-past'); li0.style.removeProperty('--bar'); sec.classList.remove('mxm-s0'); sec.style.removeProperty('--mx-z0'); zone = 0; zero = false; z0st = z0bar = -1; }
         bars.forEach(function (b) { b.style.transform = ''; });
       }
@@ -854,7 +889,7 @@
             new IntersectionObserver(function (es) { inView = es[0].isIntersecting; if (inView) req(); }, { rootMargin: '0px' }).observe(track);
           }
           measure();
-          if (k) { r = track.getBoundingClientRect(); go(scrollY + r.top - head + zone + g(k, t) * (track.offsetHeight - stage.offsetHeight - zone)); }
+          if (k) { r = track.getBoundingClientRect(); go(scrollY + r.top - head + zone + g(k, t) * (track.offsetHeight - stage.offsetHeight - zone - tail)); }
           S = -1; frame();
         } else {
           clear();
