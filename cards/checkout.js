@@ -1,0 +1,677 @@
+/* Flashcard checkout: country picker, card counter, live quote, Lightning invoice. Talks to /api/cards/. */
+(function () {
+  'use strict';
+  var API = '/api/cards';
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('fc-form');
+  if (!form) return;
+
+  var cfg = null;
+  var allowed = {};       // country codes on offer
+  var names = null;       // Intl.DisplayNames
+  var country = '';       // chosen ISO code
+  var quote = null;       // last quote answer
+  var quoteKey = '';      // what that quote was for
+  var quoteSeq = 0;
+  var quoteTimer = null;
+  var quoting = null;     // promise of the quote in flight
+  var rateId = '';
+  var lastSeenTotal = null; // the total on screen when a Pay press stopped for an address suggestion
+  var order = null;
+  var pollTimer = null;
+  var tickTimer = null;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  /* ---------- helpers ---------- */
+  function money(cents) {
+    if (cents == null) return '–';
+    var whole = cents % 100 === 0;
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100);
+  }
+  function sats(n) { return n == null ? '' : new Intl.NumberFormat('en-US').format(n) + ' sats'; }
+  function flag(code) {
+    if (!/^[A-Z]{2}$/.test(code)) return '';
+    return String.fromCodePoint(0x1F1E6 + code.charCodeAt(0) - 65, 0x1F1E6 + code.charCodeAt(1) - 65);
+  }
+  function nameOf(code) {
+    try { names = names || new Intl.DisplayNames(['en'], { type: 'region' }); return names.of(code) || code; } catch (e) { return code; }
+  }
+  function fold(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function val(id) { return ($(id).value || '').trim(); }
+  function api(method, path, body) {
+    return fetch(API + path, {
+      method: method,
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin'
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
+    });
+  }
+  function setErr(id, msg) {
+    var errEl = $(id + '-err');
+    if (errEl) errEl.textContent = msg || '';
+    var input = $(id);
+    if (input && input.tagName === 'INPUT') {
+      if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+    }
+  }
+  // Plain text only: messages can come from the server, so they never reach innerHTML.
+  // The one address we show becomes a mail link.
+  var MAIL = 'card@getflash.io';
+  function alertMsg(msg) {
+    var wrap = $('fc-alert-wrap'), el = $('fc-alert');
+    if (!msg) { wrap.hidden = true; return; }
+    el.textContent = '';
+    String(msg).split(MAIL).forEach(function (part, i) {
+      if (i) { var a = document.createElement('a'); a.href = 'mailto:' + MAIL; a.textContent = MAIL; el.appendChild(a); }
+      el.appendChild(document.createTextNode(part));
+    });
+    wrap.hidden = false;
+  }
+
+  /* ---------- card counter ---------- */
+  var cardsInput = $('fc-cards');
+  function cardsValue() {
+    var v = cardsInput.value.trim();
+    return /^\d+$/.test(v) ? Number(v) : NaN;
+  }
+  function syncCounter() {
+    var n = cardsValue();
+    var max = cfg ? cfg.maxCards : 200, min = cfg ? cfg.minCards : 1;
+    $('fc-minus').disabled = !(n > min);
+    $('fc-plus').disabled = !(n < max) && !isNaN(n);
+    Array.prototype.forEach.call(document.querySelectorAll('.fc-pick'), function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-n')) === n));
+    });
+    $('fc-l-cards').textContent = (isNaN(n) ? 0 : n) + (n === 1 ? ' Flashcard' : ' Flashcards');
+  }
+  function checkCards() {
+    var n = cardsValue();
+    var max = cfg ? cfg.maxCards : 200, min = cfg ? cfg.minCards : 1;
+    if (isNaN(n) || n < min) return 'Enter a whole number of cards, ' + min + ' or more.';
+    if (n > max) return 'For more than ' + max + ' cards, email card@getflash.io and we quote by hand.';
+    return '';
+  }
+  function setCards(n) {
+    cardsInput.value = String(n);
+    onCardsChange();
+  }
+  function onCardsChange() {
+    syncCounter();
+    var e = checkCards();
+    setErr('fc-cards', e);
+    if (!e) scheduleQuote(250);
+    else renderSummary();
+  }
+  $('fc-minus').addEventListener('click', function () { var n = cardsValue(); setCards(isNaN(n) ? 1 : Math.max(cfg ? cfg.minCards : 1, Math.min(n - 1, cfg ? cfg.maxCards : 200))); });
+  $('fc-plus').addEventListener('click', function () { var n = cardsValue(); setCards(isNaN(n) ? 1 : Math.min(cfg ? cfg.maxCards : 200, n + 1)); });
+  cardsInput.addEventListener('input', onCardsChange);
+  Array.prototype.forEach.call(document.querySelectorAll('.fc-pick'), function (b) {
+    b.addEventListener('click', function () { setCards(Number(b.getAttribute('data-n'))); });
+  });
+
+  /* ---------- searchable pick lists: the country, and the region where the country has a list ---------- */
+  var allCodes = [], popular = [];
+  var addressData = null;   // countries -> rules, from /cards/address-data.json (Google's address metadata)
+
+  // input: the text box; list: its listbox; o: { items(q), id(value), label(value), selected(), choose(value), on() }
+  function Combo(input, list, o) {
+    var visible = [], active = -1;
+    function render(q) {
+      var items = o.items(q);
+      list.innerHTML = '';
+      visible = [];
+      items.forEach(function (it) {
+        var li = document.createElement('li');
+        if (it.group) {
+          li.className = 'fc-group'; li.setAttribute('role', 'presentation'); li.textContent = it.group;
+        } else {
+          li.id = o.id(it.value); li.setAttribute('role', 'option');
+          li.setAttribute('aria-selected', String(it.value === o.selected()));
+          li.setAttribute('data-value', it.value);
+          if (it.flag) { var fl = document.createElement('span'); fl.className = 'fc-oflag'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = it.flag; li.appendChild(fl); }
+          li.appendChild(document.createTextNode(it.label));
+          visible.push(it.value);
+        }
+        list.appendChild(li);
+      });
+      if (!visible.length) {
+        var none = document.createElement('li'); none.className = 'fc-none'; none.setAttribute('role', 'presentation');
+        none.textContent = o.none;
+        list.appendChild(none);
+      }
+      setActive(q ? 0 : Math.max(0, visible.indexOf(o.selected())));
+    }
+    function setActive(i) {
+      var old = list.querySelector('.fc-active');
+      if (old) old.classList.remove('fc-active');
+      active = visible.length ? Math.max(0, Math.min(i, visible.length - 1)) : -1;
+      if (active < 0) { input.removeAttribute('aria-activedescendant'); return; }
+      var el = $(o.id(visible[active]));
+      el.classList.add('fc-active');
+      input.setAttribute('aria-activedescendant', el.id);
+      var top = el.offsetTop, bottom = top + el.offsetHeight;
+      if (top < list.scrollTop) list.scrollTop = top - 6;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
+    }
+    function open(q) { render(q || ''); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function reset() { input.value = o.selected() ? o.label(o.selected()) : ''; if (o.reset) o.reset(); }
+    function pick(v) { close(); o.choose(v); }
+    input.addEventListener('focus', function () { if (!o.on()) return; input.select(); open(''); });
+    input.addEventListener('click', function () { if (o.on() && list.hidden) open(''); });
+    input.addEventListener('input', function () { if (!o.on()) return; if (o.typing) o.typing(); open(input.value.trim()); });
+    input.addEventListener('keydown', function (e) {
+      if (!o.on()) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) open(''); else setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) open(''); else setActive(active - 1); }
+      else if (e.key === 'Home' && !list.hidden) { e.preventDefault(); setActive(0); }
+      else if (e.key === 'End' && !list.hidden) { e.preventDefault(); setActive(visible.length - 1); }
+      else if (e.key === 'Enter') { if (!list.hidden && active >= 0) { e.preventDefault(); pick(visible[active]); } }
+      else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); reset(); } }
+      else if (e.key === 'Tab') { if (!list.hidden && active >= 0 && input.value.trim() && input.value !== o.label(o.selected())) pick(visible[active]); }
+    });
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    list.addEventListener('click', function (e) {
+      var li = e.target.closest('[role="option"]');
+      if (li) { pick(li.getAttribute('data-value')); input.focus(); close(); }
+    });
+    input.addEventListener('blur', function () {
+      if (!o.on()) return;
+      setTimeout(function () {
+        if (document.activeElement === input) return;
+        var typed = fold(input.value);
+        var exact = typed && o.items(input.value.trim()).filter(function (it) { return !it.group && (fold(it.label) === typed || fold(it.value) === typed); })[0];
+        if (exact && exact.value !== o.selected()) pick(exact.value);
+        else if (!typed && !o.keepEmpty) { close(); reset(); }
+        else if (!typed) { close(); o.choose(''); }
+        else { close(); reset(); }
+      }, 0);
+    });
+    return { close: close, open: open };
+  }
+
+  function search(list, q) {
+    if (!q) return list;
+    var f = fold(q), starts = [], has = [];
+    list.forEach(function (it) {
+      var n = fold(it.label);
+      if (n.indexOf(f) === 0 || fold(it.value) === f) starts.push(it);
+      else if (n.indexOf(f) !== -1) has.push(it);
+    });
+    return starts.concat(has);
+  }
+
+  var cInput = $('fc-country');
+  var countryCombo = Combo(cInput, $('fc-country-list'), {
+    none: 'No match. We may not ship there yet. Email card@getflash.io.',
+    on: function () { return true; },
+    id: function (v) { return 'fc-opt-' + v; },
+    label: function (v) { return v ? nameOf(v) : ''; },
+    selected: function () { return country; },
+    typing: function () { $('fc-flag').textContent = ''; },
+    reset: function () { $('fc-flag').textContent = flag(country); },
+    items: function (q) {
+      var mk = function (c) { return { value: c, label: nameOf(c), flag: flag(c) }; };
+      if (!q) {
+        return [{ group: 'Popular' }].concat(popular.map(mk), [{ group: 'All countries' }],
+          allCodes.filter(function (c) { return popular.indexOf(c) === -1; }).map(mk));
+      }
+      return search(allCodes.map(mk), q);
+    },
+    choose: function (code) { chooseCountry(code); }
+  });
+  function chooseCountry(code) {
+    var changed = code !== country;
+    country = code;
+    $('fc-country-code').value = code;
+    cInput.value = code ? nameOf(code) : '';
+    $('fc-flag').textContent = flag(code);
+    setErr('fc-country', '');
+    applyRules(changed);
+    if (changed) { rateId = ''; addressOk = ''; scheduleQuote(0); }
+  }
+
+  var sInput = $('fc-state');
+  var region = '';          // the list value for the chosen region, when the country has a list
+  var regionCombo = Combo(sInput, $('fc-state-list'), {
+    none: 'No match. Check the spelling.',
+    keepEmpty: true,
+    on: function () { return Boolean(rulesFor(country).regions); },
+    id: function (v) { return 'fc-sopt-' + (rulesFor(country).regions || []).map(function (r) { return r.value; }).indexOf(v); },
+    label: function (v) { var r = (rulesFor(country).regions || []).filter(function (x) { return x.value === v; })[0]; return r ? r.label : ''; },
+    selected: function () { return region; },
+    items: function (q) { return search(rulesFor(country).regions || [], q); },
+    choose: function (v) {
+      region = v;
+      sInput.value = v ? this.label(v) : '';
+      setErr('fc-state', '');
+      addressOk = '';
+      scheduleQuote(300);
+    }
+  });
+
+  /* ---------- address fields that fit the country ---------- */
+  // Mirrors services/cards-order/src/countries.js addressRules(), from the same data file.
+  function rulesFor(code) {
+    var d = (addressData && addressData[code]) || { f: ['city'], r: ['city'], l: { city: 'Town or city' } };
+    var st = function (f) { return d.f.indexOf(f) === -1 ? 'hidden' : d.r.indexOf(f) !== -1 ? 'required' : 'optional'; };
+    return {
+      order: d.f,
+      city: st('city'), cityLabel: d.l.city || 'Town or city',
+      region: st('state'), regionLabel: d.l.state || 'Region',
+      regions: d.s ? d.s.map(function (x) { return { value: x[0], label: x[1] || x[0] }; }) : null,
+      postcode: st('zip'), postcodeLabel: d.l.zip || 'Postal code',
+      postcodePattern: d.z ? '^(?:' + d.z + ')$' : null, postcodeExample: d.ze || ''
+    };
+  }
+  function applyRules(changed) {
+    var r = rulesFor(country);
+    var wraps = { city: $('fc-city-wrap'), state: $('fc-state-wrap'), zip: $('fc-zip-wrap') };
+    Object.keys(wraps).forEach(function (k) {
+      var shown = r.order.indexOf(k) !== -1;
+      wraps[k].hidden = !shown;
+      wraps[k].style.order = shown ? String(r.order.indexOf(k)) : '9';
+    });
+    if (r.postcode === 'hidden') { $('fc-zip').value = ''; setErr('fc-zip', ''); }
+    if (r.city === 'hidden') { $('fc-city').value = ''; setErr('fc-city', ''); }
+    if (r.region === 'hidden') { sInput.value = ''; region = ''; setErr('fc-state', ''); }
+    $('fc-city-label').textContent = r.cityLabel;
+    $('fc-city-opt').hidden = r.city !== 'optional';
+    $('fc-zip-label').textContent = r.postcodeLabel;
+    $('fc-zip-opt').hidden = r.postcode !== 'optional';
+    $('fc-zip').placeholder = r.postcodeExample ? 'e.g. ' + r.postcodeExample : '';
+    $('fc-zip').setAttribute('inputmode', /^\^\(\?:\\d/.test(r.postcodePattern || '') ? 'numeric' : 'text');
+    $('fc-state-label').textContent = r.regionLabel;
+    $('fc-state-opt').hidden = r.region !== 'optional';
+    // With a list the region box becomes a searchable pick list; without one it is plain text.
+    var list = Boolean(r.regions);
+    $('fc-state-combo').classList.toggle('fc-is-combo', list);
+    if (list) {
+      sInput.setAttribute('role', 'combobox'); sInput.setAttribute('aria-autocomplete', 'list'); sInput.setAttribute('aria-expanded', 'false');
+      sInput.setAttribute('aria-controls', 'fc-state-list'); sInput.setAttribute('autocomplete', 'off');
+      sInput.placeholder = 'Search or pick';
+    } else {
+      ['role', 'aria-autocomplete', 'aria-expanded', 'aria-controls', 'aria-activedescendant'].forEach(function (a) { sInput.removeAttribute(a); });
+      sInput.setAttribute('autocomplete', 'shipping address-level1');
+      sInput.placeholder = '';
+      regionCombo.close();
+    }
+    if (changed) {
+      region = '';
+      if (list && sInput.value) {
+        var hit = r.regions.filter(function (x) { return fold(x.label) === fold(sInput.value) || fold(x.value) === fold(sInput.value); })[0];
+        if (hit) { region = hit.value; sInput.value = hit.label; } else sInput.value = '';
+      }
+    }
+    $('fc-duty').hidden = !country || country === 'US';
+  }
+  function stateValue() {
+    var r = rulesFor(country);
+    if (r.region === 'hidden') return '';
+    return r.regions ? region : val('fc-state');
+  }
+  function checkAddress() {
+    var r = rulesFor(country);
+    var errs = {};
+    if (!country) errs['fc-country'] = 'Choose a country from the list.';
+    if (!val('fc-name')) errs['fc-name'] = 'Enter the name of the person who receives the parcel.';
+    if (!val('fc-street1')) errs['fc-street1'] = 'Enter the street address.';
+    if (r.city === 'required' && !val('fc-city')) errs['fc-city'] = 'Enter the ' + r.cityLabel.toLowerCase() + '.';
+    if (r.regions && val('fc-state') && !region) errs['fc-state'] = 'Choose a ' + r.regionLabel.toLowerCase() + ' from the list.';
+    else if (r.region === 'required' && !stateValue()) errs['fc-state'] = (r.regions ? 'Choose the ' : 'Enter the ') + r.regionLabel.toLowerCase() + '.';
+    if (r.postcode === 'required' && !val('fc-zip')) errs['fc-zip'] = 'Enter the ' + r.postcodeLabel.toLowerCase() + '.';
+    else if (r.postcodePattern && val('fc-zip') && !new RegExp(r.postcodePattern, 'i').test(val('fc-zip'))) errs['fc-zip'] = 'Check the ' + r.postcodeLabel.toLowerCase() + (r.postcodeExample ? ', like ' + r.postcodeExample : '') + '.';
+    return errs;
+  }
+  ['fc-name', 'fc-street1', 'fc-street2', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      addressOk = '';
+      if (id === 'fc-state' && rulesFor(country).regions) return; // the pick list handles it
+      if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, checkAddress()[id] || '');
+      scheduleQuote(700);
+    });
+  });
+  ['fc-org', 'fc-email'].forEach(function (id) {
+    $(id).addEventListener('input', function () { if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, checkYou()[id] || ''); });
+  });
+  function checkYou() {
+    var errs = {};
+    if (!val('fc-org')) errs['fc-org'] = 'Enter your community or organisation name.';
+    if (!EMAIL_RE.test(val('fc-email'))) errs['fc-email'] = 'Enter an email like name@example.com.';
+    return errs;
+  }
+
+  /* ---------- address check with Shippo, when the buyer presses Pay ---------- */
+  var addressOk = '';       // the address the buyer confirmed or Shippo accepted (JSON), so we ask once
+  function addressKey() { return JSON.stringify(quoteBody().address); }
+  function fillAddress(a) {
+    $('fc-street1').value = a.street1 || '';
+    $('fc-street2').value = a.street2 || '';
+    $('fc-city').value = a.city || '';
+    var r = rulesFor(country);
+    if (r.regions) { region = a.state || ''; sInput.value = region ? regionCombo && (r.regions.filter(function (x) { return x.value === region; })[0] || {}).label || region : ''; }
+    else sInput.value = a.state || '';
+    $('fc-zip').value = a.zip || '';
+  }
+  function oneLine(a) {
+    var r = rulesFor(country);
+    var st = r.regions ? ((r.regions.filter(function (x) { return x.value === a.state; })[0] || {}).label || a.state) : a.state;
+    return [a.street1, a.street2, a.city, [st, a.zip].filter(Boolean).join(' '), nameOf(a.country)].filter(Boolean).join(', ');
+  }
+  // Resolves true to go on to payment, false to stop (the buyer has a choice to make).
+  // The server checks only an address that has a live quote, so this runs after the quote, with its id.
+  function checkWithShippo(quoteId) {
+    if (!cfg || !cfg.addressValidation || addressOk === addressKey() || !quoteId) return Promise.resolve(true);
+    var box = $('fc-suggest');
+    return api('POST', '/address-check', { address: quoteBody().address, quoteId: quoteId }).then(function (r) {
+      // A quote the server no longer holds (it expired) is not an answer about the address: go on, but ask again next time.
+      if (r._status === 200 && r.status === 'skipped' && r.reason === 'quote') return true;
+      if (r._status !== 200 || r.status === 'skipped' || r.status === 'valid') { addressOk = addressKey(); return true; }
+      box.hidden = false;
+      $('fc-sg-mine').textContent = oneLine(quoteBody().address);
+      if (r.status === 'suggest') {
+        $('fc-sg-title').textContent = 'Did you mean this address?';
+        $('fc-sg-text').textContent = 'The carrier knows this address in a slightly different form.';
+        $('fc-sg-theirs-wrap').hidden = false;
+        $('fc-sg-theirs').textContent = oneLine(r.suggestion);
+        $('fc-sg-use').hidden = false; $('fc-sg-edit').hidden = true;
+        $('fc-sg-keep').textContent = 'Keep mine';
+        box._suggestion = r.suggestion;
+      } else {
+        $('fc-sg-title').textContent = 'We could not confirm this address';
+        $('fc-sg-text').textContent = (r.reasons && r.reasons[0]) || 'The carrier did not find it.';
+        $('fc-sg-theirs-wrap').hidden = true;
+        $('fc-sg-use').hidden = true; $('fc-sg-edit').hidden = false;
+        $('fc-sg-keep').textContent = 'Use it anyway';
+      }
+      window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 110, behavior: 'instant' });
+      box.focus({ preventScroll: true });
+      return false;
+    }, function () { addressOk = addressKey(); return true; });
+  }
+  function hideSuggest() { $('fc-suggest').hidden = true; }
+  $('fc-sg-use').addEventListener('click', function () {
+    fillAddress($('fc-suggest')._suggestion);
+    hideSuggest();
+    addressOk = addressKey();
+    quote = null; quoteKey = '';
+    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  $('fc-sg-keep').addEventListener('click', function () {
+    hideSuggest();
+    addressOk = addressKey();
+    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); $('fc-street1').focus(); });
+
+  /* ---------- live quote ---------- */
+  function quoteBody() {
+    return {
+      cards: cardsValue(),
+      address: { country: country, name: val('fc-name'), street1: val('fc-street1'), street2: val('fc-street2'), city: $('fc-city-wrap').hidden ? '' : val('fc-city'), state: stateValue(), zip: $('fc-zip-wrap').hidden ? '' : val('fc-zip') }
+    };
+  }
+  function scheduleQuote(delay) {
+    clearTimeout(quoteTimer);
+    if (!cfg || !country || checkCards()) { renderSummary(); return; }
+    $('fc-sum').classList.add('fc-updating');
+    quoteTimer = setTimeout(runQuote, delay);
+  }
+  function runQuote() {
+    var body = quoteBody();
+    var key = JSON.stringify(body);
+    var seq = ++quoteSeq;
+    quoting = api('POST', '/quote', body).then(function (q) {
+      if (seq !== quoteSeq) return quoting;
+      quoting = null;
+      $('fc-sum').classList.remove('fc-updating');
+      if (q._status !== 200) {
+        quote = null; quoteKey = '';
+        if (q.fields && q.fields.cards) setErr('fc-cards', q.fields.cards);
+        renderRates(q.error || 'We could not get a price. Try again in a minute.');
+        renderSummary();
+        return null;
+      }
+      quote = q; quoteKey = key;
+      var ids = q.rates.map(function (r) { return r.id; });
+      if (ids.indexOf(rateId) === -1) {
+        var chk = document.querySelector('input[name="fc-rate"]:checked');
+        var prevService = chk ? chk.getAttribute('data-service') : '';
+        var same = q.rates.filter(function (r) { return r.service === prevService; })[0];
+        rateId = same ? same.id : (ids[0] || '');
+      }
+      renderRates();
+      renderSummary();
+      return q;
+    }, function () {
+      if (seq !== quoteSeq) return;
+      quoting = null;
+      $('fc-sum').classList.remove('fc-updating');
+      quote = null; quoteKey = '';
+      renderRates('We could not reach the checkout. Check your connection and try again.');
+      renderSummary();
+      return null;
+    });
+    return quoting;
+  }
+  function freshQuote() {
+    var key = JSON.stringify(quoteBody());
+    if (quote && quote.complete && quoteKey === key && !quoting) return Promise.resolve(quote);
+    clearTimeout(quoteTimer);
+    return runQuote();
+  }
+  function selectedRate() {
+    if (!quote) return null;
+    return quote.rates.filter(function (r) { return r.id === rateId; })[0] || null;
+  }
+  function renderRates(error) {
+    var wait = $('fc-rates-wait'), box = $('fc-rates'), notice = $('fc-notice');
+    box.querySelectorAll('label').forEach(function (l) { l.remove(); });
+    notice.hidden = true;
+    if (error) { wait.textContent = error; wait.hidden = false; box.hidden = true; return; }
+    if (!country) { wait.textContent = 'Choose a country to see delivery options.'; wait.hidden = false; box.hidden = true; return; }
+    if (!quote) { wait.hidden = false; box.hidden = true; return; }
+    if (!quote.complete) {
+      var est = quote.rates[0];
+      wait.textContent = est ? 'Add your address to see delivery options. Standard shipping to ' + nameOf(country) + ' is ' + money(est.shippingCents) + '.' : 'Add your address to see delivery options.';
+      wait.hidden = false; box.hidden = true; return;
+    }
+    if (!quote.rates.length) { wait.textContent = quote.notice || 'We cannot price shipping there right now.'; wait.hidden = false; box.hidden = true; return; }
+    wait.hidden = true; box.hidden = false;
+    quote.rates.forEach(function (r, i) {
+      var label = document.createElement('label'); label.className = 'fc-rate';
+      var input = document.createElement('input'); input.type = 'radio'; input.name = 'fc-rate'; input.value = r.id; input.checked = r.id === rateId;
+      input.setAttribute('data-service', r.service);
+      input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
+      var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = r.service;
+      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = (r.days ? r.days : 'No estimate') + (quote.rates.length > 1 ? (i === 0 ? ' · Cheapest' : ' · Fastest') : '');
+      var price = document.createElement('span'); price.className = 'fc-r-price'; price.textContent = money(r.shippingCents);
+      label.appendChild(input); label.appendChild(name); label.appendChild(price); label.appendChild(days);
+      box.appendChild(label);
+    });
+    if (quote.notice) { notice.textContent = quote.notice; notice.hidden = false; }
+  }
+  function renderSummary() {
+    var n = cardsValue();
+    var ok = !checkCards() && cfg;
+    $('fc-v-cards').textContent = ok ? money(n * cfg.cardPriceCents) : '–';
+    var r = selectedRate();
+    var estimate = quote && !quote.complete ? quote.rates[0] : null;
+    var shipLabel = 'Choose a country';
+    var shipCents = null, total = null, totalSats = null, approx = false;
+    if (r && quote.complete) {
+      shipLabel = r.service + (r.days ? ' · ' + r.days : '');
+      shipCents = r.shippingCents; total = r.totalCents; totalSats = r.totalSats;
+    } else if (estimate) {
+      shipLabel = 'Standard, before your address'; shipCents = estimate.shippingCents; total = estimate.totalCents; totalSats = estimate.totalSats; approx = true;
+    } else if (country) {
+      shipLabel = 'Add your address';
+    }
+    if (!ok) { total = null; totalSats = null; }
+    $('fc-l-ship').textContent = shipLabel;
+    $('fc-v-ship').textContent = shipCents == null ? '–' : money(shipCents);
+    $('fc-v-total').textContent = total == null ? '–' : (approx ? 'about ' : '') + money(total);
+    $('fc-v-sats').textContent = totalSats ? '≈ ' + sats(totalSats) : '';
+    $('fc-bar-total').textContent = total == null ? '–' : money(total);
+  }
+
+  /* ---------- pay ---------- */
+  var payBtn = $('fc-pay');
+  function busy(on) {
+    document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); b.querySelector('span').textContent = on ? 'Making your invoice' : 'Pay with Lightning'; });
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (payBtn.getAttribute('aria-busy') === 'true') return;
+    alertMsg('');
+    var errs = {};
+    var ce = checkCards(); if (ce) errs['fc-cards'] = ce;
+    var ae = checkAddress(); Object.keys(ae).forEach(function (k) { errs[k] = ae[k]; });
+    var ye = checkYou(); Object.keys(ye).forEach(function (k) { errs[k] = ye[k]; });
+    ['fc-cards', 'fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-state', 'fc-zip', 'fc-org', 'fc-email'].forEach(function (id) { setErr(id, errs[id] || ''); });
+    var keys = Object.keys(errs);
+    if (keys.length) {
+      alertMsg(keys.length === 1 ? 'One field needs a fix.' : keys.length + ' fields need a fix.');
+      $(keys[0]).focus();
+      return;
+    }
+    busy(true);
+    hideSuggest();
+    // The total the buyer saw. If a corrected address or a late quote changes it, stop and show the new one
+    // before making the invoice, so nobody is asked to pay an amount they did not see on the form.
+    var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
+    freshQuote().then(function (q) {
+      if (!q || !q.complete || !q.rates.length) return { q: q };
+      return checkWithShippo(q.quoteId).then(function (go) {
+        if (!go) { lastSeenTotal = seen; busy(false); return null; }
+        return { q: q };
+      });
+    }).then(function (w) {
+      if (!w) return;
+      var q = w.q;
+      lastSeenTotal = null;
+      if (!q || !q.complete || !q.rates.length) {
+        busy(false);
+        alertMsg(q && q.notice ? q.notice : 'We could not price shipping. Try again in a minute, or email card@getflash.io.');
+        $('fc-alert').focus();
+        return;
+      }
+      if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a delivery option.'); return; }
+      if (seen !== null && selectedRate().totalCents !== seen) {
+        busy(false);
+        alertMsg('Your total changed to ' + money(selectedRate().totalCents) + '. Check it, then press Pay again.');
+        $('fc-alert').focus();
+        return;
+      }
+      var body = quoteBody();
+      body.organisation = val('fc-org'); body.email = val('fc-email'); body.website = val('fc-website');
+      body.quoteId = q.quoteId; body.rateId = rateId;
+      return api('POST', '/orders', body).then(function (o) {
+        busy(false);
+        if (o._status === 201) { showInvoice(o); return; }
+        if (o._status === 409) {
+          alertMsg('Your shipping price changed. Check the new total, then press Pay again.');
+          quote = null; runQuote(); $('fc-alert').focus(); return;
+        }
+        var map = { organisation: 'fc-org', email: 'fc-email', cards: 'fc-cards', country: 'fc-country', name: 'fc-name', street1: 'fc-street1', city: 'fc-city', state: 'fc-state', zip: 'fc-zip', rate: 'fc-rate' };
+        var first = null;
+        Object.keys(o.fields || {}).forEach(function (k) { if (map[k]) { setErr(map[k], o.fields[k]); first = first || map[k]; } });
+        alertMsg(o.error || 'Something went wrong. Try again, or email card@getflash.io.');
+        ($(first) || $('fc-alert')).focus();
+      });
+    }).catch(function () {
+      busy(false);
+      alertMsg('We could not reach the checkout. Check your connection and try again.');
+      $('fc-alert').focus();
+    });
+  });
+
+  function show(which) {
+    $('fc-checkout').hidden = which !== 'form';
+    ['invoice', 'paid', 'expired'].forEach(function (k) { $('fc-' + k).hidden = k !== which; });
+    updateBar();
+    if (which !== 'form') { var el = $('fc-' + which); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); el.focus({ preventScroll: true }); }
+  }
+  function showInvoice(o) {
+    order = o;
+    var pr = o.payment.paymentRequest;
+    $('fc-inv-usd').textContent = money(o.totals.totalCents);
+    $('fc-inv-sats').textContent = o.payment.satoshis ? sats(o.payment.satoshis) : '';
+    $('fc-open-wallet').href = 'lightning:' + pr;
+    try {
+      var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
+      $('fc-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e) { $('fc-qr').textContent = 'Copy the invoice below.'; }
+    $('fc-inv-status').textContent = 'Waiting for payment';
+    show('invoice');
+    clearInterval(pollTimer); clearInterval(tickTimer);
+    pollTimer = setInterval(poll, 2500);
+    tickTimer = setInterval(tick, 1000); tick();
+  }
+  function tick() {
+    if (!order) return;
+    var left = Math.max(0, Math.round((Date.parse(order.payment.expiresAt) - Date.now()) / 1000));
+    $('fc-inv-expiry').textContent = left ? 'Expires in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Checking the invoice one last time.';
+  }
+  function stopPolling() { clearInterval(pollTimer); clearInterval(tickTimer); pollTimer = tickTimer = null; }
+  function poll() {
+    if (!order) return;
+    api('GET', '/orders/' + encodeURIComponent(order.id)).then(function (o) {
+      if (o._status !== 200 || !order || o.id !== order.id) return;
+      if (o.payment.status === 'paid') { stopPolling(); showPaid(o); }
+      else if (o.payment.status === 'expired') { stopPolling(); show('expired'); }
+    }, function () {});
+  }
+  function showPaid(o) {
+    var link = '/cards/order/?id=' + encodeURIComponent(o.id);
+    $('fc-follow').href = link;
+    var meta = $('fc-paid-meta'); meta.innerHTML = '';
+    [['Order', o.id.toUpperCase()], ['Cards', String(o.cards)], ['Paid', money(o.totals.totalCents)], ['Ship to', o.destination.city + ', ' + o.destination.countryName]].forEach(function (p) {
+      var d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = p[0]; dd.textContent = p[1]; d.appendChild(dt); d.appendChild(dd); meta.appendChild(d);
+    });
+    show('paid');
+  }
+  $('fc-copy').addEventListener('click', function () {
+    if (!order) return;
+    var b = $('fc-copy');
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy invoice'; }, 1800); };
+    if (navigator.clipboard) navigator.clipboard.writeText(order.payment.paymentRequest).then(done, function () {});
+  });
+  $('fc-back').addEventListener('click', function () { stopPolling(); order = null; show('form'); });
+  $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); window.scrollTo({ top: $('fc-sum').getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); });
+
+  /* ---------- phone bar ---------- */
+  var sumVisible = true;
+  function updateBar() {
+    var bar = $('fc-bar');
+    var on = !$('fc-checkout').hidden && !sumVisible;
+    bar.classList.toggle('fc-show', on);
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { sumVisible = es[0].isIntersecting; updateBar(); }).observe($('fc-sum'));
+  }
+
+  /* ---------- start ---------- */
+  syncCounter();
+  var dataLoad = fetch('/cards/address-data.json?v=a1').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
+  api('GET', '/config').then(function (c) {
+    if (c._status !== 200) throw new Error('config');
+    cfg = c;
+    c.countries.forEach(function (r) { allowed[r.code] = true; });
+    allCodes = c.countries.map(function (r) { return r.code; }).sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)); });
+    popular = c.popular.filter(function (p) { return allowed[p]; });
+    cardsInput.max = String(c.maxCards); cardsInput.min = String(c.minCards);
+    $('fc-each').innerHTML = '';
+    $('fc-each').appendChild(document.createTextNode(money(c.cardPriceCents) + ' per card. Up to ' + c.maxCards + ' cards per order.'));
+    if (c.priceIsPlaceholder) { var t = document.createElement('span'); t.className = 'fc-tag'; t.textContent = 'Placeholder price'; $('fc-each').appendChild(t); }
+    $('fc-testbar').hidden = c.mode !== 'test';
+    syncCounter();
+    renderSummary();
+  }).catch(function () {
+    alertMsg('Checkout is offline right now. Email card@getflash.io to order.');
+    payBtn.disabled = true;
+  });
+})();

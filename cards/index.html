@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Order Flashcards | Flash</title>
+  <meta name="title" content="Order Flashcards | Flash">
+  <meta name="description"
+    content="Order Flashcards for your community or business. See the full price with shipping and pay with Lightning.">
+  <meta name="author" content="Flash">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://getflash.io/cards/">
+  <meta property="og:title" content="Order Flashcards | Flash">
+  <meta property="og:description"
+    content="Order Flashcards for your community or business. See the full price with shipping and pay with Lightning.">
+  <meta property="og:image" content="https://getflash.io/assets/merchants/flash-pos-v1/og.jpg">
+  <meta property="og:image:alt" content="The Flashcard beside a card tapped to the back of a phone">
+  <meta property="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@LNFlash">
+
+  <link rel="canonical" href="https://getflash.io/cards/">
+
+  <link rel="shortcut icon" type="image/png" href="/assets/img/favicon-32x32.png" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/assets/img/favicon-16x16.png" sizes="16x16" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+
+  <!-- CSS: the same stack as /merchants -->
+  <link rel="stylesheet" href="/css/main.css?v=v060" />
+  <link rel="stylesheet" href="/css/pages/home.css?v=v062" />
+  <script src="/js/core/dark-mode-init.js"></script>
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
+
+  <link rel="stylesheet" href="/cards/checkout.css?v=c4">
+</head>
+
+<body class="home-page ks-redesign">
+
+  <div id="header-placeholder"></div>
+
+  <main>
+
+    <section id="ks-hero" class="ks-insert fc-hero">
+      <div class="ks-insert-inner">
+        <div class="ks-insert-copy">
+          <p class="ks-where">Flashcard</p>
+          <h1>Order Flashcards</h1>
+          <p class="ks-sub">Pick your cards, see the full price with shipping, pay with Lightning.</p>
+        </div>
+        <figure class="fc-art">
+          <picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/cards/flash-card.webp"><img src="/assets/merchants/flash-pos-v1/cards/flash-card.jpg" width="720" height="455" decoding="async" alt="The Flashcard: a silver hummingbird engraved on a charcoal card."></picture>
+        </figure>
+      </div>
+    </section>
+
+    <section id="fc-order" class="home-section">
+      <div class="home-wrap">
+        <p class="fc-testbar" id="fc-testbar" hidden>Test mode. Invoices use the Flash test system and the card price is a placeholder.</p>
+
+        <div class="fc-checkout" id="fc-checkout">
+          <form id="fc-form" class="fc-panel fc-form" novalidate aria-describedby="fc-alert">
+            <div class="fc-sec" id="fc-alert-wrap" hidden><p class="fc-alert" id="fc-alert" role="alert" tabindex="-1"></p></div>
+
+            <!-- 1. Cards -->
+            <fieldset class="fc-sec fc-fs">
+              <legend class="fc-sec-h"><span class="fc-n" aria-hidden="true">1</span>Number of cards</legend>
+              <div class="fc-qty">
+                <div class="fc-stepper">
+                  <button type="button" id="fc-minus" aria-label="One card fewer" aria-controls="fc-cards">&minus;</button>
+                  <input id="fc-cards" name="cards" type="number" inputmode="numeric" min="1" max="200" step="1" value="10" aria-label="Number of cards" aria-describedby="fc-cards-err fc-each">
+                  <button type="button" id="fc-plus" aria-label="One card more" aria-controls="fc-cards">+</button>
+                </div>
+                <div class="fc-picks" role="group" aria-label="Quick picks">
+                  <button type="button" class="fc-pick" data-n="10" aria-pressed="true">10</button>
+                  <button type="button" class="fc-pick" data-n="25" aria-pressed="false">25</button>
+                  <button type="button" class="fc-pick" data-n="50" aria-pressed="false">50</button>
+                  <button type="button" class="fc-pick" data-n="100" aria-pressed="false">100</button>
+                  <button type="button" class="fc-pick" data-n="200" aria-pressed="false">200</button>
+                </div>
+              </div>
+              <p class="fc-err" id="fc-cards-err"></p>
+              <p class="fc-each" id="fc-each"></p>
+            </fieldset>
+
+            <!-- 2. Address -->
+            <div class="fc-sec" role="group" aria-labelledby="fc-h-ship">
+              <h2 class="fc-sec-h" id="fc-h-ship"><span class="fc-n" aria-hidden="true">2</span>Ship to</h2>
+              <div class="fc-grid">
+                <div class="fc-field">
+                  <label for="fc-country" id="fc-country-label">Country</label>
+                  <div class="fc-combo">
+                    <span class="fc-flag" id="fc-flag" aria-hidden="true"></span>
+                    <input id="fc-country" class="fc-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fc-country-list" autocomplete="off" spellcheck="false" placeholder="Search countries" aria-describedby="fc-country-err">
+                    <svg class="fc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                    <ul class="fc-list" id="fc-country-list" role="listbox" aria-labelledby="fc-country-label" hidden></ul>
+                  </div>
+                  <input type="hidden" id="fc-country-code" name="country">
+                  <p class="fc-err" id="fc-country-err"></p>
+                </div>
+                <div class="fc-field">
+                  <label for="fc-name">Recipient name</label>
+                  <input id="fc-name" class="fc-input" name="name" type="text" autocomplete="shipping name" maxlength="80" aria-describedby="fc-name-err">
+                  <p class="fc-err" id="fc-name-err"></p>
+                </div>
+                <div class="fc-field">
+                  <label for="fc-street1">Street address</label>
+                  <input id="fc-street1" class="fc-input" name="street1" type="text" autocomplete="shipping address-line1" maxlength="100" aria-describedby="fc-street1-err">
+                  <p class="fc-err" id="fc-street1-err"></p>
+                </div>
+                <div class="fc-field">
+                  <label for="fc-street2">Apartment, suite or unit <span class="fc-opt">(optional)</span></label>
+                  <input id="fc-street2" class="fc-input" name="street2" type="text" autocomplete="shipping address-line2" maxlength="100">
+                </div>
+                <!-- Town, region and postcode: which show, their order and names follow the country (address-data.json) -->
+                <div class="fc-loc" id="fc-loc">
+                  <div class="fc-field" id="fc-city-wrap">
+                    <label for="fc-city"><span id="fc-city-label">Town or city</span> <span class="fc-opt" id="fc-city-opt" hidden>(optional)</span></label>
+                    <input id="fc-city" class="fc-input" name="city" type="text" autocomplete="shipping address-level2" maxlength="60" aria-describedby="fc-city-err">
+                    <p class="fc-err" id="fc-city-err"></p>
+                  </div>
+                  <div class="fc-field" id="fc-state-wrap">
+                    <label for="fc-state" id="fc-state-lbl"><span id="fc-state-label">Region</span> <span class="fc-opt" id="fc-state-opt">(optional)</span></label>
+                    <div class="fc-combo fc-state-combo" id="fc-state-combo">
+                      <input id="fc-state" class="fc-input" name="state" type="text" autocomplete="shipping address-level1" maxlength="60" spellcheck="false" aria-describedby="fc-state-err">
+                      <svg class="fc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                      <ul class="fc-list" id="fc-state-list" role="listbox" aria-labelledby="fc-state-lbl" hidden></ul>
+                    </div>
+                    <p class="fc-err" id="fc-state-err"></p>
+                  </div>
+                  <div class="fc-field" id="fc-zip-wrap">
+                    <label for="fc-zip"><span id="fc-zip-label">Postal code</span> <span class="fc-opt" id="fc-zip-opt">(optional)</span></label>
+                    <input id="fc-zip" class="fc-input" name="zip" type="text" autocomplete="shipping postal-code" maxlength="20" aria-describedby="fc-zip-err">
+                    <p class="fc-err" id="fc-zip-err"></p>
+                  </div>
+                </div>
+
+                <!-- Shippo's address check, shown when the buyer presses Pay -->
+                <div class="fc-suggest" id="fc-suggest" hidden tabindex="-1" role="group" aria-labelledby="fc-sg-title">
+                  <p class="fc-sg-h" id="fc-sg-title"></p>
+                  <p class="fc-sg-p" id="fc-sg-text"></p>
+                  <div class="fc-sg-addr"><span>You entered</span><strong id="fc-sg-mine"></strong></div>
+                  <div class="fc-sg-addr fc-sg-theirs" id="fc-sg-theirs-wrap"><span>Suggested</span><strong id="fc-sg-theirs"></strong></div>
+                  <div class="fc-sg-actions">
+                    <button type="button" class="fc-btn fc-btn-dark" id="fc-sg-use">Use this address</button>
+                    <button type="button" class="fc-btn fc-btn-dark" id="fc-sg-edit" hidden>Edit address</button>
+                    <button type="button" class="fc-btn" id="fc-sg-keep">Keep mine</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Delivery -->
+            <div class="fc-sec" role="group" aria-labelledby="fc-h-del">
+              <h2 class="fc-sec-h" id="fc-h-del"><span class="fc-n" aria-hidden="true">3</span>Delivery</h2>
+              <div id="fc-rates-wrap" aria-live="polite">
+                <p class="fc-wait" id="fc-rates-wait">Choose a country to see delivery options.</p>
+                <fieldset class="fc-rates" id="fc-rates" hidden><legend class="fc-hp">Delivery option</legend></fieldset>
+              </div>
+              <p class="fc-err" id="fc-rate-err"></p>
+              <p class="fc-notice" id="fc-notice" hidden></p>
+              <p class="fc-duty" id="fc-duty" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg><span>Postage only. Import taxes are paid by you on delivery.</span></p>
+            </div>
+
+            <!-- 4. You -->
+            <div class="fc-sec" role="group" aria-labelledby="fc-h-you">
+              <h2 class="fc-sec-h" id="fc-h-you"><span class="fc-n" aria-hidden="true">4</span>About you</h2>
+              <div class="fc-grid">
+                <div class="fc-field">
+                  <label for="fc-org">Community or organisation name</label>
+                  <input id="fc-org" class="fc-input" name="organisation" type="text" autocomplete="organization" maxlength="120" aria-describedby="fc-org-err">
+                  <p class="fc-err" id="fc-org-err"></p>
+                </div>
+                <div class="fc-field">
+                  <label for="fc-email">Email</label>
+                  <input id="fc-email" class="fc-input" name="email" type="email" autocomplete="email" maxlength="160" aria-describedby="fc-email-hint fc-email-err">
+                  <p class="fc-hint" id="fc-email-hint">We send payment and shipping updates here.</p>
+                  <p class="fc-err" id="fc-email-err"></p>
+                </div>
+              </div>
+              <div class="fc-hp" aria-hidden="true">
+                <label for="fc-website">Website</label>
+                <input id="fc-website" name="website" type="text" tabindex="-1" autocomplete="off">
+              </div>
+            </div>
+          </form>
+
+          <aside class="fc-aside" aria-labelledby="fc-sum-h">
+            <div class="fc-panel fc-sum" id="fc-sum">
+              <h2 id="fc-sum-h">Your order</h2>
+              <dl class="fc-lines" id="fc-lines">
+                <div class="fc-line"><dt id="fc-l-cards">10 Flashcards</dt><dd id="fc-v-cards">&ndash;</dd></div>
+                <div class="fc-line"><dt>Shipping<small id="fc-l-ship">Choose a country</small></dt><dd id="fc-v-ship">&ndash;</dd></div>
+              </dl>
+              <div class="fc-total"><span>Total</span><strong id="fc-v-total" aria-live="polite">&ndash;</strong></div>
+              <p class="fc-sats" id="fc-v-sats"></p>
+              <button type="submit" form="fc-form" class="fc-pay" id="fc-pay"><span>Pay with Lightning</span><span class="fc-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span></button>
+              <p class="fc-fine">By paying you agree to the Flash <a href="/legal/terms.html">Terms</a> and <a href="/legal/privacy.html">Privacy Policy</a>. Questions? <a href="mailto:card@getflash.io">card@getflash.io</a></p>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Invoice, paid and expired states replace the checkout -->
+        <div class="fc-panel fc-pay-panel" id="fc-invoice" hidden tabindex="-1" aria-labelledby="fc-inv-h">
+          <h2 id="fc-inv-h">Pay with Lightning</h2>
+          <p>Scan with any Lightning wallet, or open it on this phone.</p>
+          <div class="fc-qr" id="fc-qr" role="img" aria-label="QR code of the Lightning invoice"></div>
+          <div class="fc-amount"><strong id="fc-inv-usd"></strong><span id="fc-inv-sats"></span></div>
+          <div class="fc-actions">
+            <a class="fc-btn fc-btn-dark no-style" id="fc-open-wallet" href="#">Open wallet</a>
+            <button type="button" class="fc-btn" id="fc-copy">Copy invoice</button>
+          </div>
+          <p class="fc-wait-pay" role="status"><span class="fc-spin" aria-hidden="true"></span><span id="fc-inv-status">Waiting for payment</span></p>
+          <p id="fc-inv-expiry"></p>
+          <button type="button" class="fc-link fc-linkbtn" id="fc-back">Change order</button>
+        </div>
+
+        <div class="fc-panel fc-pay-panel" id="fc-paid" hidden tabindex="-1" aria-labelledby="fc-paid-h">
+          <span class="fc-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+          <h2 id="fc-paid-h">Paid. Thank you.</h2>
+          <p>We pack your Flashcards and buy the label. Follow each step on your order page.</p>
+          <dl class="fc-meta" id="fc-paid-meta"></dl>
+          <a class="fc-btn fc-btn-dark no-style" id="fc-follow" href="#">Follow your order</a>
+          <p class="fc-hint">Keep this link. It is the only way to see your order.</p>
+        </div>
+
+        <div class="fc-panel fc-pay-panel" id="fc-expired" hidden tabindex="-1" aria-labelledby="fc-exp-h">
+          <h2 id="fc-exp-h">This invoice expired</h2>
+          <p>Nothing was paid. Get a fresh price and a new invoice.</p>
+          <button type="button" class="fc-btn fc-btn-dark" id="fc-again">Get a new invoice</button>
+        </div>
+
+        <noscript><p class="fc-alert">The checkout needs JavaScript. Or email <a href="mailto:card@getflash.io">card@getflash.io</a>.</p></noscript>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="fc-bar" id="fc-bar" aria-hidden="true">
+    <div class="fc-bar-total"><small>Total</small><strong id="fc-bar-total">&ndash;</strong></div>
+    <button type="submit" form="fc-form" class="fc-pay" tabindex="-1"><span>Pay with Lightning</span><span class="fc-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span></button>
+  </div>
+
+  <div id="footer-placeholder"></div>
+  <div id="svg-icons-placeholder"></div>
+  <script src="/js/core/component-loader.js"></script>
+  <script src="/cards/vendor/qrcode.js?v=1.4.4"></script>
+  <script src="/cards/checkout.js?v=c8"></script>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"
+    integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <!-- main.js calls resizeCanvas() from lightning.js, which this page does not load -->
+  <script>window.resizeCanvas = window.resizeCanvas || function () {};</script>
+  <script src="/js/core/main.js"></script>
+  <script src="/js/modules/btcTracker.js"></script>
+
+</body>
+
+</html>

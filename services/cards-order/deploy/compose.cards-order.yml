@@ -1,0 +1,20 @@
+# Merge into /opt/stack/docker-compose.yml (or run with -f alongside it). Not installed anywhere yet.
+services:
+  cards-order:
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "src/server.js"]
+    user: "1000:1000"
+    read_only: true
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATA_DIR: /data
+    env_file:
+      - /opt/stack/cards-order/cards-order.env   # private, chmod 600, not in any repo
+    volumes:
+      - /opt/stack/cards-order/app:/app:ro        # services/cards-order from the repo
+      - /opt/stack/cards-order/data:/data         # orders and outbox
+    expose:
+      - "8787"

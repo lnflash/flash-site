@@ -1,0 +1,15 @@
+{
+  "name": "flash-cards-order",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Flashcard checkout: quotes, Lightning invoices, labels and tracking for getflash.io/cards",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-concurrency=1 'test/*.test.js'",
+    "mock:shippo": "node mock/shippo-mock.js",
+    "mock:flash": "node mock/flash-mock.js",
+    "dev:static": "node scripts/dev-static.js"
+  }
+}

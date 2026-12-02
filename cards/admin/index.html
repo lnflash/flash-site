@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Flashcard orders | Flash</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F3F5F8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#050607" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/png" href="/assets/img/favicon-32x32.png" sizes="32x32">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/cards/admin/admin.css?v=a1">
+</head>
+<body>
+  <div class="ad-app" id="ad-app">
+    <header class="ad-top">
+      <a class="ad-brand" href="#/" aria-label="All orders">
+        <span class="ad-word">Flash</span>
+        <span class="ad-sub">Flashcard orders</span>
+      </a>
+      <span class="ad-test" id="ad-test" hidden>TEST</span>
+      <span class="ad-top-gap"></span>
+      <button class="ad-icon" id="ad-reload" type="button" aria-label="Refresh" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ad-icon" id="ad-signout" type="button" aria-label="Sign out" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </header>
+
+    <p class="ad-flash" id="ad-flash" role="status" aria-live="polite" hidden></p>
+
+    <!-- Sign in -->
+    <section class="ad-view" id="ad-signin" hidden>
+      <form class="ad-card ad-signin" id="ad-signin-form" autocomplete="off">
+        <h1>Sign in</h1>
+        <p class="ad-muted">Paste the admin token. It stays in this tab until you close it.</p>
+        <label class="ad-label" for="ad-token">Admin token</label>
+        <input class="ad-input" id="ad-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+        <p class="ad-err" id="ad-signin-err"></p>
+        <button class="ad-btn ad-btn-main" type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <!-- Orders list -->
+    <section class="ad-view" id="ad-list" hidden>
+      <div class="ad-filters" id="ad-filters" role="tablist" aria-label="Filter orders"></div>
+      <input class="ad-input ad-search" id="ad-search" type="search" placeholder="Search organisation, order or country" aria-label="Search orders">
+      <ul class="ad-rows" id="ad-rows"></ul>
+      <p class="ad-empty" id="ad-empty" hidden>No orders here.</p>
+    </section>
+
+    <!-- One order -->
+    <section class="ad-view" id="ad-detail" hidden>
+      <a class="ad-back" href="#/">All orders</a>
+      <div id="ad-order"></div>
+    </section>
+  </div>
+
+  <!-- Printed by "Packing slip"; hidden on screen. -->
+  <section class="ad-slip" id="ad-slip" aria-hidden="true"></section>
+
+  <script src="/cards/admin/admin.js?v=a2" defer></script>
+</body>
+</html>
