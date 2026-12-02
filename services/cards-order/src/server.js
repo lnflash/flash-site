@@ -1,0 +1,191 @@
+// Flashcard order service. Plain node:http, no dependencies.
+// Every route lives under /api/cards/ so Caddy can pass the path through unchanged.
+import http from 'node:http';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { loadConfig } from './config.js';
+import { countryTable, POPULAR } from './countries.js';
+import { createFlash } from './flash.js';
+import { createMailer } from './mailer.js';
+import { createOrders, InputError } from './orders.js';
+import { createShippo } from './shippo.js';
+import { createStore, isOrderId } from './store.js';
+import { verifyShippoWebhook } from './webhook.js';
+
+const MAX_BODY = 16 * 1024;
+
+function send(res, status, body) {
+  const json = JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  res.end(json);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) { reject(new InputError('Request too large.', {}, 413)); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function parseJson(raw) {
+  try { return raw ? JSON.parse(raw) : {}; } catch { throw new InputError('Body must be JSON.'); }
+}
+
+// A small per-IP limiter: `limit` requests per `windowMs`.
+function limiter(limit, windowMs) {
+  const hits = new Map();
+  return (ip) => {
+    const now = Date.now();
+    const h = hits.get(ip) || { n: 0, start: now };
+    if (now - h.start > windowMs) { h.n = 0; h.start = now; }
+    h.n += 1;
+    hits.set(ip, h);
+    if (hits.size > 10_000) hits.clear();
+    return h.n <= limit;
+  };
+}
+
+export function createApp(cfg, deps = {}) {
+  const log = deps.log || ((msg, extra) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...extra })));
+  const store = deps.store || createStore(cfg.dataDir);
+  const shippo = deps.shippo || createShippo(cfg);
+  const flash = deps.flash || createFlash(cfg);
+  const mailer = deps.mailer || createMailer(cfg);
+  const orders = createOrders({ cfg, store, shippo, flash, mailer, log });
+  const quoteLimit = limiter(40, 60_000);
+  const orderLimit = limiter(10, 10 * 60_000);
+  const statusLimit = limiter(120, 60_000);
+
+  const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+
+  function isAdmin(req) {
+    if (!cfg.adminToken) return false;
+    const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const a = Buffer.from(got);
+    const b = Buffer.from(cfg.adminToken);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
+
+  async function route(req, res) {
+    const url = new URL(req.url, 'http://local');
+    const p = url.pathname.replace(/\/+$/, '') || '/';
+    const m = req.method;
+    const ip = clientIp(req);
+
+    if (m === 'GET' && p === '/api/cards/health') return send(res, 200, { ok: true, mode: cfg.mode });
+
+    if (m === 'GET' && p === '/api/cards/config') {
+      return send(res, 200, {
+        mode: cfg.mode,
+        cardPriceCents: cfg.cardPriceCents,
+        priceIsPlaceholder: cfg.cardPriceIsPlaceholder,
+        minCards: cfg.minCards,
+        maxCards: cfg.maxCards,
+        invoiceExpiryMin: cfg.invoiceExpiryMin,
+        popular: POPULAR,
+        countries: countryTable(),
+      });
+    }
+
+    if (m === 'POST' && p === '/api/cards/quote') {
+      if (!quoteLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+      return send(res, 200, await orders.quote(parseJson(await readBody(req))));
+    }
+
+    if (m === 'POST' && p === '/api/cards/orders') {
+      if (!orderLimit(ip)) return send(res, 429, { error: 'Too many orders from here. Wait a few minutes and try again.' });
+      const body = parseJson(await readBody(req));
+      if (body.website) return send(res, 400, { error: 'Request refused.' }); // honeypot
+      const o = await orders.createOrder(body, { ip });
+      return send(res, 201, orders.publicView(o));
+    }
+
+    let mm;
+    if (m === 'GET' && (mm = p.match(/^\/api\/cards\/orders\/([^/]+)$/))) {
+      if (!statusLimit(ip)) return send(res, 429, { error: 'Too many requests.' });
+      if (!isOrderId(mm[1])) return send(res, 404, { error: 'Order not found.' });
+      await orders.refreshPayment(mm[1]);
+      const o = store.get(mm[1]);
+      return o ? send(res, 200, orders.publicView(o)) : send(res, 404, { error: 'Order not found.' });
+    }
+
+    if (m === 'POST' && p === '/api/cards/shippo/webhook') {
+      const raw = await readBody(req);
+      const check = verifyShippoWebhook(
+        { hmacSecret: cfg.shippo.webhookHmacSecret, token: cfg.shippo.webhookToken, toleranceSec: cfg.shippo.webhookToleranceSec },
+        { headers: req.headers, rawBody: raw, queryToken: url.searchParams.get('token') },
+      );
+      if (!check.ok) {
+        log('webhook refused', { reason: check.reason, ip });
+        return send(res, 401, { error: 'unauthorised' });
+      }
+      try {
+        const out = await orders.onTrackWebhook(parseJson(raw), { trustBody: check.method === 'hmac' });
+        return send(res, 200, { ok: true, ...out });
+      } catch (e) {
+        if (e instanceof InputError) throw e;
+        log('webhook handling failed', { error: e.message });
+        return send(res, 503, { error: 'try again later' }); // Shippo retries
+      }
+    }
+
+    if (p.startsWith('/api/cards/admin/')) {
+      if (!isAdmin(req)) return send(res, 401, { error: 'unauthorised' });
+      if (m === 'GET' && p === '/api/cards/admin/orders') {
+        return send(res, 200, store.list().map((o) => ({ id: o.id, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt, organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, totalCents: o.totals.totalCents, tracking: o.shipment?.trackingNumber || null })));
+      }
+      if ((mm = p.match(/^\/api\/cards\/admin\/orders\/([^/]+)(?:\/([a-z-]+))?$/))) {
+        const [, id, action] = mm;
+        if (!store.get(id)) return send(res, 404, { error: 'Order not found.' });
+        if (m === 'GET' && !action) return send(res, 200, store.get(id));
+        if (m === 'POST' && action === 'label') return send(res, 200, await orders.label(id, parseJson(await readBody(req))));
+        if (m === 'POST' && action === 'refresh-tracking') return send(res, 200, await orders.refreshTracking(id));
+        if (m === 'POST' && action === 'refresh-payment') { await orders.refreshPayment(id, { force: true }); return send(res, 200, store.get(id)); }
+        if (m === 'POST' && action === 'simulate-paid') return send(res, 200, await orders.simulatePaid(id));
+      }
+    }
+
+    return send(res, 404, { error: 'Not found.' });
+  }
+
+  const server = http.createServer((req, res) => {
+    route(req, res).catch((e) => {
+      if (e instanceof InputError) return send(res, e.status, { error: e.message, fields: e.fields });
+      log('request failed', { path: req.url.split('?')[0], error: e.message });
+      if (!res.headersSent) send(res, 502, { error: 'Something went wrong on our side. Try again in a minute.' });
+    });
+  });
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+
+  const timer = setInterval(() => orders.sweep().catch((e) => log('sweep failed', { error: e.message })), 15_000);
+  timer.unref();
+  server.on('close', () => clearInterval(timer));
+
+  return { server, orders, store };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const cfg = loadConfig();
+  const { server } = createApp(cfg);
+  server.listen(cfg.port, cfg.host, () => {
+    console.log(JSON.stringify({
+      t: new Date().toISOString(), msg: 'cards-order listening', host: cfg.host, port: cfg.port, mode: cfg.mode,
+      shippo: cfg.shippo.apiKey ? cfg.shippo.apiUrl : 'not configured',
+      flash: cfg.flash.walletId ? `${cfg.flash.apiUrl} (${cfg.flash.apiKey ? 'api key' : 'on behalf of wallet'})` : 'not configured',
+      mail: cfg.mail.transport, pricePlaceholder: cfg.cardPriceIsPlaceholder,
+    }));
+  });
+}

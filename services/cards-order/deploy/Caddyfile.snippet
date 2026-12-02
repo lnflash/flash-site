@@ -1,0 +1,16 @@
+# Add inside the existing getflash.io site block in /opt/stack/caddy/Caddyfile. Not installed anywhere yet.
+# The service keeps the /api/cards/ prefix, so the path passes through unchanged.
+
+	# Never serve the service's source or data from the static web root.
+	@cardsSrc path /services/*
+	respond @cardsSrc 404
+
+	handle /api/cards/* {
+		# Compose: the service name on the shared network. systemd on the host: host.docker.internal:8787
+		# (needs extra_hosts: ["host.docker.internal:host-gateway"] on the caddy service).
+		reverse_proxy cards-order:8787 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+
+# If the site's Content-Security-Policy sets connect-src, it must allow 'self' for the checkout's fetch calls.

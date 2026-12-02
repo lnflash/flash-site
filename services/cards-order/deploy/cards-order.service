@@ -1,0 +1,26 @@
+# systemd unit for running the service on the host instead of in compose. Not installed anywhere yet.
+# Install: copy services/cards-order to /opt/cards-order, the env file to /etc/cards-order.env (chmod 600).
+[Unit]
+Description=Flashcard order service (getflash.io/api/cards)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cards-order
+Group=cards-order
+WorkingDirectory=/opt/cards-order
+EnvironmentFile=/etc/cards-order.env
+Environment=DATA_DIR=/var/lib/cards-order
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=3
+StateDirectory=cards-order
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/cards-order
+
+[Install]
+WantedBy=multi-user.target
