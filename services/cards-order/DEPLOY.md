@@ -36,7 +36,7 @@ Install in `MODE=test` first. Test mode uses the Shippo test key, the Flash TEST
    install -m 600 /opt/stack/cards-order/app/.env.example /opt/stack/cards-order/cards-order.env
    ```
 
-   Then edit it. Set at least: `MODE=test`, `PUBLIC_BASE_URL=https://getflash.io`, `TRUST_PROXY=1`, `ADMIN_TOKEN` (make one with `openssl rand -hex 32`), `SHIPPO_API_KEY` (the test key), `SHIPPO_WEBHOOK_TOKEN` (`openssl rand -hex 24`), `FLASH_API_URL=https://api.test.flashapp.me/graphql` and `FLASH_PAYEE_USERNAME` or `FLASH_WALLET_ID`, `MAIL_TRANSPORT=outbox`. Leave `HOST`, `PORT` and `DATA_DIR` to the compose file. Keep a copy of the admin token in your password manager; it is the only way into `/cards/admin/`.
+   Then edit it. Set at least: `MODE=test`, `PUBLIC_BASE_URL=https://getflash.io`, `TRUST_PROXY=1`, `ADMIN_TOKEN` (make one with `openssl rand -hex 32`), `SHIPPO_API_KEY` (the test key), `SHIPPO_WEBHOOK_TOKEN` (`openssl rand -hex 24`), `FLASH_API_URL=https://api.test.flashapp.me/graphql` and `FLASH_PAYEE_USERNAME` or `FLASH_WALLET_ID`, `MAIL_TRANSPORT=outbox`. Leave `HOST`, `PORT` and `DATA_DIR` to the compose file. `TRUST_PROXY=1` matters: the per-address limits, including the lockout after 20 wrong admin tokens, read the address Caddy puts in `X-Forwarded-For`. Without it every visitor looks like Caddy, and anyone could lock you out of the admin page for 15 minutes. The live guard refuses an `ADMIN_TOKEN` shorter than 32 characters. Keep a copy of the admin token in your password manager; it is the only way into `/cards/admin/`.
 
 3. Droplet, add the service to the stack. Merge `app/deploy/compose.cards-order.yml` into `/opt/stack/docker-compose.yml` (or start it with a second `-f`). If the stack's services use a named network, put `cards-order` on the same one as `caddy`. Do not publish a port: Caddy reaches it on the compose network.
 
@@ -48,14 +48,16 @@ Install in `MODE=test` first. Test mode uses the Shippo test key, the Flash TEST
 
    The service refuses to start on a bad setting and says which one in that log.
 
-4. Droplet, the Caddy block. Back up first: `cp /opt/stack/caddy/Caddyfile /opt/stack/caddy/Caddyfile.bak.pre-cards`. Paste `app/deploy/Caddyfile.snippet` inside the getflash.io site block. It does three things: passes `/api/cards/*` to `cards-order:8787` with the client address in `X-Forwarded-For`, answers 404 for `/services/*`, and keeps the path unchanged. Add these two lines in the same block for the admin page:
+4. Droplet, the Caddy block. Back up first: `cp /opt/stack/caddy/Caddyfile /opt/stack/caddy/Caddyfile.bak.pre-cards`. Paste `app/deploy/Caddyfile.snippet` inside the getflash.io site block. It does three things: passes `/api/cards/*` to `cards-order:8787` with the client address in `X-Forwarded-For`, answers 404 for `/services/*`, and keeps the path unchanged. Add these lines in the same block for the admin page. The last two stop another site from framing it:
 
    ```
    header /cards/admin/* X-Robots-Tag "noindex, nofollow"
    header /cards/admin/* Cache-Control "no-store"
+   header /cards/admin/* X-Frame-Options "DENY"
+   header /cards/admin/* Content-Security-Policy "frame-ancestors 'none'"
    ```
 
-   If the block sets a `Content-Security-Policy`, it must allow `connect-src 'self'` (the checkout and the admin page call `/api/cards/`) and Google Fonts, which the site already loads. Neither page uses inline scripts.
+   The `header` line replaces any `Content-Security-Policy` the block already sends for those paths; if there is one, copy it into that line and add `frame-ancestors 'none'` to it. If the block sets a `Content-Security-Policy`, it must allow `connect-src 'self'` (the checkout and the admin page call `/api/cards/`) and Google Fonts, which the site already loads. Neither page uses inline scripts.
 
    Check, then reload:
 
@@ -92,7 +94,7 @@ curl -s https://getflash.io/api/cards/config | head -c 200; echo   # mode, price
 curl -s -o /dev/null -w '%{http_code}\n' https://getflash.io/api/cards/admin/orders                    # 401
 curl -s -o /dev/null -w '%{http_code}\n' https://getflash.io/services/cards-order/README.md            # 404
 curl -s -o /dev/null -w '%{http_code}\n' https://getflash.io/services/cards-order/.env.example         # 404
-curl -sI https://getflash.io/cards/admin/ | grep -i x-robots-tag                                      # noindex, nofollow
+curl -sI https://getflash.io/cards/admin/ | grep -i 'x-robots-tag\|x-frame-options'                  # noindex, nofollow and DENY
 curl -s -X POST https://getflash.io/api/cards/quote -H 'Content-Type: application/json' \
   -d '{"cards":10,"address":{"country":"US","name":"Test","street1":"1600 Amphitheatre Pkwy","city":"Mountain View","state":"CA","zip":"94043"}}' | head -c 300; echo
 ```
@@ -109,6 +111,8 @@ Without it, tracking moves only when you press "Refresh tracking" on the admin p
    - Mode: test first, then a second one for live with the live service's token.
 2. Send Shippo's sample event from that page. The service log shows `webhook refused` for a wrong token. A right token with an unknown tracking number answers 200 `ignored`.
 3. Optional, the HMAC check: Shippo can sign each webhook. Put its secret in `SHIPPO_WEBHOOK_HMAC_SECRET` and restart. When that secret is set, it wins over the token. The header format this code expects (`Shippo-Auth-Signature: t=...,v1=...` over `t.body`) has only been tested against our own mock, so send a sample event and look for 200 before you rely on it. If it answers 401, remove the secret and keep the token.
+
+The token sits in the webhook URL, so it also lands in any access log Caddy keeps for the site. If the site block has a `log` directive, either keep that log private on the droplet or use the HMAC check and drop the token.
 
 The service never trusts the webhook body: it reads the parcel's track from Shippo's API before it changes an order.
 

@@ -39,6 +39,9 @@ export function isProductionFlash(url) {
   return flashHost && !(host === 'test.flashapp.me' || host.endsWith('.test.flashapp.me'));
 }
 
+// Shippo's export exemptions (eel_pfc) for a label that needs no EEI filing.
+export const EEL_PFC = ['NOEEI_30_37_a', 'NOEEI_30_37_h', 'NOEEI_30_37_f', 'NOEEI_30_36'];
+
 export function loadConfig() {
   const mode = str('MODE', 'test');
   if (mode !== 'test' && mode !== 'live') throw new Error('MODE must be test or live');
@@ -62,7 +65,7 @@ export function loadConfig() {
 
     // PLACEHOLDER ship-from address (California) for test labels.
     shipFrom: {
-      name: str('SHIP_FROM_NAME', 'Flash Cards'),
+      name: str('SHIP_FROM_NAME', 'Flash'),
       company: str('SHIP_FROM_COMPANY', 'Flash'),
       street1: str('SHIP_FROM_STREET1', '215 Clayton St'),
       street2: str('SHIP_FROM_STREET2', ''),
@@ -79,7 +82,7 @@ export function loadConfig() {
       description: str('CUSTOMS_DESCRIPTION', 'Plastic NFC payment cards'),
       hsCode: str('CUSTOMS_HS_CODE', '852352'),
       valuePerCardCents: dollarsToCents('CUSTOMS_VALUE_PER_CARD_USD', '1.00'),
-      signer: str('CUSTOMS_SIGNER', 'Flash Cards'),
+      signer: str('CUSTOMS_SIGNER', 'Flash'),
       eelPfc: str('CUSTOMS_EEL_PFC', 'NOEEI_30_37_a'),
     },
 
@@ -129,6 +132,12 @@ export function loadConfig() {
   if (!whole(cfg.shippingBufferPct) || cfg.shippingBufferPct < 0) throw new Error('SHIPPING_BUFFER_PCT must be a whole number, 0 or more');
   if (!whole(cfg.quoteTtlSec) || cfg.quoteTtlSec < 60) throw new Error('QUOTE_TTL_SEC must be a whole number, 60 or more');
   if (!whole(cfg.invoiceExpiryMin) || cfg.invoiceExpiryMin < 1) throw new Error('INVOICE_EXPIRY_MIN must be a whole number, 1 or more');
+  // US export filing: the exemption must be one Shippo knows, and NOEEI 30.37(a) only covers a line of
+  // $2,500 or less, so the largest order's customs value must stay within that while it is the exemption in use.
+  if (!EEL_PFC.includes(cfg.customs.eelPfc)) throw new Error(`CUSTOMS_EEL_PFC must be one of ${EEL_PFC.join(', ')}`);
+  if (cfg.customs.eelPfc === 'NOEEI_30_37_a' && cfg.maxCards * cfg.customs.valuePerCardCents > 250_000) {
+    throw new Error('CUSTOMS_VALUE_PER_CARD_USD x MAX_CARDS is over $2,500, which NOEEI_30_37_a does not cover: lower MAX_CARDS or file EEI (CUSTOMS_EEL_PFC=AES_ITN is not supported here)');
+  }
 
   if (cfg.mode === 'live') {
     const missing = [];
@@ -139,7 +148,7 @@ export function loadConfig() {
     if (!cfg.shippo.apiKey || cfg.shippo.apiKey.startsWith('shippo_test_')) missing.push('SHIPPO_API_KEY (live key)');
     if (!cfg.flash.walletId && !cfg.flash.payeeUsername) missing.push('FLASH_WALLET_ID or FLASH_PAYEE_USERNAME');
     if (/test\.flashapp\.me/.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (not the TEST instance)');
-    if (!cfg.adminToken) missing.push('ADMIN_TOKEN');
+    if (cfg.adminToken.length < 32) missing.push('ADMIN_TOKEN (32 characters or more, e.g. openssl rand -hex 32)');
     if (!cfg.shippo.webhookHmacSecret && !cfg.shippo.webhookToken) missing.push('SHIPPO_WEBHOOK_HMAC_SECRET or SHIPPO_WEBHOOK_TOKEN');
     if (cfg.cardPriceIsPlaceholder) missing.push('CARD_PRICE_USD (and CARD_PRICE_IS_PLACEHOLDER=0)');
     if (cfg.shipFromIsPlaceholder) missing.push('SHIP_FROM_* (and SHIP_FROM_IS_PLACEHOLDER=0)');

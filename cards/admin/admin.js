@@ -3,6 +3,8 @@
 // set with textContent, never as HTML.
 (() => {
   'use strict';
+  // Never work inside a frame: another site could stack this page under its own and steer the taps.
+  if (window.top !== window.self) { document.body.textContent = 'Open this page on its own.'; return; }
   const API = '/api/cards';
   const KEY = 'fcAdminToken';
   const $ = (id) => document.getElementById(id);

@@ -67,16 +67,35 @@ export function createApp(cfg, deps = {}) {
   const quoteLimit = limiter(40, 60_000);
   const orderLimit = limiter(10, 10 * 60_000);
   const statusLimit = limiter(120, 60_000);
+  // The address check is a paid Shippo call in live, so it gets its own, tighter limit.
+  const checkLimit = limiter(20, 60_000);
+  // Wrong admin tokens: 20 per IP per 15 minutes, then every admin call from that IP waits out the window.
+  const adminFails = new Map();
+  const ADMIN_FAIL_LIMIT = 20;
+  const ADMIN_FAIL_WINDOW_MS = 15 * 60_000;
 
   // Behind one proxy, the last X-Forwarded-For entry is the one that proxy added; earlier ones come from the client.
   const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim()) || req.socket.remoteAddress || '?';
 
+  // Both sides are hashed first, so the compare takes the same time whatever the length of the guess.
+  const digest = (v) => crypto.createHash('sha256').update(String(v)).digest();
+  const adminDigest = cfg.adminToken ? digest(cfg.adminToken) : null;
   function isAdmin(req) {
-    if (!cfg.adminToken) return false;
+    if (!adminDigest) return false;
     const got = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const a = Buffer.from(got);
-    const b = Buffer.from(cfg.adminToken);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
+    return got.length > 0 && crypto.timingSafeEqual(digest(got), adminDigest);
+  }
+  function adminLocked(ip) {
+    const f = adminFails.get(ip);
+    if (f && Date.now() - f.start > ADMIN_FAIL_WINDOW_MS) { adminFails.delete(ip); return false; }
+    return Boolean(f && f.n >= ADMIN_FAIL_LIMIT);
+  }
+  function adminFailed(ip) {
+    const f = adminFails.get(ip) || { n: 0, start: Date.now() };
+    f.n += 1;
+    adminFails.set(ip, f);
+    if (adminFails.size > 10_000) adminFails.clear();
+    if (f.n === ADMIN_FAIL_LIMIT) log('admin locked out', { ip });
   }
 
   async function route(req, res) {
@@ -107,7 +126,7 @@ export function createApp(cfg, deps = {}) {
     }
 
     if (m === 'POST' && p === '/api/cards/address-check') {
-      if (!quoteLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+      if (!checkLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
       return send(res, 200, await orders.checkAddress(parseJson(await readBody(req))));
     }
 
@@ -149,7 +168,8 @@ export function createApp(cfg, deps = {}) {
     }
 
     if (p.startsWith('/api/cards/admin/')) {
-      if (!isAdmin(req)) return send(res, 401, { error: 'unauthorised' });
+      if (adminLocked(ip)) return send(res, 429, { error: 'Too many wrong tokens. Wait 15 minutes.' });
+      if (!isAdmin(req)) { adminFailed(ip); return send(res, 401, { error: 'unauthorised' }); }
       if (m === 'GET' && p === '/api/cards/admin/orders') {
         return send(res, 200, store.list().map(orders.adminRow));
       }

@@ -173,3 +173,75 @@ test('label errors carry what the admin page needs: the services on offer, or a 
     assert.equal(forced.body.shipment.service, 'USPS First-Class Package International');
   } finally { t.close(); }
 });
+
+test('wrong admin tokens: 20 from one address, then that address waits, right token or not', async () => {
+  const t = await setup();
+  try {
+    for (let i = 0; i < 20; i += 1) assert.equal((await t.call('GET', '/admin/orders', null, `guess-${i}`)).status, 401);
+    assert.equal((await t.call('GET', '/admin/orders', null, 'one-more')).status, 429);
+    assert.equal((await t.call('GET', '/admin/orders')).status, 429);
+    assert.equal((await t.call('GET', `/orders/${t.id}`, null, null)).status, 200); // the public routes are not touched
+  } finally { t.close(); }
+});
+
+test('resend sends only what is true: on the way after drop-off, delivered after the carrier says so', async () => {
+  const t = await setup();
+  try {
+    await t.call('POST', `/admin/orders/${t.id}/simulate-paid`);
+    await t.call('POST', `/admin/orders/${t.id}/label`, { mode: 'api' });
+    assert.equal((await t.call('POST', `/admin/orders/${t.id}/email`, { kind: 'shipped' })).status, 409);
+    assert.equal((await t.call('POST', `/admin/orders/${t.id}/email`, { kind: 'delivered' })).status, 409);
+    await t.call('POST', `/admin/orders/${t.id}/dropped-off`);
+    const n = t.sent.length;
+    assert.equal((await t.call('POST', `/admin/orders/${t.id}/email`, { kind: 'shipped' })).status, 200);
+    assert.equal(t.sent.length, n + 1);
+    assert.equal((await t.call('POST', `/admin/orders/${t.id}/email`, { kind: 'delivered' })).status, 409);
+  } finally { t.close(); }
+});
+
+test('an order from the other mode is shown but never acted on', async () => {
+  const t = await setup();
+  try {
+    await t.call('POST', `/admin/orders/${t.id}/simulate-paid`);
+    await t.call('POST', `/admin/orders/${t.id}/label`, { mode: 'api' });
+    await t.store.update(t.id, (o) => { o.mode = 'live'; });
+    const n = t.sent.length;
+    for (const [action, body] of [['dropped-off'], ['email', { kind: 'paid' }], ['refresh-tracking'], ['label', { mode: 'api' }]]) {
+      const r = await t.call('POST', `/admin/orders/${t.id}/${action}`, body);
+      assert.equal(r.status, 409, action);
+      assert.match(r.body.error, /live order/);
+    }
+    assert.equal(t.sent.length, n);
+    const hook = await fetch(`http://127.0.0.1:${t.app.server.address().port}/api/cards/shippo/webhook?token=wh`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: 'track_updated', data: { tracking_number: '9400TEST01' } }),
+    });
+    assert.match((await hook.json()).ignored, /live order/);
+    assert.equal((await t.call('GET', `/admin/orders/${t.id}`)).status, 200);
+  } finally { t.close(); }
+});
+
+test('a hand-entered tracking number already on another order is refused', async () => {
+  const t = await setup();
+  try {
+    await t.call('POST', `/admin/orders/${t.id}/simulate-paid`);
+    await t.call('POST', `/admin/orders/${t.id}/label`, { mode: 'manual', carrier: 'usps', trackingNumber: '9400111899223344556677' });
+    const q = (await t.call('POST', '/quote', { cards: 5, address: ADDRESS }, null)).body;
+    const other = (await t.call('POST', '/orders', { cards: 5, address: ADDRESS, organisation: 'Other Club', email: 'other@example.com', quoteId: q.quoteId, rateId: q.rates[0].id }, null)).body.id;
+    await t.call('POST', `/admin/orders/${other}/simulate-paid`);
+    const dup = await t.call('POST', `/admin/orders/${other}/label`, { mode: 'manual', carrier: 'usps', trackingNumber: '9400 1118 9922 3344 5566 77' });
+    assert.equal(dup.status, 409);
+    assert.match(dup.body.error, /already has tracking number/);
+  } finally { t.close(); }
+});
+
+test('buyer emails cannot name a second mailbox', async () => {
+  const t = await setup();
+  try {
+    for (const email of ['a@b.com,c@d.com', 'a@b.com;c@d.com', '"x"@y.com', 'x <a@b.com>']) {
+      const q = (await t.call('POST', '/quote', { cards: 5, address: ADDRESS }, null)).body;
+      const r = await t.call('POST', '/orders', { cards: 5, address: ADDRESS, organisation: 'Club', email, quoteId: q.quoteId, rateId: q.rates[0].id }, null);
+      assert.equal(r.status, 400, email);
+      assert.ok(r.body.fields.email);
+    }
+  } finally { t.close(); }
+});

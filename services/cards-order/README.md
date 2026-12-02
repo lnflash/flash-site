@@ -38,11 +38,11 @@ When the buyer presses Pay and `ADDRESS_VALIDATION` is on, `POST /api/cards/addr
 | `POST /api/cards/orders` | `{quoteId, rateId, cards, address, organisation, email}`. Rechecks the quote against the order, works out the total on the server, makes a Lightning invoice through Flash (15 minutes) |
 | `GET /api/cards/orders/:id` | What the buyer's pages show. Checks Flash for payment while unpaid. No email or street address |
 | `POST /api/cards/shippo/webhook` | Shippo `track_updated`. Checked by HMAC (`Shippo-Auth-Signature`) or a `?token=`, then the track is re-read from Shippo's API |
-| `GET /api/cards/admin/orders` | Bearer `ADMIN_TOKEN`. One line per order, newest first: status, organisation, cards, country, total, service, tracking number. No email or street |
+| `GET /api/cards/admin/orders` | Bearer `ADMIN_TOKEN` (32 characters or more in live). After 20 wrong tokens from one address, every admin call from it gets 429 for 15 minutes. Orders from the other mode are listed but every action on them answers 409. One line per order, newest first: status, organisation, cards, country, total, service, tracking number. No email or street |
 | `GET /api/cards/admin/orders/:id` | The full order for packing, with the buyer's steps, the order page link and which buyer emails went. Every admin `POST` below answers with this too |
 | `POST /api/cards/admin/orders/:id/label` | `{"mode":"api"}` buys the label in Shippo for the service the buyer paid for; if Shippo no longer offers it, the answer lists what it does offer and `"serviceToken"` picks one. After a purchase that timed out, a retry needs `"force": true` once the Shippo dashboard shows no label. `{"mode":"manual","carrier":"usps","trackingNumber":"..."}` records a label bought elsewhere and asks Shippo to track it |
 | `POST /api/cards/admin/orders/:id/dropped-off` | The parcel was handed to the carrier: marks the step and sends the buyer the "on the way" email |
-| `POST /api/cards/admin/orders/:id/email` | `{"kind":"paid"\|"shipped"\|"delivered"}` sends that buyer email again |
+| `POST /api/cards/admin/orders/:id/email` | `{"kind":"paid"\|"shipped"\|"delivered"}` sends that buyer email again; "shipped" only once the parcel is dropped off, "delivered" only once the carrier says so |
 | `POST /api/cards/admin/orders/:id/refresh-tracking`, `.../refresh-payment` | Pull from Shippo or Flash now |
 | `POST /api/cards/admin/orders/:id/simulate-paid` | Test mode only |
 | `POST /api/cards/admin/orders/:id/test-track` | Test mode only. `{"number":"SHIPPO_TRANSIT"}` follows a Shippo test tracking number |

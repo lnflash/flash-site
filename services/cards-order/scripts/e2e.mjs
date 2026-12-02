@@ -328,7 +328,10 @@ async function main() {
   check('address check suggests a correction', Boolean(sgShown) && sgShown.includes('San Francisco') && sgShown.includes('215 Clayton St'), sgShown || 'none');
   await shot(sg, 'addr-suggest-390');
   await sg.click('#fc-sg-use');
-  check('using the suggestion fills the form and goes to the invoice', Boolean(await until(async () => sg.locator('#fc-invoice').isVisible(), 15000)) && (await sg.inputValue('#fc-city')) === 'San Francisco');
+  const changed = await until(async () => { const t = await sg.locator('#fc-alert').innerText(); return /total changed/.test(t) ? t : null; }, 15000);
+  check('a suggestion that changes the total stops before the invoice and says so', Boolean(changed) && !(await sg.locator('#fc-invoice').isVisible()) && (await sg.inputValue('#fc-city')) === 'San Francisco', changed || 'no notice');
+  await sg.click('#fc-pay');
+  check('pressing Pay again goes to the invoice at the new total', Boolean(await until(async () => sg.locator('#fc-invoice').isVisible(), 15000)));
   await sg.click('#fc-back');
   await sg.fill('#fc-street1', '99999 Nowhere Blvd');
   await sg.click('#fc-pay');

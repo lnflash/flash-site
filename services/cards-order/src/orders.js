@@ -16,7 +16,8 @@ export class InputError extends Error {
   }
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// One plain address: no spaces, quotes, brackets, commas or semicolons, so it can only ever name one mailbox.
+const EMAIL_RE = /^[^\s@"<>()[\]\\,;:]+@[^\s@"<>()[\]\\,;:]+\.[^\s@"<>()[\]\\,;:]{2,}$/;
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // Address check. With partial=true, missing fields are fine (used for early estimates).
@@ -289,6 +290,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   }
   async function refreshPayment(id, { force = false } = {}) {
     return store.update(id, async (o) => {
+      if (o.mode !== cfg.mode) return false;
       const late = lateCheckDue(o);
       if (o.status !== 'awaiting_payment' && !late) return false;
       const last = o.invoice.checkedAt ? Date.parse(o.invoice.checkedAt) : 0;
@@ -339,6 +341,12 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     await emailForSteps(o, restatus(o));
   }
 
+  // An order made in the other mode (test orders kept on a server switched to live) is shown but never
+  // acted on: no emails to its buyer, no calls to the other mode's Flash or Shippo.
+  function sameMode(o) {
+    if (o.mode !== cfg.mode) throw new InputError(`This is a ${o.mode} order and the service runs in ${cfg.mode} mode.`, {}, 409);
+  }
+
   // A Shippo call with no answer (timeout, network) or a 5xx may hide a label that was bought anyway.
   const ambiguous = (e) => !(e instanceof InputError) && (!e.status || e.status >= 500);
 
@@ -375,7 +383,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
 
   async function label(id, body) {
     return store.update(id, async (o) => {
-      if (o.mode !== cfg.mode) throw new InputError(`This is a ${o.mode} order and the service runs in ${cfg.mode} mode.`, {}, 409);
+      sameMode(o);
       if (!o.paidAt) throw new InputError('The order is not paid.', {}, 409);
       if (o.shipment) throw new InputError('This order already has a label.', {}, 409);
       if (body?.mode === 'api') {
@@ -386,6 +394,8 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
         if (!/^[a-z0-9_]{2,40}$/.test(carrier) || !/^[A-Za-z0-9_-]{6,60}$/.test(trackingNumber)) {
           throw new InputError('Give carrier (as Shippo names it, e.g. usps, dhl_express) and trackingNumber.');
         }
+        const other = store.findByTracking(trackingNumber);
+        if (other && other.id !== o.id) throw new InputError(`Order ${other.id} already has tracking number ${trackingNumber}.`, {}, 409);
         o.shipment = { mode: 'manual', carrier, service: clean(body.service, 80) || o.rate.service, trackingNumber, labelUrl: null, labelAt: new Date().toISOString() };
         if (shippo.configured) {
           try {
@@ -433,6 +443,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   // without waiting for the carrier's first scan.
   async function droppedOff(id) {
     return store.update(id, async (o) => {
+      sameMode(o);
       if (!o.shipment) throw new InputError('Buy or record the label first.', {}, 409);
       if (!o.shipment.droppedOffAt) o.shipment.droppedOffAt = new Date().toISOString();
       await emailForSteps(o, restatus(o));
@@ -445,8 +456,13 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     const kind = String(body?.kind || '');
     if (!BUYER_EMAILS.includes(kind)) throw new InputError(`kind must be one of ${BUYER_EMAILS.join(', ')}`);
     const o = await store.update(id, async (ord) => {
+      sameMode(ord);
       if (kind === 'paid' && !ord.paidAt) throw new InputError('The order is not paid.', {}, 409);
-      if (kind !== 'paid' && !ord.shipment) throw new InputError('No label yet.', {}, 409);
+      // Only what is true: "on the way" once the parcel is dropped off, "delivered" once the carrier says so.
+      const step = { shipped: 'dropped_off', delivered: 'delivered' }[kind];
+      if (step && !buildSteps(ord).steps.find((x) => x.key === step)?.done) {
+        throw new InputError(kind === 'shipped' ? 'The parcel is not marked dropped off yet.' : 'The carrier has not said delivered yet.', {}, 409);
+      }
       await emailBuyer(ord, kind, { again: true });
     });
     const st = o?.buyerEmails?.[kind];
@@ -473,6 +489,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
 
   async function refreshTracking(id) {
     return store.update(id, async (o) => {
+      sameMode(o);
       if (!o.shipment) throw new InputError('No tracking number yet.', {}, 409);
       await applyTrack(o, await shippo.getTrack(o.shipment.carrier, o.shipment.trackingNumber));
     });
@@ -485,6 +502,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     if (body?.event !== 'track_updated' || !number) return { ignored: 'not a track_updated event' };
     const o = store.findByTracking(number);
     if (!o) return { ignored: 'unknown tracking number' };
+    if (o.mode !== cfg.mode) return { ignored: `a ${o.mode} order` };
     let track;
     try {
       track = await shippo.getTrack(o.shipment.carrier, number);
@@ -526,7 +544,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     sweeping = true;
     try {
       for (const o of store.list()) {
-        if (o.status === 'awaiting_payment' || lateCheckDue(o)) await refreshPayment(o.id);
+        if (o.mode === cfg.mode && (o.status === 'awaiting_payment' || lateCheckDue(o))) await refreshPayment(o.id);
       }
     } finally {
       sweeping = false;

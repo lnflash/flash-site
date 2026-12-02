@@ -201,3 +201,45 @@ test('config refuses settings that would undercharge or mix test and real money'
   assert.equal(run({ MODE: 'test', FLASH_API_URL: 'https://api.test.flashapp.me/graphql' }).mode, 'test');
   assert.throws(() => run({ MODE: 'live', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', ADMIN_TOKEN: 'a', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', MAIL_TRANSPORT: 'mailgun', PUBLIC_BASE_URL: 'https://getflash.io' }), /DATA_DIR.*MAILGUN/);
 });
+
+test('config: export exemption, and a long admin token in live', () => {
+  const keep = { ...process.env };
+  const run = (env) => {
+    for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL|CUSTOMS_)/.test(k)) delete process.env[k];
+    Object.assign(process.env, env);
+    try { return loadConfig(); } finally { process.env = { ...keep }; }
+  };
+  assert.throws(() => run({ CUSTOMS_EEL_PFC: 'NOEEI_30_37_x' }), /CUSTOMS_EEL_PFC/);
+  assert.throws(() => run({ CUSTOMS_VALUE_PER_CARD_USD: '12.51' }), /\$2,500/); // 200 cards x $12.51
+  assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '12.50' }).customs.eelPfc, 'NOEEI_30_37_a'); // exactly $2,500 is covered
+  assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '20', MAX_CARDS: '100' }).maxCards, 100);
+  const live = { MODE: 'live', DATA_DIR: '/tmp/x', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k', PUBLIC_BASE_URL: 'https://getflash.io' };
+  assert.throws(() => run({ ...live, ADMIN_TOKEN: 'short-token' }), /ADMIN_TOKEN \(32/);
+  assert.equal(run({ ...live, ADMIN_TOKEN: 'x'.repeat(32) }).mode, 'live');
+});
+
+test('a failed Shippo address check never puts the address in the error', async () => {
+  const http = await import('node:http');
+  const srv = http.createServer((req, res) => { res.writeHead(422, { 'content-type': 'application/json' }); res.end('{"detail":"no"}'); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  try {
+    const { createShippo } = await import('../src/shippo.js');
+    const s = createShippo({ shippo: { apiUrl: `http://127.0.0.1:${srv.address().port}`, apiKey: 'shippo_test_x', timeoutMs: 2000 } });
+    await assert.rejects(s.validateAddress({ street1: '12 Hope Road', city: 'Kingston', country: 'GB', zip: 'SW1A 1AA' }), (e) => {
+      assert.equal(e.message, 'Shippo GET /v2/addresses/validate failed with HTTP 422');
+      return true;
+    });
+  } finally { srv.close(); }
+});
+
+test('payment checks skip orders from the other mode', async () => {
+  const t = setup({ flashStatus: 'PAID' });
+  try {
+    const { o } = await quoteAndOrder(t);
+    await t.store.update(o.id, (x) => { x.mode = 'live'; });
+    await t.orders.sweep();
+    await t.orders.refreshPayment(o.id, { force: true });
+    assert.equal(t.calls.status, 0);
+    assert.equal(t.store.get(o.id).paidAt, null);
+  } finally { t.cleanup(); }
+});

@@ -16,6 +16,7 @@
   var quoteTimer = null;
   var quoting = null;     // promise of the quote in flight
   var rateId = '';
+  var lastSeenTotal = null; // the total on screen when a Pay press stopped for an address suggestion
   var order = null;
   var pollTimer = null;
   var tickTimer = null;
@@ -535,12 +536,16 @@
     }
     busy(true);
     hideSuggest();
+    // The total the buyer saw. If a corrected address or a late quote changes it, stop and show the new one
+    // before making the invoice, so nobody is asked to pay an amount they did not see on the form.
+    var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
     checkWithShippo().then(function (go) {
-      if (!go) { busy(false); return null; }
+      if (!go) { lastSeenTotal = seen; busy(false); return null; }
       return freshQuote().then(function (q) { return { q: q }; });
     }).then(function (w) {
       if (!w) return;
       var q = w.q;
+      lastSeenTotal = null;
       if (!q || !q.complete || !q.rates.length) {
         busy(false);
         alertMsg(q && q.notice ? q.notice : 'We could not price shipping. Try again in a minute, or email card@getflash.io.');
@@ -548,6 +553,12 @@
         return;
       }
       if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a delivery option.'); return; }
+      if (seen !== null && selectedRate().totalCents !== seen) {
+        busy(false);
+        alertMsg('Your total changed to ' + money(selectedRate().totalCents) + '. Check it, then press Pay again.');
+        $('fc-alert').focus();
+        return;
+      }
       var body = quoteBody();
       body.organisation = val('fc-org'); body.email = val('fc-email'); body.website = val('fc-website');
       body.quoteId = q.quoteId; body.rateId = rateId;

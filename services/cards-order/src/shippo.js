@@ -34,7 +34,9 @@ export function createShippo(cfg) {
     const text = await res.text();
     let json;
     try { json = JSON.parse(text); } catch { json = null; }
-    if (!res.ok || !json) throw new ShippoError(`Shippo ${method} ${path} failed with HTTP ${res.status}`, res.status);
+    // The path only, never its query: the address check carries the buyer's address there, and this
+    // message reaches the logs and the order notes.
+    if (!res.ok || !json) throw new ShippoError(`Shippo ${method} ${path.split('?')[0]} failed with HTTP ${res.status}`, res.status);
     return json;
   }
 

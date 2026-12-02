@@ -25,8 +25,10 @@ function ratesFor(to, grams) {
   const kg = grams / 1000;
   const z = ZONE(to.country);
   if (z === 'US') {
+    // A ZIP+4 (as the address check suggests) costs a little more, so the e2e sees a total change.
+    const plus = /-\d{4}$/.test(to.zip || '') ? 1.1 : 0;
     return [
-      { provider: 'USPS', name: 'Ground Advantage', token: 'usps_ground_advantage', amount: 5.4 + kg * 4, days: 4, terms: 'Delivery in 2 to 5 business days.' },
+      { provider: 'USPS', name: 'Ground Advantage', token: 'usps_ground_advantage', amount: 5.4 + plus + kg * 4, days: 4, terms: 'Delivery in 2 to 5 business days.' },
       { provider: 'USPS', name: 'Priority Mail', token: 'usps_priority', amount: 9.85 + kg * 6, days: 2, terms: 'Delivery in 1 to 3 business days.' },
       { provider: 'UPS', name: 'Ground', token: 'ups_ground', amount: 11.2 + kg * 5, days: 3, terms: '' },
     ];
