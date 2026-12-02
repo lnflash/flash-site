@@ -17,7 +17,7 @@ function setup({ mode = 'test', flashStatus = 'PENDING', liveRates } = {}) {
     publicBaseUrl: 'http://localhost', mail: { to: 'card@example.com' },
   };
   const store = createStore(dir);
-  const calls = { invoices: [], status: 0, emails: 0, labels: [] };
+  const calls = { invoices: [], status: 0, emails: 0, labels: [], mail: [] };
   const flash = {
     status: flashStatus,
     async createInvoice(a) { calls.invoices.push(a); return { paymentRequest: 'lnbc1test' + calls.invoices.length, paymentHash: 'h', satoshis: 100 }; },
@@ -38,9 +38,9 @@ function setup({ mode = 'test', flashStatus = 'PENDING', liveRates } = {}) {
       return { transactionId: 't1', trackingNumber: '9400TEST', labelUrl: 'https://x/label.pdf' };
     },
   };
-  const mailer = { name: 'test', async send() { calls.emails += 1; return { id: 'm' }; } };
+  const mailer = { name: 'test', fail: null, async send(m) { if (mailer.fail) throw mailer.fail; calls.emails += 1; calls.mail.push(m); return { id: 'm' + calls.emails }; } };
   const orders = createOrders({ cfg, store, shippo, flash, mailer });
-  return { cfg, store, flash, shippo, orders, calls, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  return { cfg, store, flash, shippo, mailer, orders, calls, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
 }
 
 async function quoteAndOrder(t, extra = {}, cards = 10) {
@@ -94,7 +94,8 @@ test('a payment is recorded once, with one email, when polls race', async () => 
     await Promise.all([t.orders.refreshPayment(o.id), t.orders.refreshPayment(o.id, { force: true }), t.orders.sweep(), t.orders.sweep()]);
     const saved = t.store.get(o.id);
     assert.equal(saved.status, 'paid');
-    assert.equal(t.calls.emails, 1);
+    // One to the owner, one to the buyer.
+    assert.deepEqual(t.calls.mail.map((m) => m.to), ['card@example.com', 'a@b.co']);
     assert.equal(saved.notes.filter((n) => n.includes(' paid (')).length, 1);
   } finally { t.cleanup(); }
 });
@@ -119,7 +120,7 @@ test('an invoice our clock expired but Flash still calls pending is checked agai
     saved = t.store.get(o.id);
     assert.equal(saved.status, 'paid');
     assert.ok(saved.paidAt);
-    assert.equal(t.calls.emails, 1);
+    assert.equal(t.calls.emails, 2);
   } finally { t.cleanup(); }
 });
 

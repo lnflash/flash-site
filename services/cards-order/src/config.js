@@ -110,6 +110,8 @@ export function loadConfig() {
       transport: str('MAIL_TRANSPORT', 'outbox'), // outbox | mailgun
       to: str('ORDER_EMAIL_TO', 'card@getflash.io'),
       from: str('ORDER_EMAIL_FROM', 'Flashcard orders <orders@mg.getflash.io>'),
+      // Buyer emails (paid, on the way, delivered) ask replies to go here.
+      replyTo: str('ORDER_EMAIL_REPLY_TO', 'card@getflash.io'),
       mailgunDomain: str('MAILGUN_DOMAIN', ''),
       mailgunApiKey: secret('MAILGUN_API_KEY'),
       mailgunApiUrl: str('MAILGUN_API_URL', 'https://api.mailgun.net'),

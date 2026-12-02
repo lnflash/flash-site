@@ -6,6 +6,7 @@ import { newOrderId } from './store.js';
 import { V2_COUNTRIES } from './shippo.js';
 import { fold } from './countries.js';
 import { buildSteps, slimEvent } from './tracking.js';
+import { BUILDERS, BUYER_EMAILS } from './emails.js';
 
 export class InputError extends Error {
   constructor(message, fields = {}, status = 400) {
@@ -221,8 +222,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
         `Shipping: ${formatUsd(o.totals.shippingCents)}`,
         `Total: ${formatUsd(o.totals.totalCents)}${o.invoice.satoshis ? ` (${o.invoice.satoshis} sats)` : ''}`,
         `Payment hash: ${o.invoice.paymentHash}`, '',
-        'Label by API: POST /api/cards/admin/orders/' + o.id + '/label {"mode":"api"}',
-        'Label by hand: POST /api/cards/admin/orders/' + o.id + '/label {"mode":"manual","carrier":"usps","trackingNumber":"..."}', '',
+        `Pack, buy the label and mark it dropped off on the admin page: ${cfg.publicBaseUrl}/cards/admin/#/o/${o.id}`, '',
         `Buyer's order page: ${link}`,
       ].filter((l) => l !== undefined).join('\n').replace(/\n{3,}/g, '\n\n'),
     };
@@ -240,7 +240,41 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       o.notes.push(`${new Date().toISOString()} order email failed: ${e.message}`);
       log('order email failed', { id: o.id, error: e.message });
     }
+    await emailBuyer(o, 'paid');
     log('order paid', { id: o.id, how });
+  }
+
+  // One email per kind per order (paid, shipped, delivered). A failure is kept on the order for the admin
+  // page, which can send it again. Logs carry the order id and kind, never the address.
+  async function emailBuyer(o, kind, { again = false } = {}) {
+    o.buyerEmails = o.buyerEmails || {};
+    if (o.buyerEmails[kind]?.sentAt && !again) return;
+    const at = new Date().toISOString();
+    try {
+      const sent = await mailer.send(BUILDERS[kind](o, cfg));
+      o.buyerEmails[kind] = { sentAt: at, via: mailer.name, id: sent?.id || null };
+      o.emails.push({ at, kind, to: 'buyer', via: mailer.name, id: sent?.id || null });
+      log('buyer email sent', { id: o.id, kind });
+    } catch (e) {
+      o.buyerEmails[kind] = { ...(o.buyerEmails[kind] || {}), failedAt: at, error: e.message.slice(0, 200) };
+      o.notes.push(`${at} ${kind} email to the buyer failed: ${e.message}`);
+      log('buyer email failed', { id: o.id, kind, error: e.message });
+    }
+  }
+
+  // Status follows the furthest step done, or 'problem' while the carrier reports one.
+  function restatus(o) {
+    const s = buildSteps(o);
+    o.status = s.problem ? 'problem' : (s.steps.filter((x) => x.done).at(-1)?.key || o.status);
+    return s;
+  }
+
+  // The shipped email goes once the parcel is dropped off (marked by hand or scanned by the carrier);
+  // the delivered email once the carrier says delivered.
+  async function emailForSteps(o, s) {
+    const done = (k) => s.steps.find((x) => x.key === k)?.done;
+    if (done('dropped_off')) await emailBuyer(o, 'shipped');
+    if (done('delivered')) await emailBuyer(o, 'delivered');
   }
 
   // Ask Flash about an unpaid order, at most every 2 seconds per order.
@@ -302,8 +336,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     o.tracking.current = track.tracking_status ? slimEvent(track.tracking_status) : null;
     o.tracking.eta = track.eta || null;
     o.tracking.updatedAt = new Date().toISOString();
-    const s = buildSteps(o);
-    o.status = s.problem ? 'problem' : (s.steps.filter((x) => x.done).at(-1)?.key || o.status);
+    await emailForSteps(o, restatus(o));
   }
 
   // A Shippo call with no answer (timeout, network) or a 5xx may hide a label that was bought anyway.
@@ -312,7 +345,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   async function buyLabelByApi(o, body) {
     if (!shippo.configured) throw new InputError('Shippo is not configured.', {}, 409);
     if (o.labelAttempt?.ambiguous && body?.force !== true) {
-      throw new InputError(`A label purchase at ${o.labelAttempt.at} ended without a clear answer (${o.labelAttempt.error}). Check the Shippo dashboard for a label on this order; if there is none, send "force": true.`, {}, 409);
+      throw new InputError(`A label purchase at ${o.labelAttempt.at} ended without a clear answer (${o.labelAttempt.error}). Check the Shippo dashboard for a label on this order; if there is none, send "force": true.`, { needsForce: true }, 409);
     }
     const fresh = await shippo.rates({ to: { ...o.address, email: o.buyer.email }, cards: o.cards });
     if (!fresh.rates.length) throw new InputError('Shippo returned no rates for this address.', {}, 502);
@@ -323,7 +356,8 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       || (!named && fresh.rates.find((r) => r.service === o.rate.service));
     if (!rate) {
       const offered = fresh.rates.map((r) => `${r.serviceToken} (${r.service}, ${formatUsd(r.carrierCents)})`).join('; ');
-      throw new InputError(`The paid service (${o.rate.service}) is not offered now. Choose one with "serviceToken": ${offered}`, {}, 409);
+      throw new InputError(`The paid service (${o.rate.service}) is not offered now. Choose one with "serviceToken": ${offered}`,
+        { offered: fresh.rates.map((r) => ({ serviceToken: r.serviceToken, service: r.service, carrierCents: r.carrierCents, days: r.days || '' })) }, 409);
     }
     let label;
     try {
@@ -395,6 +429,48 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     });
   }
 
+  // The owner handed the parcel to the carrier. Marks the step and sends the buyer the shipped email,
+  // without waiting for the carrier's first scan.
+  async function droppedOff(id) {
+    return store.update(id, async (o) => {
+      if (!o.shipment) throw new InputError('Buy or record the label first.', {}, 409);
+      if (!o.shipment.droppedOffAt) o.shipment.droppedOffAt = new Date().toISOString();
+      await emailForSteps(o, restatus(o));
+      log('dropped off', { id: o.id });
+    });
+  }
+
+  // Admin: send one buyer email again (after a failure, or on request).
+  async function resendEmail(id, body) {
+    const kind = String(body?.kind || '');
+    if (!BUYER_EMAILS.includes(kind)) throw new InputError(`kind must be one of ${BUYER_EMAILS.join(', ')}`);
+    const o = await store.update(id, async (ord) => {
+      if (kind === 'paid' && !ord.paidAt) throw new InputError('The order is not paid.', {}, 409);
+      if (kind !== 'paid' && !ord.shipment) throw new InputError('No label yet.', {}, 409);
+      await emailBuyer(ord, kind, { again: true });
+    });
+    const st = o?.buyerEmails?.[kind];
+    if (st?.failedAt && !st.sentAt) throw new InputError(`The email did not go: ${st.error}`, {}, 502);
+    return o;
+  }
+
+  // What the admin list needs, one line per order. The full order (address, email) only comes with the detail.
+  function adminRow(o) {
+    return {
+      id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt,
+      organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, countryName: countryName(o.address.country),
+      city: o.address.city, totalCents: o.totals.totalCents, service: o.rate.service,
+      tracking: o.shipment?.trackingNumber || null, labelMode: o.shipment?.mode || null,
+      droppedOffAt: o.shipment?.droppedOffAt || null, labelUnclear: Boolean(o.labelAttempt?.ambiguous),
+    };
+  }
+
+  // The full order for the admin detail, plus the steps the buyer sees.
+  function adminView(o) {
+    const s = buildSteps(o);
+    return { ...o, countryName: countryName(o.address.country), orderUrl: `${cfg.publicBaseUrl}/cards/order/?id=${o.id}`, steps: s.steps, problem: s.problem, lastUpdate: s.lastUpdate };
+  }
+
   async function refreshTracking(id) {
     return store.update(id, async (o) => {
       if (!o.shipment) throw new InputError('No tracking number yet.', {}, 409);
@@ -457,5 +533,5 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     }
   }
 
-  return { quote, checkAddress, createOrder, refreshPayment, simulatePaid, label, refreshTracking, testTrack, onTrackWebhook, publicView, sweep, _quotes: quotes };
+  return { quote, checkAddress, createOrder, refreshPayment, simulatePaid, label, droppedOff, resendEmail, refreshTracking, testTrack, onTrackWebhook, publicView, adminRow, adminView, sweep, _quotes: quotes };
 }

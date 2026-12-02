@@ -65,6 +65,19 @@ function trackObject(carrier, number) {
   return tracks.get(key);
 }
 
+// Shippo's test tracking numbers (carrier "shippo"), as the real test API answers them: a few days back.
+const ago = (d) => new Date(Date.now() - d * 86400_000).toISOString();
+const cev = (status, sub, details, d, city) => ({ object_id: oid(), status, status_details: details, status_date: ago(d), substatus: sub ? { code: sub, text: sub.replace(/_/g, ' '), action_required: false } : null, location: { city, state: '', zip: '', country: 'US' } });
+function canned(number, evs) {
+  return () => { const h = evs(); return { carrier: 'shippo', tracking_number: number, eta: null, tracking_status: h.at(-1), tracking_history: h, test: true }; };
+}
+const CANNED = {
+  SHIPPO_PRE_TRANSIT: canned('SHIPPO_PRE_TRANSIT', () => [cev('PRE_TRANSIT', 'information_received', 'Label created', 4, 'San Francisco')]),
+  SHIPPO_TRANSIT: canned('SHIPPO_TRANSIT', () => [cev('PRE_TRANSIT', 'information_received', 'Label created', 4, 'San Francisco'), cev('TRANSIT', 'package_accepted', 'Accepted at the origin facility', 3, 'San Francisco'), cev('TRANSIT', 'package_departed', 'Departed the facility', 2, 'Miami')]),
+  SHIPPO_DELIVERED: canned('SHIPPO_DELIVERED', () => [cev('PRE_TRANSIT', 'information_received', 'Label created', 4, 'San Francisco'), cev('TRANSIT', 'package_accepted', 'Accepted at the origin facility', 3, 'San Francisco'), cev('TRANSIT', 'out_for_delivery', 'Out for delivery', 1, 'Kingston'), cev('DELIVERED', 'delivered', 'Delivered', 0.5, 'Kingston')]),
+  SHIPPO_FAILURE: canned('SHIPPO_FAILURE', () => [cev('PRE_TRANSIT', 'information_received', 'Label created', 4, 'San Francisco'), cev('FAILURE', 'package_undeliverable', 'The parcel could not be delivered', 1, 'Kingston')]),
+};
+
 const server = http.createServer(async (req, res) => {
   const chunks = [];
   for await (const c of req) chunks.push(c);
@@ -139,6 +152,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/tracks/') return json(res, 201, trackObject(body.carrier, body.tracking_number));
 
   const m = p.match(/^\/tracks\/([^/]+)\/([^/]+)\/?$/);
+  if (req.method === 'GET' && m && m[1] === 'shippo' && CANNED[m[2]]) return json(res, 200, CANNED[m[2]]());
   if (req.method === 'GET' && m) {
     const t = tracks.get(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`);
     return t ? json(res, 200, t) : json(res, 404, { detail: 'Not found.' });

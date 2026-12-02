@@ -151,17 +151,21 @@ export function createApp(cfg, deps = {}) {
     if (p.startsWith('/api/cards/admin/')) {
       if (!isAdmin(req)) return send(res, 401, { error: 'unauthorised' });
       if (m === 'GET' && p === '/api/cards/admin/orders') {
-        return send(res, 200, store.list().map((o) => ({ id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt, organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, totalCents: o.totals.totalCents, tracking: o.shipment?.trackingNumber || null })));
+        return send(res, 200, store.list().map(orders.adminRow));
       }
       if ((mm = p.match(/^\/api\/cards\/admin\/orders\/([^/]+)(?:\/([a-z-]+))?$/))) {
         const [, id, action] = mm;
         if (!store.get(id)) return send(res, 404, { error: 'Order not found.' });
-        if (m === 'GET' && !action) return send(res, 200, store.get(id));
-        if (m === 'POST' && action === 'label') return send(res, 200, await orders.label(id, parseJson(await readBody(req))));
-        if (m === 'POST' && action === 'refresh-tracking') return send(res, 200, await orders.refreshTracking(id));
-        if (m === 'POST' && action === 'test-track') return send(res, 200, await orders.testTrack(id, parseJson(await readBody(req))));
-        if (m === 'POST' && action === 'refresh-payment') { await orders.refreshPayment(id, { force: true }); return send(res, 200, store.get(id)); }
-        if (m === 'POST' && action === 'simulate-paid') return send(res, 200, await orders.simulatePaid(id));
+        // Every admin answer is the full order as the admin page shows it.
+        const done = async (p) => { await p; return send(res, 200, orders.adminView(store.get(id))); };
+        if (m === 'GET' && !action) return done();
+        if (m === 'POST' && action === 'label') return done(orders.label(id, parseJson(await readBody(req))));
+        if (m === 'POST' && action === 'dropped-off') return done(orders.droppedOff(id));
+        if (m === 'POST' && action === 'email') return done(orders.resendEmail(id, parseJson(await readBody(req))));
+        if (m === 'POST' && action === 'refresh-tracking') return done(orders.refreshTracking(id));
+        if (m === 'POST' && action === 'test-track') return done(orders.testTrack(id, parseJson(await readBody(req))));
+        if (m === 'POST' && action === 'refresh-payment') return done(orders.refreshPayment(id, { force: true }));
+        if (m === 'POST' && action === 'simulate-paid') return done(orders.simulatePaid(id));
       }
     }
 

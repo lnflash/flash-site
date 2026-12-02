@@ -11,7 +11,9 @@
 #   admin-label.sh track <id> <number>             walk the order page with a Shippo test tracking number:
 #                                                  SHIPPO_PRE_TRANSIT, SHIPPO_TRANSIT, SHIPPO_DELIVERED,
 #                                                  SHIPPO_RETURNED, SHIPPO_FAILURE
+#   admin-label.sh drop <id>                       mark dropped off (sends the buyer the "on the way" email)
 #   admin-label.sh refresh <id>                    re-read the label's own tracking from Shippo
+# The same is on the admin page: <site>/cards/admin/
 set -euo pipefail
 STATE_DIR="${STATE_DIR:-$HOME/.local/state/flashcard-demo}"
 if ! [ -s "$STATE_DIR/demo.env" ] || ! [ -s "$STATE_DIR/admin_header" ]; then
@@ -50,6 +52,7 @@ case "$cmd" in
     else call POST "/orders/$id/label" '{"mode":"api"}' | show; fi ;;
   manual) call POST "/orders/$id/label" "{\"mode\":\"manual\",\"carrier\":\"${3:?carrier}\",\"trackingNumber\":\"${4:?number}\"}" | show ;;
   track) call POST "/orders/$id/test-track" "{\"number\":\"${3:?test tracking number}\"}" | show ;;
+  drop) call POST "/orders/$id/dropped-off" | show ;;
   refresh) call POST "/orders/$id/refresh-tracking" | show ;;
   *) sed -n '2,16p' "$0"; exit 1 ;;
 esac

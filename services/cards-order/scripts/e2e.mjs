@@ -62,6 +62,18 @@ async function j(method, url, body, headers = {}) {
   try { b = await r.json(); } catch {}
   return { status: r.status, body: b };
 }
+// Every .eml in the outbox, oldest first, with its To, Subject and HTML part.
+function readOutbox() {
+  const dir = path.join(DATA, 'outbox');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).sort().map((f) => {
+    const raw = fs.readFileSync(path.join(dir, f), 'utf8');
+    const hdr = (n) => (raw.match(new RegExp(`^${n}: (.*)$`, 'm')) || [])[1] || '';
+    const b = (raw.match(/boundary="([^"]+)"/) || [])[1];
+    const html = b ? (raw.split(`--${b}`).find((x) => x.includes('Content-Type: text/html')) || '').split('\r\n\r\n').slice(1).join('\r\n\r\n') : '';
+    return { file: f, raw, to: hdr('To'), subject: hdr('Subject'), html };
+  });
+}
 const admin = (method, p, body) => j(method, `${API}/admin${p}`, body, { authorization: `Bearer ${ADMIN}` });
 
 async function main() {
@@ -85,13 +97,14 @@ async function main() {
     const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, deviceScaleFactor: width < 600 ? 2 : 1, isMobile: width < 600, hasTouch: width < 600 });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /404/.test(m.text()))) errors.push(`${width}: console ${m.text()}`); });
+    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text()))) errors.push(`${width}: console ${m.text()}`); });
     page.on('requestfailed', (r) => { if (r.url().startsWith(WEB)) errors.push(`${width}: requestfailed ${r.url()}`); });
     return page;
   }
   async function shot(page, name, full = false) {
     if (!SHOTS) return;
     fs.mkdirSync(SHOTS, { recursive: true });
+    if (full) await page.evaluate(() => window.scrollTo(0, 0)); // a sticky bar would land mid-page otherwise
     await wait(250);
     await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: full });
   }
@@ -239,9 +252,10 @@ async function main() {
   const paid = await until(async () => (await page.locator('#fc-paid').isVisible()) ? true : null, 12000);
   check('simulated payment moves the page to paid', Boolean(paid));
   await shot(page, 'paid-390');
-  const outbox = fs.readdirSync(path.join(DATA, 'outbox'));
-  const mail = outbox.length ? fs.readFileSync(path.join(DATA, 'outbox', outbox[0]), 'utf8') : '';
-  check('order email written to the outbox for card@getflash.io', outbox.length === 1 && mail.includes('To: card@getflash.io') && mail.includes(orderId) && mail.includes('12 Hope Road'));
+  const mails1 = readOutbox().filter((m) => m.raw.includes(orderId));
+  const mail = mails1.find((m) => m.to === 'card@getflash.io')?.raw || '';
+  check('order email written to the outbox for card@getflash.io', mails1.filter((m) => m.to === 'card@getflash.io').length === 1 && mail.includes('12 Hope Road'));
+  check('buyer gets the paid email', mails1.filter((m) => m.to === 'club@example.com').map((m) => m.subject).join() === `[TEST] Flashcard order ${orderId}: payment received`);
 
   // Label by API (Shippo test mode, here the mock)
   const lab = await admin('POST', `/orders/${orderId}/label`, { mode: 'api' });
@@ -324,6 +338,76 @@ async function main() {
   await sg.click('#fc-sg-keep');
   check('"Use it anyway" goes on to the invoice', Boolean(await until(async () => sg.locator('#fc-invoice').isVisible(), 15000)));
   await sg.close();
+
+  // ---------------- admin page, 390 ----------------
+  const ADDR_JM = { country: 'JM', name: 'Keisha Brown', street1: '12 Hope Road', city: 'Kingston', state: 'St. Andrew' };
+  const qa = (await j('POST', `${API}/quote`, { cards: 40, address: ADDR_JM })).body;
+  const oa = (await j('POST', `${API}/orders`, { cards: 40, organisation: 'Kingston Bitcoin Club', email: 'admin-flow@example.com', address: ADDR_JM, quoteId: qa.quoteId, rateId: qa.rates[0].id })).body;
+  const ad = await newPage(390);
+  await ad.goto(`${WEB}/cards/admin/`, { waitUntil: 'networkidle' });
+  check('admin: noindex and sign-in first', (await ad.getAttribute('meta[name="robots"]', 'content')).includes('noindex') && await ad.locator('#ad-signin').isVisible());
+  expect404 = true; // the wrong token below answers 401
+  await ad.fill('#ad-token', 'wrong-token');
+  await ad.click('#ad-signin-form button[type="submit"]');
+  check('admin: a wrong token is refused', Boolean(await until(async () => (await ad.locator('#ad-signin-err').innerText()).includes('not accepted'))));
+  expect404 = false;
+  await ad.fill('#ad-token', ADMIN);
+  await ad.click('#ad-signin-form button[type="submit"]');
+  await until(async () => ad.locator('#ad-list').isVisible());
+  check('admin: token kept in session storage only', (await ad.evaluate(() => sessionStorage.getItem('fcAdminToken'))) === ADMIN && (await ad.evaluate(() => localStorage.getItem('fcAdminToken'))) === null);
+  check('admin: TEST badge', await until(async () => ad.locator('#ad-test').isVisible()) !== null);
+  const rowA = ad.locator(`.ad-row a[data-id="${oa.id}"]`);
+  check('admin: newest order first, awaiting payment', (await ad.locator('.ad-row a').first().getAttribute('data-id')) === oa.id && (await rowA.locator('.ad-status').innerText()) === 'Awaiting payment');
+  await ad.click('.ad-chip[data-f="pack"]');
+  const packIds = await ad.locator('.ad-row a').evaluateAll((els) => els.map((e) => e.dataset.id));
+  check('admin: "To pack" filter leaves out the unpaid order', !packIds.includes(oa.id));
+  await ad.click('.ad-chip[data-f="unpaid"]');
+  check('admin: "Unpaid" filter shows the new order', await rowA.isVisible());
+  await ad.click('.ad-chip[data-f="all"]');
+  await ad.fill('#ad-search', 'kingston bitcoin');
+  check('admin: search', (await ad.locator('.ad-row').count()) >= 1 && await rowA.isVisible());
+  await ad.fill('#ad-search', '');
+  await rowA.click();
+  await until(async () => ad.locator('#ad-addr').isVisible());
+  check('admin detail: what to pack and the full address', (await ad.locator('#ad-cards').innerText()) === '40' && (await ad.locator('#ad-addr').innerText()).includes('12 Hope Road') && (await ad.locator('#ad-addr').innerText()).includes('Jamaica'));
+  await ad.click('#ad-sim-paid');
+  check('admin: test payment marks it paid', Boolean(await until(async () => (await ad.locator('.ad-head .ad-status').innerText()) === 'Paid')));
+  await shot(ad, 'admin-detail', true);
+  await ad.click('#ad-buy');
+  await ad.click('#ad-buy-yes');
+  check('admin: label bought in Shippo (mock)', Boolean(await until(async () => (await ad.locator('.ad-head .ad-status').innerText()) === 'Label bought')));
+  const tnA = await ad.locator('#ad-track-n').innerText();
+  const pdf = await ad.getAttribute('#ad-label-pdf', 'href');
+  check('admin: label PDF link opens Shippo\'s label_url in a new tab', pdf === `http://127.0.0.1:${P.shippo}/labels/${tnA}.pdf` && (await ad.getAttribute('#ad-label-pdf', 'target')) === '_blank');
+  await ad.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed += 1; }; });
+  await ad.click('#ad-slip-btn');
+  check('admin: packing slip filled and printed', (await ad.evaluate(() => window.__printed)) === 1 && (await ad.locator('#sl-qty').textContent()) === '40' && (await ad.locator('#ad-slip').textContent()).includes('12 Hope Road'));
+  await shot(ad, 'admin-label', true);
+  await ad.click('#ad-drop');
+  check('admin: dropped off', Boolean(await until(async () => (await ad.locator('.ad-head .ad-status').innerText()) === 'Dropped off')));
+  await ad.click('#ad-t-transit');
+  check('admin: test tracking, in transit', Boolean(await until(async () => (await ad.locator('.ad-head .ad-status').innerText()) === 'In transit')));
+  await ad.click('#ad-t-delivered');
+  check('admin: test tracking, delivered', Boolean(await until(async () => (await ad.locator('.ad-head .ad-status').innerText()) === 'Delivered')) && (await ad.locator('#ad-steps li.ad-done').count()) === 6);
+  check('admin: the three buyer emails show as sent', (await ad.locator('#ad-mails li span').allInnerTexts()).every((x) => x.startsWith('Sent')));
+  await shot(ad, 'admin-delivered', true);
+  const buyerMails = readOutbox().filter((m) => m.to === 'admin-flow@example.com');
+  check('outbox: paid, on the way, delivered, once each', buyerMails.map((m) => m.subject.replace(`[TEST] Flashcard order ${oa.id}: `, '')).join(', ') === 'payment received, on the way, delivered', buyerMails.map((m) => m.subject).join(' | '));
+  check('outbox: the shipped email carries carrier and tracking number', buyerMails[1]?.raw.includes(`Tracking number: ${tnA}`) && buyerMails[1]?.raw.includes('Carrier: USPS'));
+  check('outbox: one link each, the order page', buyerMails.every((m) => { const links = [...m.html.matchAll(/href="([^"]+)"/g)].map((x) => x[1]); return links.length === 1 && links[0] === `${WEB}/cards/order/?id=${oa.id}`; }));
+  check('outbox: no street address in buyer emails', buyerMails.every((m) => !m.raw.includes('12 Hope Road')));
+  const svcLog = svc.log;
+  check('service log carries no buyer email or street', !svcLog.includes('admin-flow@example.com') && !svcLog.includes('club@example.com') && !svcLog.includes('Hope Road'));
+  await ad.goto(`${WEB}/cards/admin/#/`, { waitUntil: 'networkidle' });
+  await until(async () => (await ad.locator('.ad-row').count()) > 2);
+  await shot(ad, 'admin-list', true);
+  if (SHOTS) {
+    for (const [i, kind] of ['paid', 'shipped', 'delivered'].entries()) {
+      await ad.setContent(buyerMails[i].html, { waitUntil: 'load' });
+      await shot(ad, `email-${kind}`, true);
+    }
+  }
+  await ad.close();
 
   // ---------------- desktop, 1440 ----------------
   if (SHOTS) {

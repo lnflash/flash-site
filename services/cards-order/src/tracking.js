@@ -53,6 +53,10 @@ export function buildSteps(order) {
     if (e.status === 'DELIVERED' && !dates.delivered) dates.delivered = e.date;
   }
 
+  // Marked by hand on the admin page when the parcel was handed over, before (or without) a carrier scan.
+  const handed = order.shipment?.droppedOffAt;
+  if (handed && (!dates.dropped_off || handed < dates.dropped_off)) dates.dropped_off = handed;
+
   // A later step means every earlier one happened, even when the carrier sent no event for it.
   let lastDone = -1;
   STEPS.forEach((s, i) => { if (dates[s.key]) lastDone = i; });
