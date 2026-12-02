@@ -366,6 +366,8 @@
     if (!cfg || !cfg.addressValidation || addressOk === addressKey() || !quoteId) return Promise.resolve(true);
     var box = $('fc-suggest');
     return api('POST', '/address-check', { address: quoteBody().address, quoteId: quoteId }).then(function (r) {
+      // A quote the server no longer holds (it expired) is not an answer about the address: go on, but ask again next time.
+      if (r._status === 200 && r.status === 'skipped' && r.reason === 'quote') return true;
       if (r._status !== 200 || r.status === 'skipped' || r.status === 'valid') { addressOk = addressKey(); return true; }
       box.hidden = false;
       $('fc-sg-mine').textContent = oneLine(quoteBody().address);

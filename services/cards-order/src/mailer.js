@@ -26,7 +26,7 @@ export function sendgridBody(from, { to, subject, text, html, replyTo }) {
   const sender = parseMailbox(from);
   if (!sender) throw new Error('MAIL_FROM is not an address');
   const body = {
-    personalizations: [{ to: [{ email: to }] }],
+    personalizations: [{ to: [parseMailbox(to) || { email: to }] }],
     from: sender,
     subject,
     content: [{ type: 'text/plain', value: text }, ...(html ? [{ type: 'text/html', value: html }] : [])],

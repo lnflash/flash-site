@@ -230,4 +230,29 @@ test('live: simulate-paid and test tracking are refused', async () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('live: refuses a Shippo, SendGrid or Mailgun URL that is not the real service (a mock or test leftover)', () => {
+  assert.throws(() => runConfig({ ...LIVE, SHIPPO_API_URL: 'http://127.0.0.1:8797' }), /SHIPPO_API_URL/);
+  assert.throws(() => runConfig({ ...LIVE, SHIPPO_API_URL: 'https://api.goshippo.com.example.net' }), /SHIPPO_API_URL/);
+  assert.throws(() => runConfig({ ...LIVE, SENDGRID_API_URL: 'https://127.0.0.1:9' }), /SENDGRID_API_URL/);
+  assert.throws(() => runConfig({ ...LIVE, SENDGRID_API_URL: 'https://api.sendgrid.com:8443' }), /SENDGRID_API_URL/);
+  assert.equal(runConfig({ ...LIVE, SHIPPO_API_URL: 'https://api.goshippo.com/', SENDGRID_API_URL: 'https://api.eu.sendgrid.com' }).mode, 'live');
+  const mg = { ...LIVE, MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k' };
+  assert.throws(() => runConfig({ ...mg, MAILGUN_API_URL: 'http://127.0.0.1:9' }), /MAILGUN_API_URL/);
+  assert.equal(runConfig({ ...mg, MAILGUN_API_URL: 'https://api.eu.mailgun.net' }).mail.transport, 'mailgun');
+  // Test mode keeps its mocks.
+  assert.equal(runConfig({ MODE: 'test', SHIPPO_API_URL: 'http://127.0.0.1:8797' }).shippo.apiUrl, 'http://127.0.0.1:8797');
+});
+
+test('live: refuses a wallet id and a payee username together (the id would win)', () => {
+  assert.throws(() => runConfig({ ...LIVE, FLASH_WALLET_ID: 'w-left-over' }), /not both/);
+  const { FLASH_PAYEE_USERNAME, ...byId } = LIVE;
+  assert.equal(runConfig({ ...byId, FLASH_WALLET_ID: 'w' }).flash.walletId, 'w');
+});
+
+test('mail addresses: To may carry a name, and a bad To or Reply-To fails at start', () => {
+  assert.deepEqual(sendgridBody('noreply@getflash.io', { to: 'Flash <card@getflash.io>', subject: 'S', text: 'T' }).personalizations, [{ to: [{ email: 'card@getflash.io', name: 'Flash' }] }]);
+  assert.throws(() => runConfig({ ...LIVE, ORDER_EMAIL_TO: 'card at getflash' }), /ORDER_EMAIL_TO/);
+  assert.throws(() => runConfig({ ...LIVE, ORDER_EMAIL_REPLY_TO: 'card@getflash' }), /ORDER_EMAIL_REPLY_TO/);
+});
+
 test.after(() => fs.rmSync(keyDir, { recursive: true, force: true }));

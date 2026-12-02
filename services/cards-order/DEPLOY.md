@@ -138,12 +138,13 @@ The live guard refuses to start, and lists what is missing, unless all of these 
 - `PUBLIC_BASE_URL` is https, and `FLASH_API_URL` is the Flash PROD API (`https://api.flashapp.me/graphql`): the TEST instance, a mock or any other host is refused
 - `DATA_DIR` is set explicitly (the compose file sets `/data`)
 - `SHIPPO_API_KEY` is a live key (not `shippo_test_...`)
-- `FLASH_PAYEE_USERNAME` (or `FLASH_WALLET_ID`) names who takes payment. No `FLASH_API_KEY` is needed: as in test, the service looks up that user's default USD wallet and makes an on-behalf-of-recipient USD invoice
+- `FLASH_PAYEE_USERNAME` (or `FLASH_WALLET_ID`, never both: an id left over from test would win) names who takes payment. No `FLASH_API_KEY` is needed: as in test, the service looks up that user's default USD wallet and makes an on-behalf-of-recipient USD invoice
 - `ADMIN_TOKEN` is set, 32 characters or more
 - `SHIPPO_WEBHOOK_HMAC_SECRET` or `SHIPPO_WEBHOOK_TOKEN` is set
 - `CARD_PRICE_USD` is set explicitly, more than 0, and `CARD_PRICE_IS_PLACEHOLDER=0`. The page and every email read the price from the service; nothing on them names a price
 - `SHIP_FROM_STREET1`, `_CITY`, `_STATE`, `_ZIP` and `_PHONE` are set explicitly, are not Shippo's San Francisco example or a 555-01xx phone, and `SHIP_FROM_IS_PLACEHOLDER=0`. The ship-from address goes on labels only; buyer pages and buyer emails never show it
 - `MAIL_TRANSPORT=sendgrid` with a readable `SENDGRID_API_KEY_FILE` holding an `SG.` key (or `mailgun` with its domain and key)
+- `SHIPPO_API_URL`, `SENDGRID_API_URL` and `MAILGUN_API_URL` are unset or the real https services (`api.goshippo.com`, `api.sendgrid.com` or `api.eu.sendgrid.com`, `api.mailgun.net` or `api.eu.mailgun.net`), so a mock URL left from testing cannot take a live key; `ORDER_EMAIL_TO` and `ORDER_EMAIL_REPLY_TO` are addresses
 
 Test mode in turn refuses a live Shippo key and the production Flash API, so a test install can never take real money or buy real postage. In live, "Test: mark paid" and the test tracking buttons are gone and their routes answer 403.
 

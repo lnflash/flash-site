@@ -54,6 +54,14 @@ export function isExampleShipFrom(a) {
   return /^215 clayton/.test(street) || (String(a.zip || '').startsWith('94117') && /clayton/.test(street)) || /55501\d\d$/.test(digits);
 }
 
+// True for an https URL on one of the given hosts (no other port).
+export function isHttpsHost(url, hosts) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && !u.port && hosts.includes(u.hostname.toLowerCase());
+  } catch { return false; }
+}
+
 // Shippo's export exemptions (eel_pfc) for a label that needs no EEI filing.
 export const EEL_PFC = ['NOEEI_30_37_a', 'NOEEI_30_37_h', 'NOEEI_30_37_f', 'NOEEI_30_36'];
 
@@ -158,6 +166,8 @@ export function loadConfig() {
   if (!whole(cfg.addressCheckDailyCap) || cfg.addressCheckDailyCap < 0) throw new Error('ADDRESS_CHECK_DAILY_CAP must be a whole number, 0 or more');
   if (!['outbox', 'sendgrid', 'mailgun'].includes(cfg.mail.transport)) throw new Error('MAIL_TRANSPORT must be outbox, sendgrid or mailgun');
   if (!parseMailbox(cfg.mail.from)) throw new Error('MAIL_FROM must look like noreply@getflash.io or Name <noreply@getflash.io>');
+  if (!parseMailbox(cfg.mail.to)) throw new Error('ORDER_EMAIL_TO must look like card@getflash.io or Name <card@getflash.io>');
+  if (cfg.mail.replyTo && !parseMailbox(cfg.mail.replyTo)) throw new Error('ORDER_EMAIL_REPLY_TO must look like card@getflash.io or Name <card@getflash.io>');
   // In either mode: SendGrid with no key would fail on every email, so it fails at start instead.
   if (cfg.mail.transport === 'sendgrid' && !cfg.mail.sendgridApiKey) throw new Error('MAIL_TRANSPORT=sendgrid needs SENDGRID_API_KEY_FILE (a readable file holding the key)');
   // US export filing: the exemption must be one Shippo knows, and NOEEI 30.37(a) only covers a line of
@@ -174,9 +184,15 @@ export function loadConfig() {
     if (!str('DATA_DIR', '')) missing.push('DATA_DIR (set explicitly, outside the web root)');
     if (cfg.mail.transport === 'mailgun' && (!cfg.mail.mailgunDomain || !cfg.mail.mailgunApiKey)) missing.push('MAILGUN_DOMAIN and MAILGUN_API_KEY');
     if (cfg.mail.transport === 'sendgrid' && !cfg.mail.sendgridApiKey.startsWith('SG.')) missing.push('SENDGRID_API_KEY_FILE (a file holding an SG. key)');
-    if (!/^https:\/\//.test(cfg.mail.sendgridApiUrl)) missing.push('SENDGRID_API_URL (https)');
+    // The paid and keyed services must be the real ones: a URL left over from a mock or the test setup would
+    // send a live key elsewhere, or "buy" postage and "send" email that never happen.
+    if (!isHttpsHost(cfg.shippo.apiUrl, ['api.goshippo.com'])) missing.push('SHIPPO_API_URL (https://api.goshippo.com, or leave it unset)');
+    if (cfg.mail.transport === 'sendgrid' && !isHttpsHost(cfg.mail.sendgridApiUrl, ['api.sendgrid.com', 'api.eu.sendgrid.com'])) missing.push('SENDGRID_API_URL (https://api.sendgrid.com, or leave it unset)');
+    if (cfg.mail.transport === 'mailgun' && !isHttpsHost(cfg.mail.mailgunApiUrl, ['api.mailgun.net', 'api.eu.mailgun.net'])) missing.push('MAILGUN_API_URL (https://api.mailgun.net or https://api.eu.mailgun.net)');
     if (!cfg.shippo.apiKey || cfg.shippo.apiKey.startsWith('shippo_test_')) missing.push('SHIPPO_API_KEY (live key)');
     if (!cfg.flash.walletId && !cfg.flash.payeeUsername) missing.push('FLASH_WALLET_ID or FLASH_PAYEE_USERNAME');
+    // A wallet id wins over the username, so one left over from the test setup would quietly take the payment.
+    if (cfg.flash.walletId && cfg.flash.payeeUsername) missing.push('FLASH_WALLET_ID or FLASH_PAYEE_USERNAME, not both');
     if (/test\.flashapp\.me/.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (not the TEST instance)');
     if (cfg.adminToken.length < 32) missing.push('ADMIN_TOKEN (32 characters or more, e.g. openssl rand -hex 32)');
     if (!cfg.shippo.webhookHmacSecret && !cfg.shippo.webhookToken) missing.push('SHIPPO_WEBHOOK_HMAC_SECRET or SHIPPO_WEBHOOK_TOKEN');
