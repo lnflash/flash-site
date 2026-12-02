@@ -210,7 +210,7 @@
               the request becomes a conversation in that inbox.
             Any other URL: the request is POSTed there as JSON.
           -->
-          <form id="fc-form" class="fc-form" novalidate data-order-target="" data-order-email="support@getflash.io">
+          <form id="fc-form" class="fc-form" novalidate data-order-target="" data-order-email="card@getflash.io">
             <p class="fc-summary" id="fc-summary" role="alert" tabindex="-1" hidden></p>
 
             <div class="fc-row">
@@ -285,14 +285,14 @@
             <p class="fc-consent">By sending this request you agree to the Flash <a href="/legal/terms.html">Terms</a> and <a href="/legal/privacy.html">Privacy Policy</a>.</p>
 
             <button type="submit" class="fc-submit" id="fc-submit">Send request <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#flash-diagonal-arrow"/></svg></span></button>
-            <p class="fc-alt">Questions first? Email <a href="mailto:support@getflash.io">support@getflash.io</a>.</p>
+            <p class="fc-alt">Questions first? Email <a href="mailto:card@getflash.io">card@getflash.io</a>.</p>
           </form>
 
           <div class="fc-done" id="fc-done" role="status" tabindex="-1" hidden>
             <span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
             <h3 id="fc-done-title">Request sent</h3>
             <p id="fc-done-text">Thank you. We will reply on WhatsApp or by email.</p>
-            <p id="fc-done-mail" hidden>If your email app did not open, write to <a href="mailto:support@getflash.io">support@getflash.io</a>.</p>
+            <p id="fc-done-mail" hidden>If your email app did not open, write to <a href="mailto:card@getflash.io">card@getflash.io</a>.</p>
             <a class="ks-download" id="fc-done-open" href="#" hidden>Open email <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#flash-diagonal-arrow"/></svg></span></a>
           </div>
         </div>
@@ -396,7 +396,7 @@
       }
 
       function mailtoHref(o) {
-        var to = form.getAttribute('data-order-email') || 'support@getflash.io';
+        var to = form.getAttribute('data-order-email') || 'card@getflash.io';
         return 'mailto:' + to + '?subject=' + encodeURIComponent('Flashcard order: ' + o.organisation) + '&body=' + encodeURIComponent(orderText(o));
       }
 
@@ -442,7 +442,7 @@
         var send = target.indexOf('/public/api/v1/inboxes/') !== -1 ? sendChatwoot(target, o) : post(target, o);
         send.then(function () { showDone('sent', o); })
           .catch(function () {
-            summary.innerHTML = 'We could not send your request. Try again, or email <a href="mailto:support@getflash.io">support@getflash.io</a>.';
+            summary.innerHTML = 'We could not send your request. Try again, or email <a href="mailto:card@getflash.io">card@getflash.io</a>.';
             summary.hidden = false;
             summary.focus();
           })
