@@ -127,7 +127,7 @@ export function createApp(cfg, deps = {}) {
 
     if (m === 'POST' && p === '/api/cards/address-check') {
       if (!checkLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
-      return send(res, 200, await orders.checkAddress(parseJson(await readBody(req))));
+      return send(res, 200, await orders.checkAddress(parseJson(await readBody(req)), { ip }));
     }
 
     if (m === 'POST' && p === '/api/cards/orders') {

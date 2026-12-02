@@ -213,7 +213,7 @@ test('config: export exemption, and a long admin token in live', () => {
   assert.throws(() => run({ CUSTOMS_VALUE_PER_CARD_USD: '12.51' }), /\$2,500/); // 200 cards x $12.51
   assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '12.50' }).customs.eelPfc, 'NOEEI_30_37_a'); // exactly $2,500 is covered
   assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '20', MAX_CARDS: '100' }).maxCards, 100);
-  const live = { MODE: 'live', DATA_DIR: '/tmp/x', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k', PUBLIC_BASE_URL: 'https://getflash.io' };
+  const live = { MODE: 'live', DATA_DIR: '/tmp/x', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', SHIP_FROM_STREET1: '1 Test Way', SHIP_FROM_CITY: 'Sacramento', SHIP_FROM_STATE: 'CA', SHIP_FROM_ZIP: '95814', SHIP_FROM_PHONE: '+1 916 000 0000', MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k', PUBLIC_BASE_URL: 'https://getflash.io' };
   assert.throws(() => run({ ...live, ADMIN_TOKEN: 'short-token' }), /ADMIN_TOKEN \(32/);
   assert.equal(run({ ...live, ADMIN_TOKEN: 'x'.repeat(32) }).mode, 'live');
 });

@@ -7,6 +7,7 @@ import { V2_COUNTRIES } from './shippo.js';
 import { fold } from './countries.js';
 import { buildSteps, slimEvent } from './tracking.js';
 import { BUILDERS, BUYER_EMAILS } from './emails.js';
+import { createAddressLimits } from './address-limits.js';
 
 export class InputError extends Error {
   constructor(message, fields = {}, status = 400) {
@@ -76,7 +77,7 @@ export function pickRates(rates) {
   return fastest.id === cheapest.id ? [cheapest] : [cheapest, fastest];
 }
 
-export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {} }) {
+export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}, deps = {} }) {
   const quotes = new Map();
 
   function saveQuote(q) {
@@ -129,17 +130,30 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   }
 
   // Shippo's address check, asked when the buyer presses Pay. It never blocks: a country Shippo does not
-  // cover, a failed call or a low-confidence answer all come back as 'skipped' or 'valid'.
-  // 'suggest' carries a corrected address; 'invalid' carries Shippo's reasons. Answers are cached an hour.
+  // cover, a failed call, a low-confidence answer or a reached cap all come back as 'skipped' or 'valid'.
+  // 'suggest' carries a corrected address; 'invalid' carries Shippo's reasons.
+  // It is a paid call in live, so: only for a live quote of this very address (the page asks after the
+  // quote, at Pay), at most one call per normalised address per quote, answers cached an hour by that
+  // normalised address, and the per-IP-hour and daily caps in address-limits.js.
   const checks = new Map();
-  async function checkAddress(body) {
+  let limits = deps.addressLimits || null; // made on first use, so the day's count is read only when checks run
+  const addressLimits = () => (limits ||= createAddressLimits({ dataDir: cfg.dataDir, perIpHour: cfg.addressCheckPerIpHour ?? 10, dailyCap: cfg.addressCheckDailyCap ?? 100, log }));
+  // What Shippo is asked about, folded (case, accents, spacing, punctuation). The name is not part of it.
+  const checkKey = (a) => crypto.createHash('sha256').update(JSON.stringify(['country', 'street1', 'street2', 'city', 'state', 'zip'].map((f) => fold(a[f])))).digest('hex');
+  async function checkAddress(body, meta = {}) {
     const { address, fields } = readAddress(body?.address);
     if (Object.keys(fields).length) throw new InputError('Some fields need a fix.', fields);
     if (!cfg.addressValidation || !shippo.configured) return { status: 'skipped', reason: 'off' };
     if (!V2_COUNTRIES.has(address.country)) return { status: 'skipped', reason: 'country' };
-    const key = quoteKey(0, address);
+    const q = quotes.get(String(body?.quoteId || ''));
+    if (!q || Date.now() - q.createdAt > cfg.quoteTtlSec * 1000 || q.key !== quoteKey(q.cards, address)) return { status: 'skipped', reason: 'quote' };
+    const key = checkKey(address);
+    q.checked = q.checked || new Map();
+    if (q.checked.has(key)) return q.checked.get(key);
     const hit = checks.get(key);
-    if (hit && Date.now() - hit.at < 3600_000) return hit.answer;
+    if (hit && Date.now() - hit.at < 3600_000) { q.checked.set(key, hit.answer); return hit.answer; }
+    const allowed = addressLimits().take(meta.ip || '?');
+    if (!allowed.ok) return { status: 'skipped', reason: 'limit' };
     let answer;
     try {
       const r = await shippo.validateAddress(address);
@@ -157,11 +171,14 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       if (value === 'invalid') answer = { status: 'invalid', reasons };
       else if (suggestion) answer = { status: 'suggest', suggestion, reasons };
       else answer = { status: 'valid' };
-      log('address checked', { country: address.country, result: value || 'none', answer: answer.status });
+      log('address checked', { country: address.country, result: value || 'none', answer: answer.status, today: allowed.today });
     } catch (e) {
-      log('address check failed', { country: address.country, error: e.message });
-      return { status: 'skipped', reason: 'error' };
+      log('address check failed', { country: address.country, error: e.message, today: allowed.today });
+      answer = { status: 'skipped', reason: 'error' };
+      q.checked.set(key, answer); // one call per address per quote, even when it failed
+      return answer;
     }
+    q.checked.set(key, answer);
     checks.set(key, { at: Date.now(), answer });
     if (checks.size > 2000) checks.delete(checks.keys().next().value);
     return answer;

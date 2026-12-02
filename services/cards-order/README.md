@@ -26,7 +26,7 @@ What the real Shippo API needed that the first mock did not: USPS and UPS refuse
 
 `scripts/build-address-data.mjs` fetches Google's open address metadata (libaddressinput, no key) once and writes the same JSON to `cards/address-data.json` (the page) and `src/address-data.json` (the service). For each country it holds which of town, region and postcode show and in what order, their names (Parish, Post town, PIN code, Eircode and so on), which are required, the postcode pattern and an example, and a region pick list where Google has one in Latin letters. Nothing calls Google at run time. Rerun the script to refresh it; a unit test checks the two copies match.
 
-When the buyer presses Pay and `ADDRESS_VALIDATION` is on, `POST /api/cards/address-check` asks Shippo's v2 address check. A confident correction comes back as "Did you mean ...?" (use it or keep mine); "not found" shows Shippo's reason with "Use it anyway"; countries outside Shippo's list (Jamaica and Nigeria among them), low-confidence answers and failed calls let the order go on. Answers are cached for an hour, and only the country and the result are logged.
+When the buyer presses Pay and `ADDRESS_VALIDATION` is on, `POST /api/cards/address-check` asks Shippo's v2 address check. A confident correction comes back as "Did you mean ...?" (use it or keep mine); "not found" shows Shippo's reason with "Use it anyway"; countries outside Shippo's list (Jamaica and Nigeria among them), low-confidence answers and failed calls let the order go on. The page asks only after the quote and sends its `quoteId`; the service checks only an address with a live quote, once per normalised address per quote, and caches answers an hour. In live it is a paid call, so `ADDRESS_CHECK_PER_IP_HOUR` (10) and `ADDRESS_CHECK_DAILY_CAP` (100, per UTC day, kept in `DATA_DIR/address-checks.json`) cap the Shippo calls; at a cap the check is skipped and the order goes on. Only the country, the result and counts are logged.
 
 ## Endpoints
 
@@ -34,7 +34,7 @@ When the buyer presses Pay and `ADDRESS_VALIDATION` is on, `POST /api/cards/addr
 |---|---|
 | `GET /api/cards/config` | Mode, price per card, card limits, countries and their address rules |
 | `POST /api/cards/quote` | `{cards, address}`. Before the address is complete: the fixed-table estimate. Complete: Shippo rates (cheapest and fastest, plus the buffer), or the fixed table when Shippo fails. Returns a `quoteId` held for 15 minutes |
-| `POST /api/cards/address-check` | `{address}`: `valid`, `suggest` (with `suggestion`), `invalid` (with `reasons`) or `skipped` |
+| `POST /api/cards/address-check` | `{address, quoteId}`: `valid`, `suggest` (with `suggestion`), `invalid` (with `reasons`) or `skipped` |
 | `POST /api/cards/orders` | `{quoteId, rateId, cards, address, organisation, email}`. Rechecks the quote against the order, works out the total on the server, makes a Lightning invoice through Flash (15 minutes) |
 | `GET /api/cards/orders/:id` | What the buyer's pages show. Checks Flash for payment while unpaid. No email or street address |
 | `POST /api/cards/shippo/webhook` | Shippo `track_updated`. Checked by HMAC (`Shippo-Auth-Signature`) or a `?token=`, then the track is re-read from Shippo's API |

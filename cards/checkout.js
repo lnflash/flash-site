@@ -361,10 +361,11 @@
     return [a.street1, a.street2, a.city, [st, a.zip].filter(Boolean).join(' '), nameOf(a.country)].filter(Boolean).join(', ');
   }
   // Resolves true to go on to payment, false to stop (the buyer has a choice to make).
-  function checkWithShippo() {
-    if (!cfg || !cfg.addressValidation || addressOk === addressKey()) return Promise.resolve(true);
+  // The server checks only an address that has a live quote, so this runs after the quote, with its id.
+  function checkWithShippo(quoteId) {
+    if (!cfg || !cfg.addressValidation || addressOk === addressKey() || !quoteId) return Promise.resolve(true);
     var box = $('fc-suggest');
-    return api('POST', '/address-check', { address: quoteBody().address }).then(function (r) {
+    return api('POST', '/address-check', { address: quoteBody().address, quoteId: quoteId }).then(function (r) {
       if (r._status !== 200 || r.status === 'skipped' || r.status === 'valid') { addressOk = addressKey(); return true; }
       box.hidden = false;
       $('fc-sg-mine').textContent = oneLine(quoteBody().address);
@@ -539,9 +540,12 @@
     // The total the buyer saw. If a corrected address or a late quote changes it, stop and show the new one
     // before making the invoice, so nobody is asked to pay an amount they did not see on the form.
     var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
-    checkWithShippo().then(function (go) {
-      if (!go) { lastSeenTotal = seen; busy(false); return null; }
-      return freshQuote().then(function (q) { return { q: q }; });
+    freshQuote().then(function (q) {
+      if (!q || !q.complete || !q.rates.length) return { q: q };
+      return checkWithShippo(q.quoteId).then(function (go) {
+        if (!go) { lastSeenTotal = seen; busy(false); return null; }
+        return { q: q };
+      });
     }).then(function (w) {
       if (!w) return;
       var q = w.q;

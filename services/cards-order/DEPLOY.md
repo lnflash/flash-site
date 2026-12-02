@@ -118,13 +118,16 @@ The service never trusts the webhook body: it reads the parcel's track from Ship
 
 ## 4. Mail
 
-Test mode writes every email to `data/outbox` and sends nothing. Live mode needs Mailgun. getflash.io already has Mailgun's records for `mg.getflash.io`.
+Test mode writes every email to `data/outbox` and sends nothing. Live mode sends through SendGrid, the way Flash already sends its invite emails from `noreply@getflash.io`. The service calls SendGrid's v3 HTTP API directly (`POST /v3/mail/send`), so there is no extra package.
 
-1. In Mailgun, take a sending key for `mg.getflash.io`.
-2. In the env file: `MAIL_TRANSPORT=mailgun`, `MAILGUN_DOMAIN=mg.getflash.io`, `MAILGUN_API_KEY=...`, and keep `ORDER_EMAIL_FROM=Flashcard orders <orders@mg.getflash.io>` and `ORDER_EMAIL_REPLY_TO=card@getflash.io`. Use `MAILGUN_API_URL=https://api.eu.mailgun.net` only if the domain is in Mailgun's EU region.
-3. Every message asks Mailgun for no open or click tracking. Check the domain's own tracking setting is off as well.
+1. In SendGrid, make an API key with Mail Send access only. Check that getflash.io is an authenticated sender domain there (Flash's own mail uses it).
+2. On the droplet, put the key in a file the container user (uid 1000) can read and nobody else: `install -m 400 -o 1000 -g 1000 /dev/null /opt/stack/cards-order/sendgrid_key`, then open it in an editor and paste the key (not `echo`, which leaves it in the shell history). Mount it read-only into the container by adding `- /opt/stack/cards-order/sendgrid_key:/run/secrets/sendgrid_key:ro` under the service's `volumes`. Do the same for the Shippo live key (`shippo_live_key`). Keep both files out of `/opt/stack`'s git (the `cards-order/` exclude already covers them).
+3. In the env file: `MAIL_TRANSPORT=sendgrid`, `SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key`, `MAIL_FROM=Flashcard <noreply@getflash.io>`, `ORDER_EMAIL_REPLY_TO=card@getflash.io`. The service refuses to start with `sendgrid` and no readable key file, in either mode.
+4. Every message turns SendGrid's click, open and subscription tracking off, whatever the account defaults say, so links stay as written and no pixel is added.
 
-Emails that go out: one to `ORDER_EMAIL_TO` (card@getflash.io) for each paid order, with the full address for packing; and three to the buyer: paid, on the way (when you press "Mark dropped off" or the carrier first scans the parcel, whichever is first), delivered. A failed email is kept on the order; the admin page shows it with a Retry button.
+Mailgun stays as an alternative: `MAIL_TRANSPORT=mailgun`, `MAILGUN_DOMAIN=mg.getflash.io`, `MAILGUN_API_KEY_FILE=...`, and a `MAIL_FROM` on that domain (for example `Flashcard <orders@mg.getflash.io>`). Use `MAILGUN_API_URL=https://api.eu.mailgun.net` only if the domain is in Mailgun's EU region.
+
+Emails that go out, all with Reply-To `card@getflash.io`: one to `ORDER_EMAIL_TO` (card@getflash.io) for each paid order, with the full address for packing; and three to the buyer: paid, on the way (when you press "Mark dropped off" or the carrier first scans the parcel, whichever is first), delivered. A failed email is kept on the order; the admin page shows it with a Retry button.
 
 ## 5. Going live
 
@@ -132,28 +135,93 @@ Switch only after a test order has gone through on the droplet from pay to deliv
 
 The live guard refuses to start, and lists what is missing, unless all of these hold:
 
-- `PUBLIC_BASE_URL` and `FLASH_API_URL` are https, and `FLASH_API_URL` is not the TEST instance
+- `PUBLIC_BASE_URL` is https, and `FLASH_API_URL` is the Flash PROD API (`https://api.flashapp.me/graphql`): the TEST instance, a mock or any other host is refused
 - `DATA_DIR` is set explicitly (the compose file sets `/data`)
 - `SHIPPO_API_KEY` is a live key (not `shippo_test_...`)
-- `FLASH_WALLET_ID` or `FLASH_PAYEE_USERNAME` names the wallet that takes payment
-- `ADMIN_TOKEN` is set
+- `FLASH_PAYEE_USERNAME` (or `FLASH_WALLET_ID`) names who takes payment. No `FLASH_API_KEY` is needed: as in test, the service looks up that user's default USD wallet and makes an on-behalf-of-recipient USD invoice
+- `ADMIN_TOKEN` is set, 32 characters or more
 - `SHIPPO_WEBHOOK_HMAC_SECRET` or `SHIPPO_WEBHOOK_TOKEN` is set
-- `CARD_PRICE_USD` is the real price and `CARD_PRICE_IS_PLACEHOLDER=0`
-- the `SHIP_FROM_*` address is your real California address and `SHIP_FROM_IS_PLACEHOLDER=0`
-- `MAIL_TRANSPORT=mailgun` with `MAILGUN_DOMAIN` and `MAILGUN_API_KEY`
+- `CARD_PRICE_USD` is set explicitly, more than 0, and `CARD_PRICE_IS_PLACEHOLDER=0`. The page and every email read the price from the service; nothing on them names a price
+- `SHIP_FROM_STREET1`, `_CITY`, `_STATE`, `_ZIP` and `_PHONE` are set explicitly, are not Shippo's San Francisco example or a 555-01xx phone, and `SHIP_FROM_IS_PLACEHOLDER=0`. The ship-from address goes on labels only; buyer pages and buyer emails never show it
+- `MAIL_TRANSPORT=sendgrid` with a readable `SENDGRID_API_KEY_FILE` holding an `SG.` key (or `mailgun` with its domain and key)
 
-Test mode in turn refuses a live Shippo key and the production Flash API, so a test install can never take real money or buy real postage.
+Test mode in turn refuses a live Shippo key and the production Flash API, so a test install can never take real money or buy real postage. In live, "Test: mark paid" and the test tracking buttons are gone and their routes answer 403.
 
-Also decide before the switch: `CUSTOMS_*` (description, HS code, value per card, signer); `SHIPPING_BUFFER_PCT`; `ADDRESS_VALIDATION` (off by default in live; Shippo has not published its price for address checks). A Shippo live key also needs a payment card on the Shippo account for postage.
+Also decide before the switch: `CUSTOMS_*` (description, HS code, value per card, signer) and `SHIPPING_BUFFER_PCT`. A Shippo live key also needs a payment card on the Shippo account for postage.
+
+### Address check in live
+
+`ADDRESS_VALIDATION=on` turns on Shippo's address check, a paid call. What stops abuse:
+
+- The page asks only when the buyer presses Pay with a valid form, after the quote, and the service checks only an address that has a live quote (so every check also cost the caller a quote, 40 a minute per IP).
+- One Shippo call per normalised address (case, accents, spacing and punctuation folded, name left out) per quote; answers are cached an hour by that address, so the same address asked again costs nothing.
+- 20 checks a minute per IP (429 past that).
+- `ADDRESS_CHECK_PER_IP_HOUR` (default 10): Shippo calls per IP per hour.
+- `ADDRESS_CHECK_DAILY_CAP` (default 100): Shippo calls per UTC day for the whole service. The count is kept in `DATA_DIR/address-checks.json`, so a restart does not reset it.
+
+At any cap the check is skipped and the order goes on; a buyer is never blocked. The log line `address check daily cap reached` (or `hourly cap reached for one IP`) carries only the count and the cap, never an IP or an address, and each `address checked` line carries `today`, the day's count so far.
+
+### The env file for live
+
+Every live setting by name. Values in angle brackets are placeholders; the real ones live only in the droplet's env file and key files.
+
+```bash
+# /opt/stack/cards-order/cards-order.env  (chmod 600, never in any repo). Placeholders only below.
+MODE=live
+TRUST_PROXY=1
+PUBLIC_BASE_URL=https://getflash.io
+ADMIN_TOKEN=<openssl rand -hex 32>
+# HOST, PORT and DATA_DIR come from the compose file (DATA_DIR=/data)
+
+CARD_PRICE_USD=<price per card, e.g. 10>
+CARD_PRICE_IS_PLACEHOLDER=0
+MAX_CARDS=200
+SHIPPING_BUFFER_PCT=10
+INVOICE_EXPIRY_MIN=15
+
+SHIP_FROM_NAME=<name on the label>
+SHIP_FROM_COMPANY=<company on the label>
+SHIP_FROM_STREET1=<street>
+SHIP_FROM_STREET2=<optional>
+SHIP_FROM_CITY=<city>
+SHIP_FROM_STATE=<two-letter state>
+SHIP_FROM_ZIP=<ZIP>
+SHIP_FROM_PHONE=<phone the carrier can call>
+SHIP_FROM_EMAIL=<email for the carrier>
+SHIP_FROM_IS_PLACEHOLDER=0
+
+CUSTOMS_DESCRIPTION=<what is in the parcel>
+CUSTOMS_HS_CODE=<HS code>
+CUSTOMS_VALUE_PER_CARD_USD=<declared value per card>
+CUSTOMS_SIGNER=<name>
+CUSTOMS_EEL_PFC=NOEEI_30_37_a
+
+ADDRESS_VALIDATION=on
+ADDRESS_CHECK_PER_IP_HOUR=10
+ADDRESS_CHECK_DAILY_CAP=100
+
+SHIPPO_API_KEY_FILE=/run/secrets/shippo_live_key   # or SHIPPO_API_KEY=<shippo_live_...>
+SHIPPO_WEBHOOK_TOKEN=<openssl rand -hex 24>          # or SHIPPO_WEBHOOK_HMAC_SECRET=<from Shippo>
+
+FLASH_API_URL=https://api.flashapp.me/graphql
+FLASH_PAYEE_USERNAME=<Flash username that takes payment>
+# FLASH_API_KEY and FLASH_WALLET_ID stay empty for the on-behalf-of-recipient invoice
+
+MAIL_TRANSPORT=sendgrid
+SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key
+MAIL_FROM=Flashcard <noreply@getflash.io>
+ORDER_EMAIL_REPLY_TO=card@getflash.io
+ORDER_EMAIL_TO=card@getflash.io
+```
 
 Steps:
 
 1. Back up the data folder (section 6) and the env file: `cp cards-order.env cards-order.env.bak.test`.
-2. Edit the env file with the values above. Change the webhook token to a new one and add the live webhook in Shippo with it.
+2. Edit the env file to match the example above, and put the Shippo and SendGrid keys in their files. Change the webhook token to a new one and add the live webhook in Shippo with it.
 3. `docker compose up -d cards-order`, then read the log: it must say `mode: live`. If it lists missing settings, fix them and start again.
 4. Smoke test (section 2). The admin page shows no TEST badge.
 5. Test orders made before the switch stay in the list with a TEST tag. The service refuses to buy a label for them in live mode.
-6. First live order: order a few cards to yourself and pay. Check the card@getflash.io email and the buyer's paid email. Buy the label only if you mean to ship it; postage is charged when you press "Buy label in Shippo".
+6. First live order: order a few cards to yourself and pay. Check the card@getflash.io email and the buyer's paid email: from `noreply@getflash.io`, Reply-To `card@getflash.io`, and the order link is the plain getflash.io address, not a SendGrid tracking link. Buy the label only if you mean to ship it; postage is charged when you press "Buy label in Shippo".
 
 ## 6. Backups
 
