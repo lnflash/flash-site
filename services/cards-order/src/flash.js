@@ -1,11 +1,22 @@
 // Flash GraphQL client: Lightning invoices in USD, their payment status, and the sat price.
 // With FLASH_API_KEY set it calls lnUsdInvoiceCreate as that account (X-API-KEY, scope write_wallet).
-// Without a key it calls lnUsdInvoiceCreateOnBehalfOfRecipient, which needs only the wallet id.
+// Without a key it calls lnUsdInvoiceCreateOnBehalfOfRecipient, which needs only the wallet id
+// (FLASH_WALLET_ID, or FLASH_PAYEE_USERNAME looked up once).
 
 export class FlashError extends Error {}
 
+// Sats from a BOLT11 amount (lnbc<amount><multiplier>1...). Flash leaves satoshis empty on USD invoices.
+export function bolt11Sats(pr) {
+  const m = /^ln(?:bc|tb|bcrt|tbs)(\d+)([munp]?)1/i.exec(String(pr || ''));
+  if (!m) return null;
+  const btc = { '': 1, m: 1e-3, u: 1e-6, n: 1e-9, p: 1e-12 }[m[2].toLowerCase()];
+  const sats = Number(m[1]) * btc * 1e8;
+  return Number.isFinite(sats) ? Math.ceil(Math.round(sats * 1000) / 1000) : null;
+}
+
 export function createFlash(cfg) {
-  const { apiUrl, apiKey, walletId, timeoutMs } = cfg.flash;
+  const { apiUrl, apiKey, payeeUsername, timeoutMs } = cfg.flash;
+  let walletId = cfg.flash.walletId;
 
   async function gql(query, variables, auth) {
     const headers = { 'Content-Type': 'application/json' };
@@ -24,11 +35,23 @@ export function createFlash(cfg) {
 
   let priceCache = null;
 
+  // The payee's default USD wallet, looked up once by username when no wallet id is configured.
+  async function payeeWallet() {
+    if (walletId) return walletId;
+    if (!payeeUsername) throw new FlashError('Set FLASH_WALLET_ID or FLASH_PAYEE_USERNAME');
+    const d = await gql('query($u: Username!) { accountDefaultWallet(username: $u, walletCurrency: USD) { id walletCurrency } }', { u: payeeUsername });
+    const w = d.accountDefaultWallet;
+    if (!w?.id || w.walletCurrency !== 'USD') throw new FlashError(`Flash user ${payeeUsername} has no USD wallet`);
+    walletId = w.id;
+    return walletId;
+  }
+
   return {
-    configured: Boolean(walletId),
+    configured: Boolean(walletId || payeeUsername),
+    payeeWallet,
 
     async createInvoice({ amountCents, memo, expiresInMin }) {
-      if (!walletId) throw new FlashError('FLASH_WALLET_ID is not set');
+      await payeeWallet();
       const fields = 'invoice { paymentRequest paymentHash satoshis } errors { message code }';
       let payload;
       if (apiKey) {
@@ -42,7 +65,8 @@ export function createFlash(cfg) {
       }
       if (payload?.errors?.length) throw new FlashError(`Flash: ${payload.errors[0].message}`);
       if (!payload?.invoice?.paymentRequest) throw new FlashError('Flash returned no invoice');
-      return payload.invoice;
+      const inv = payload.invoice;
+      return { ...inv, satoshis: inv.satoshis ?? bolt11Sats(inv.paymentRequest) };
     },
 
     // PENDING, PAID or EXPIRED.

@@ -153,6 +153,7 @@ export function createApp(cfg, deps = {}) {
         if (m === 'GET' && !action) return send(res, 200, store.get(id));
         if (m === 'POST' && action === 'label') return send(res, 200, await orders.label(id, parseJson(await readBody(req))));
         if (m === 'POST' && action === 'refresh-tracking') return send(res, 200, await orders.refreshTracking(id));
+        if (m === 'POST' && action === 'test-track') return send(res, 200, await orders.testTrack(id, parseJson(await readBody(req))));
         if (m === 'POST' && action === 'refresh-payment') { await orders.refreshPayment(id, { force: true }); return send(res, 200, store.get(id)); }
         if (m === 'POST' && action === 'simulate-paid') return send(res, 200, await orders.simulatePaid(id));
       }
@@ -185,7 +186,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.log(JSON.stringify({
       t: new Date().toISOString(), msg: 'cards-order listening', host: cfg.host, port: cfg.port, mode: cfg.mode,
       shippo: cfg.shippo.apiKey ? cfg.shippo.apiUrl : 'not configured',
-      flash: cfg.flash.walletId ? `${cfg.flash.apiUrl} (${cfg.flash.apiKey ? 'api key' : 'on behalf of wallet'})` : 'not configured',
+      flash: cfg.flash.walletId || cfg.flash.payeeUsername ? `${cfg.flash.apiUrl} (${cfg.flash.apiKey ? 'api key' : 'on behalf of ' + (cfg.flash.payeeUsername ? 'user ' + cfg.flash.payeeUsername : 'wallet')})` : 'not configured',
       mail: cfg.mail.transport, pricePlaceholder: cfg.cardPriceIsPlaceholder,
     }));
   });

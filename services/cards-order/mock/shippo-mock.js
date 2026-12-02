@@ -93,12 +93,15 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/shipments/') {
     const parcel = body.parcels?.[0] || {};
     const grams = parcel.mass_unit === 'g' ? Number(parcel.weight) : Number(parcel.weight) * 1000;
+    if (!body.address_to?.zip) {
+      return json(res, 201, { object_id: oid(), status: 'SUCCESS', rates: [], messages: [{ source: 'USPS', code: '', text: 'Attribute "address_to.zip" must not be empty.' }] });
+    }
     if (body.address_to?.country !== 'US' && !body.customs_declaration) {
       return json(res, 201, { object_id: oid(), status: 'SUCCESS', rates: [], messages: [{ source: 'USPS', code: '', text: 'Customs declaration is required for international shipments.' }] });
     }
     const shipmentId = oid();
     const list = ratesFor(body.address_to || {}, grams).map((r) => {
-      const rate = { object_id: oid(), shipment: shipmentId, amount: r.amount.toFixed(2), currency: 'USD', amount_local: r.amount.toFixed(2), currency_local: 'USD', provider: r.provider, servicelevel: { name: r.name, token: r.token }, estimated_days: r.days, duration_terms: r.terms, attributes: [], test: true };
+      const rate = { object_id: oid(), shipment: shipmentId, _intl: body.address_to?.country !== 'US', _eel: body.customs_declaration?.eel_pfc, amount: r.amount.toFixed(2), currency: 'USD', amount_local: r.amount.toFixed(2), currency_local: 'USD', provider: r.provider, servicelevel: { name: r.name, token: r.token }, estimated_days: r.days, duration_terms: r.terms, attributes: [], test: true };
       rates.set(rate.object_id, rate);
       return rate;
     });
@@ -112,6 +115,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/transactions/') {
     const rate = rates.get(body.rate);
     if (!rate) return json(res, 201, { object_id: oid(), status: 'ERROR', messages: [{ text: 'Rate not found or expired.' }] });
+    if (rate._intl && !rate._eel) return json(res, 201, { object_id: oid(), status: 'ERROR', messages: [{ text: 'Attribute "customs_declaration.eel_pfc" must not be empty.' }] });
     const number = rate.provider === 'USPS' ? '9400' + String(Date.now()).padStart(18, '0') : 'JD' + String(Date.now()).slice(-10);
     const carrier = rate.provider === 'USPS' ? 'usps' : 'dhl_express';
     trackObject(carrier, number);

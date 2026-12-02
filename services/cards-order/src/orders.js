@@ -249,6 +249,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       seen.add(k);
       return true;
     });
+    o.tracking.current = track.tracking_status ? slimEvent(track.tracking_status) : null;
     o.tracking.eta = track.eta || null;
     o.tracking.updatedAt = new Date().toISOString();
     const s = buildSteps(o);
@@ -318,6 +319,32 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     });
   }
 
+  // Test mode only: follow one of Shippo's test tracking numbers (SHIPPO_PRE_TRANSIT, SHIPPO_TRANSIT,
+  // SHIPPO_DELIVERED, SHIPPO_RETURNED, SHIPPO_FAILURE) from the real Shippo API, so the order page can be
+  // walked through its steps. Shippo dates those canned events a few days back, so their times are spread,
+  // in order, between one minute after the label and now. The real label stays on the order.
+  const TEST_NUMBERS = ['SHIPPO_PRE_TRANSIT', 'SHIPPO_TRANSIT', 'SHIPPO_DELIVERED', 'SHIPPO_RETURNED', 'SHIPPO_FAILURE'];
+  async function testTrack(id, body) {
+    if (cfg.mode !== 'test') throw new InputError('Only in test mode.', {}, 403);
+    const number = String(body?.number || '').toUpperCase();
+    if (!TEST_NUMBERS.includes(number)) throw new InputError(`number must be one of ${TEST_NUMBERS.join(', ')}`);
+    return store.update(id, async (o) => {
+      if (o.mode !== 'test') throw new InputError('Only test orders.', {}, 403);
+      if (!o.shipment) throw new InputError('Make the label first.', {}, 409);
+      const track = await shippo.getTrack('shippo', number);
+      const when = (e) => Date.parse(e.status_date || e.object_created);
+      const times = [...(track.tracking_history || []), track.tracking_status].filter(Boolean).map(when).filter(Number.isFinite);
+      const first = Math.min(...times);
+      const last = Math.max(...times);
+      const t0 = Date.parse(o.shipment.labelAt) + 60_000;
+      const t1 = Math.max(Date.now(), t0);
+      const place = (t) => (last === first ? t1 : t0 + ((t - first) / (last - first)) * (t1 - t0));
+      const move = (e) => (e ? { ...e, status_date: new Date(place(when(e))).toISOString() } : e);
+      o.shipment.testTracking = number;
+      await applyTrack(o, { ...track, tracking_history: (track.tracking_history || []).map(move), tracking_status: move(track.tracking_status), eta: null });
+    });
+  }
+
   async function refreshTracking(id) {
     return store.update(id, async (o) => {
       if (!o.shipment) throw new InputError('No tracking number yet.', {}, 409);
@@ -380,5 +407,5 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     }
   }
 
-  return { quote, createOrder, refreshPayment, simulatePaid, label, refreshTracking, onTrackWebhook, publicView, sweep, _quotes: quotes };
+  return { quote, createOrder, refreshPayment, simulatePaid, label, refreshTracking, testTrack, onTrackWebhook, publicView, sweep, _quotes: quotes };
 }

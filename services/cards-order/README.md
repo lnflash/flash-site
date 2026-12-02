@@ -14,6 +14,14 @@ PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node scripts/e2e.mjs   # f
 
 By hand: start `mock/shippo-mock.js` and `mock/flash-mock.js` (or real endpoints), then `node src/server.js` with the settings from `.env.example`, then `node scripts/dev-static.js` and open `http://127.0.0.1:8080/cards/`.
 
+## Real test services
+
+- `node scripts/smoke-real.mjs` makes real Shippo test-mode quotes for Jamaica, the US, Nigeria and Indonesia at 10, 50 and 200 cards, then one order with a real Flash TEST invoice, and stops before payment. `--label` also marks that order paid (test mode only), buys a Shippo test label and follows a Shippo test tracking number. It reads `~/.config/shippo/test_key` and pays invoices to the Flash TEST user `forgeios` unless `FLASH_PAYEE_USERNAME` or `FLASH_WALLET_ID` says otherwise.
+- `scripts/phone-demo.sh` runs the same setup for a phone: the service, a static server that blocks `/services/` and passes `/api/cards/` on, and a cloudflared quick tunnel. It prints only the `https://...trycloudflare.com/cards/` address. Ctrl-C stops it. Orders and logs stay in a temp folder; the admin token goes to `~/.local/state/flashcard-demo/` and is never printed. `NO_TUNNEL=1` runs it locally.
+- `scripts/admin-label.sh` drives that demo: `list`, `show <id>`, `paid <id>` (test only), `label <id>` (Shippo test label), `manual <id> <carrier> <number>`, `track <id> SHIPPO_TRANSIT|SHIPPO_DELIVERED|...` (Shippo's test tracking numbers, read from the real API and placed between the label and now), `refresh <id>`.
+
+What the real Shippo API needed that the first mock did not: USPS and UPS refuse an empty `address_to.zip`, also for countries without postcodes, so `00000` is sent there; international labels need `customs_declaration.eel_pfc` (`NOEEI_30_37_a` by default); DHL Express needs a phone number, so it is not offered; service names carry ® and ™, which are stripped. Flash leaves `satoshis` empty on USD invoices, so sats are read from the BOLT11 amount.
+
 ## Endpoints
 
 | Method and path | What it does |
@@ -27,6 +35,7 @@ By hand: start `mock/shippo-mock.js` and `mock/flash-mock.js` (or real endpoints
 | `POST /api/cards/admin/orders/:id/label` | `{"mode":"api"}` buys the label in Shippo for the service the buyer paid for; if Shippo no longer offers it, the answer lists what it does offer and `"serviceToken"` picks one. After a purchase that timed out, a retry needs `"force": true` once the Shippo dashboard shows no label. `{"mode":"manual","carrier":"usps","trackingNumber":"..."}` records a label bought elsewhere and asks Shippo to track it |
 | `POST /api/cards/admin/orders/:id/refresh-tracking`, `.../refresh-payment` | Pull from Shippo or Flash now |
 | `POST /api/cards/admin/orders/:id/simulate-paid` | Test mode only |
+| `POST /api/cards/admin/orders/:id/test-track` | Test mode only. `{"number":"SHIPPO_TRANSIT"}` follows a Shippo test tracking number |
 
 A background sweep checks unpaid orders every 15 seconds, so a payment is recorded even if the buyer closes the page. An order our clock expired while Flash still called its invoice pending is checked once a minute for 24 hours, so a late payment is not lost. Each paid order sends one email to `ORDER_EMAIL_TO` through the mail transport (`outbox` writes `.eml` files and sends nothing).
 

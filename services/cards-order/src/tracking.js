@@ -57,7 +57,10 @@ export function buildSteps(order) {
   let lastDone = -1;
   STEPS.forEach((s, i) => { if (dates[s.key]) lastDone = i; });
   const latest = events.at(-1);
-  const problem = latest && PROBLEM.has(latest.status) ? { status: latest.status, text: latest.text, date: latest.date } : null;
+  // Shippo's current status decides whether there is a problem; history order by date is not reliable
+  // (Shippo's own test record for SHIPPO_DELIVERED has a FAILURE event dated after the delivery).
+  const now = order.tracking?.current || latest;
+  const problem = now && PROBLEM.has(now.status) && !dates.delivered ? { status: now.status, text: now.text, date: now.date } : null;
 
   return {
     steps: STEPS.map((s, i) => ({

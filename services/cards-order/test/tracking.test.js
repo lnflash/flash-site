@@ -49,3 +49,14 @@ test('a returned parcel is a problem', () => {
   o.tracking.events.push(ev('TRANSIT', 'package_accepted', '2026-12-03T00:00:00Z'), ev('RETURNED', 'return_to_sender', '2026-12-10T00:00:00Z'));
   assert.equal(buildSteps(o).problem.status, 'RETURNED');
 });
+
+test("Shippo's current status decides a problem, not the latest date", () => {
+  const o = structuredClone(base);
+  o.tracking.events.push(ev('TRANSIT', '', '2026-12-03T00:00:00Z'), ev('DELIVERED', '', '2026-12-04T00:00:00Z'), ev('FAILURE', '', '2026-12-04T12:00:00Z'));
+  o.tracking.current = ev('DELIVERED', '', '2026-12-04T00:00:00Z');
+  assert.equal(buildSteps(o).problem, null);
+  const p = structuredClone(base);
+  p.tracking.events.push(ev('TRANSIT', '', '2026-12-03T00:00:00Z'), ev('FAILURE', '', '2026-12-04T12:00:00Z'));
+  p.tracking.current = ev('FAILURE', '', '2026-12-04T12:00:00Z');
+  assert.equal(buildSteps(p).problem.status, 'FAILURE');
+});

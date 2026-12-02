@@ -32,10 +32,12 @@ export function createShippo(cfg) {
     return json;
   }
 
+  // USPS and UPS refuse an empty address_to.zip, also for countries without postcodes (Jamaica, Uganda,
+  // Malawi). Real Shippo test mode accepts "00000" there and returns rates; the usual stand-in on labels.
   function toAddress(a) {
     return {
       name: a.name, company: a.company || '', street1: a.street1, street2: a.street2 || '',
-      city: a.city, state: a.state || '', zip: a.zip || '', country: a.country,
+      city: a.city, state: a.state || '', zip: a.zip || (a.country === 'US' ? '' : '00000'), country: a.country,
       phone: a.phone || '', email: a.email || '',
     };
   }
@@ -46,6 +48,8 @@ export function createShippo(cfg) {
     const c = cfg.customs;
     return {
       contents_type: 'MERCHANDISE',
+      // US export filing exemption; Shippo refuses a label without it. NOEEI_30_37_a covers goods under $2,500 a line.
+      eel_pfc: c.eelPfc,
       non_delivery_option: 'RETURN',
       certify: true,
       certify_signer: c.signer,
@@ -73,7 +77,7 @@ export function createShippo(cfg) {
       id: r.object_id,
       source: 'live',
       carrier: r.provider,
-      service: `${r.provider} ${r.servicelevel?.name || ''}`.trim(),
+      service: `${r.provider} ${r.servicelevel?.name || ''}`.replace(/[\u00ae\u2122]/g, '').replace(/\s+/g, ' ').trim(),
       serviceToken: r.servicelevel?.token || '',
       estimatedDays: days,
       days: days ? (days === 1 ? '1 day' : `${days} days`) : (r.duration_terms ? String(r.duration_terms).slice(0, 60) : ''),

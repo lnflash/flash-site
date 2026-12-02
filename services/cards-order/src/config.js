@@ -80,12 +80,13 @@ export function loadConfig() {
       hsCode: str('CUSTOMS_HS_CODE', '852352'),
       valuePerCardCents: dollarsToCents('CUSTOMS_VALUE_PER_CARD_USD', '1.00'),
       signer: str('CUSTOMS_SIGNER', 'Flash Cards'),
+      eelPfc: str('CUSTOMS_EEL_PFC', 'NOEEI_30_37_a'),
     },
 
     shippo: {
       apiUrl: str('SHIPPO_API_URL', 'https://api.goshippo.com').replace(/\/+$/, ''),
       apiKey: secret('SHIPPO_API_KEY'),
-      timeoutMs: int('SHIPPO_TIMEOUT_MS', 8000),
+      timeoutMs: int('SHIPPO_TIMEOUT_MS', 12000),
       labelFileType: str('SHIPPO_LABEL_FILE_TYPE', 'PDF_4x6'),
       // Webhook checks: HMAC (Shippo-Auth-Signature) when a secret is set, else a token in the URL.
       webhookHmacSecret: secret('SHIPPO_WEBHOOK_HMAC_SECRET'),
@@ -97,6 +98,8 @@ export function loadConfig() {
       apiUrl: str('FLASH_API_URL', 'https://api.test.flashapp.me/graphql'),
       apiKey: secret('FLASH_API_KEY'),
       walletId: str('FLASH_WALLET_ID', ''),
+      // Or name the payee: the service looks up that user's default USD wallet once (accountDefaultWallet).
+      payeeUsername: str('FLASH_PAYEE_USERNAME', ''),
       timeoutMs: int('FLASH_TIMEOUT_MS', 10000),
     },
 
@@ -129,7 +132,7 @@ export function loadConfig() {
     if (!str('DATA_DIR', '')) missing.push('DATA_DIR (set explicitly, outside the web root)');
     if (cfg.mail.transport === 'mailgun' && (!cfg.mail.mailgunDomain || !cfg.mail.mailgunApiKey)) missing.push('MAILGUN_DOMAIN and MAILGUN_API_KEY');
     if (!cfg.shippo.apiKey || cfg.shippo.apiKey.startsWith('shippo_test_')) missing.push('SHIPPO_API_KEY (live key)');
-    if (!cfg.flash.walletId) missing.push('FLASH_WALLET_ID');
+    if (!cfg.flash.walletId && !cfg.flash.payeeUsername) missing.push('FLASH_WALLET_ID or FLASH_PAYEE_USERNAME');
     if (/test\.flashapp\.me/.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (not the TEST instance)');
     if (!cfg.adminToken) missing.push('ADMIN_TOKEN');
     if (!cfg.shippo.webhookHmacSecret && !cfg.shippo.webhookToken) missing.push('SHIPPO_WEBHOOK_HMAC_SECRET or SHIPPO_WEBHOOK_TOKEN');
