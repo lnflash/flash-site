@@ -2,6 +2,7 @@
 // See .env.example for every name and what it means.
 import fs from 'node:fs';
 import path from 'node:path';
+import { PARCEL_BANDS } from './pricing.js';
 
 function str(name, def = '') {
   const v = process.env[name];
@@ -28,6 +29,14 @@ function dollarsToCents(name, def) {
   if (!/^\d+(\.\d{1,2})?$/.test(v)) throw new Error(`${name} must look like 12 or 12.50`);
   const [d, c = ''] = v.split('.');
   return Number(d) * 100 + Number((c + '00').slice(0, 2));
+}
+
+// Flash's production API is any flashapp.me host outside test.flashapp.me.
+export function isProductionFlash(url) {
+  let host;
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return false; }
+  const flashHost = host === 'flashapp.me' || host.endsWith('.flashapp.me');
+  return flashHost && !(host === 'test.flashapp.me' || host.endsWith('.test.flashapp.me'));
 }
 
 export function loadConfig() {
@@ -101,8 +110,24 @@ export function loadConfig() {
     },
   };
 
+  // Sanity for both modes: a price of nothing, a card count the parcel table cannot pack, or a negative
+  // buffer would quietly undercharge.
+  const maxPackable = PARCEL_BANDS.at(-1).maxCards;
+  const whole = (n) => Number.isInteger(n);
+  if (!(cfg.cardPriceCents > 0)) throw new Error('CARD_PRICE_USD must be more than 0');
+  if (!whole(cfg.minCards) || !whole(cfg.maxCards) || cfg.minCards < 1 || cfg.maxCards < cfg.minCards || cfg.maxCards > maxPackable) {
+    throw new Error(`MIN_CARDS and MAX_CARDS must be whole numbers with 1 <= MIN_CARDS <= MAX_CARDS <= ${maxPackable}`);
+  }
+  if (!whole(cfg.shippingBufferPct) || cfg.shippingBufferPct < 0) throw new Error('SHIPPING_BUFFER_PCT must be a whole number, 0 or more');
+  if (!whole(cfg.quoteTtlSec) || cfg.quoteTtlSec < 60) throw new Error('QUOTE_TTL_SEC must be a whole number, 60 or more');
+  if (!whole(cfg.invoiceExpiryMin) || cfg.invoiceExpiryMin < 1) throw new Error('INVOICE_EXPIRY_MIN must be a whole number, 1 or more');
+
   if (cfg.mode === 'live') {
     const missing = [];
+    if (!/^https:\/\//.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (https)');
+    if (!/^https:\/\//.test(cfg.publicBaseUrl)) missing.push('PUBLIC_BASE_URL (https)');
+    if (!str('DATA_DIR', '')) missing.push('DATA_DIR (set explicitly, outside the web root)');
+    if (cfg.mail.transport === 'mailgun' && (!cfg.mail.mailgunDomain || !cfg.mail.mailgunApiKey)) missing.push('MAILGUN_DOMAIN and MAILGUN_API_KEY');
     if (!cfg.shippo.apiKey || cfg.shippo.apiKey.startsWith('shippo_test_')) missing.push('SHIPPO_API_KEY (live key)');
     if (!cfg.flash.walletId) missing.push('FLASH_WALLET_ID');
     if (/test\.flashapp\.me/.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (not the TEST instance)');
@@ -115,6 +140,10 @@ export function loadConfig() {
   }
   if (cfg.mode === 'test' && cfg.shippo.apiKey.startsWith('shippo_live_')) {
     throw new Error('Test mode refuses a live Shippo key');
+  }
+  // Test mode can mark orders paid by hand (simulate-paid), so it must never make real invoices.
+  if (cfg.mode === 'test' && isProductionFlash(cfg.flash.apiUrl)) {
+    throw new Error('Test mode refuses the production Flash API; use the TEST instance or a local mock');
   }
   return cfg;
 }

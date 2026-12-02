@@ -68,7 +68,8 @@ export function createApp(cfg, deps = {}) {
   const orderLimit = limiter(10, 10 * 60_000);
   const statusLimit = limiter(120, 60_000);
 
-  const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+  // Behind one proxy, the last X-Forwarded-For entry is the one that proxy added; earlier ones come from the client.
+  const clientIp = (req) => (cfg.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').at(-1).trim()) || req.socket.remoteAddress || '?';
 
   function isAdmin(req) {
     if (!cfg.adminToken) return false;
@@ -144,7 +145,7 @@ export function createApp(cfg, deps = {}) {
     if (p.startsWith('/api/cards/admin/')) {
       if (!isAdmin(req)) return send(res, 401, { error: 'unauthorised' });
       if (m === 'GET' && p === '/api/cards/admin/orders') {
-        return send(res, 200, store.list().map((o) => ({ id: o.id, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt, organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, totalCents: o.totals.totalCents, tracking: o.shipment?.trackingNumber || null })));
+        return send(res, 200, store.list().map((o) => ({ id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt, organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, totalCents: o.totals.totalCents, tracking: o.shipment?.trackingNumber || null })));
       }
       if ((mm = p.match(/^\/api\/cards\/admin\/orders\/([^/]+)(?:\/([a-z-]+))?$/))) {
         const [, id, action] = mm;

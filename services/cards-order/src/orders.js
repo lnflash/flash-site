@@ -194,11 +194,21 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   }
 
   // Ask Flash about an unpaid order, at most every 2 seconds per order.
+  // Our own clock can expire an order whose invoice Flash still calls PENDING (Flash may keep an invoice
+  // open longer than we asked). Such an order is shown as expired but is still checked, every
+  // LATE_CHECK_MS, for LATE_WINDOW_MS, so a late payment is recorded instead of lost.
+  const LATE_CHECK_MS = 60_000;
+  const LATE_WINDOW_MS = 24 * 60 * 60_000;
+  function lateCheckDue(o) {
+    return o.status === 'expired' && !o.paidAt && o.invoice.expiredBy === 'clock'
+      && Date.now() - Date.parse(o.invoice.expiresAt) < LATE_WINDOW_MS;
+  }
   async function refreshPayment(id, { force = false } = {}) {
     return store.update(id, async (o) => {
-      if (o.status !== 'awaiting_payment') return false;
+      const late = lateCheckDue(o);
+      if (o.status !== 'awaiting_payment' && !late) return false;
       const last = o.invoice.checkedAt ? Date.parse(o.invoice.checkedAt) : 0;
-      if (!force && Date.now() - last < 2000) return false;
+      if (!force && Date.now() - last < (late ? LATE_CHECK_MS : 2000)) return false;
       o.invoice.checkedAt = new Date().toISOString();
       let status;
       try {
@@ -207,14 +217,23 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
         log('flash status failed', { id, error: e.message });
         return;
       }
-      if (status === 'PAID') await markPaid(o, 'flash');
-      else if (status === 'EXPIRED' || Date.now() > Date.parse(o.invoice.expiresAt) + 5 * 60_000) o.status = 'expired';
+      if (status === 'PAID') {
+        await markPaid(o, late ? 'flash, after our expiry' : 'flash');
+        if (late) log('late payment recorded', { id });
+      } else if (status === 'EXPIRED') {
+        o.status = 'expired';
+        o.invoice.expiredBy = 'flash';
+      } else if (!late && Date.now() > Date.parse(o.invoice.expiresAt) + 5 * 60_000) {
+        o.status = 'expired';
+        o.invoice.expiredBy = 'clock';
+      }
     });
   }
 
   async function simulatePaid(id) {
     if (cfg.mode !== 'test') throw new InputError('Only in test mode.', {}, 403);
     return store.update(id, async (o) => {
+      if (o.mode !== 'test') throw new InputError('Only test orders.', {}, 403);
       if (o.status !== 'awaiting_payment') throw new InputError(`Order is ${o.status}.`, {}, 409);
       await markPaid(o, 'simulated in test mode');
     });
@@ -236,23 +255,46 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     o.status = s.problem ? 'problem' : (s.steps.filter((x) => x.done).at(-1)?.key || o.status);
   }
 
-  async function buyLabelByApi(o) {
+  // A Shippo call with no answer (timeout, network) or a 5xx may hide a label that was bought anyway.
+  const ambiguous = (e) => !(e instanceof InputError) && (!e.status || e.status >= 500);
+
+  async function buyLabelByApi(o, body) {
     if (!shippo.configured) throw new InputError('Shippo is not configured.', {}, 409);
+    if (o.labelAttempt?.ambiguous && body?.force !== true) {
+      throw new InputError(`A label purchase at ${o.labelAttempt.at} ended without a clear answer (${o.labelAttempt.error}). Check the Shippo dashboard for a label on this order; if there is none, send "force": true.`, {}, 409);
+    }
     const fresh = await shippo.rates({ to: { ...o.address, email: o.buyer.email }, cards: o.cards });
     if (!fresh.rates.length) throw new InputError('Shippo returned no rates for this address.', {}, 502);
-    const rate = fresh.rates.find((r) => o.rate.serviceToken && r.serviceToken === o.rate.serviceToken)
-      || fresh.rates.find((r) => r.service === o.rate.service) || fresh.rates[0];
-    const label = await shippo.buyLabel(rate.id);
+    // The service the buyer paid for, or one the admin names. Never a silent swap to another service.
+    const named = clean(body?.serviceToken, 80);
+    const want = named || o.rate.serviceToken;
+    const rate = (want && fresh.rates.find((r) => r.serviceToken === want))
+      || (!named && fresh.rates.find((r) => r.service === o.rate.service));
+    if (!rate) {
+      const offered = fresh.rates.map((r) => `${r.serviceToken} (${r.service}, ${formatUsd(r.carrierCents)})`).join('; ');
+      throw new InputError(`The paid service (${o.rate.service}) is not offered now. Choose one with "serviceToken": ${offered}`, {}, 409);
+    }
+    let label;
+    try {
+      label = await shippo.buyLabel(rate.id, `order ${o.id}`);
+    } catch (e) {
+      // Saved even though the request fails, so a retry sees it.
+      o.labelAttempt = { at: new Date().toISOString(), rateId: rate.id, error: e.message, ambiguous: ambiguous(e) };
+      store.put(o);
+      throw e;
+    }
+    o.labelAttempt = null;
     o.shipment = { mode: 'api', carrier: rate.carrier, service: rate.service, trackingNumber: label.trackingNumber, labelUrl: label.labelUrl, transactionId: label.transactionId, carrierCents: rate.carrierCents, labelAt: new Date().toISOString() };
     if (rate.carrierCents > o.totals.shippingCents) o.notes.push(`${o.shipment.labelAt} label cost ${formatUsd(rate.carrierCents)} is above the ${formatUsd(o.totals.shippingCents)} the buyer paid`);
   }
 
   async function label(id, body) {
     return store.update(id, async (o) => {
+      if (o.mode !== cfg.mode) throw new InputError(`This is a ${o.mode} order and the service runs in ${cfg.mode} mode.`, {}, 409);
       if (!o.paidAt) throw new InputError('The order is not paid.', {}, 409);
       if (o.shipment) throw new InputError('This order already has a label.', {}, 409);
       if (body?.mode === 'api') {
-        await buyLabelByApi(o);
+        await buyLabelByApi(o, body);
       } else if (body?.mode === 'manual') {
         const carrier = clean(body.carrier, 40).toLowerCase();
         const trackingNumber = clean(body.trackingNumber, 60).replace(/\s/g, '');
@@ -323,10 +365,18 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     };
   }
 
-  // Check every unpaid, unexpired order now and then, so a payment is recorded even if the buyer left.
+  // Check every unpaid order now and then, so a payment is recorded even if the buyer left.
+  // One sweep at a time: a slow Flash must not stack sweeps on top of each other.
+  let sweeping = false;
   async function sweep() {
-    for (const o of store.list()) {
-      if (o.status === 'awaiting_payment') await refreshPayment(o.id);
+    if (sweeping) return;
+    sweeping = true;
+    try {
+      for (const o of store.list()) {
+        if (o.status === 'awaiting_payment' || lateCheckDue(o)) await refreshPayment(o.id);
+      }
+    } finally {
+      sweeping = false;
     }
   }
 

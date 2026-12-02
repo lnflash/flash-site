@@ -12,7 +12,7 @@ export class ShippoError extends Error {
 export function createShippo(cfg) {
   const { apiUrl, apiKey, timeoutMs } = cfg.shippo;
 
-  async function call(method, path, body) {
+  async function call(method, path, body, waitMs = timeoutMs) {
     if (!apiKey) throw new ShippoError('Shippo is not configured', 0);
     let res;
     try {
@@ -20,7 +20,7 @@ export function createShippo(cfg) {
         method,
         headers: { Authorization: `ShippoToken ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(waitMs),
       });
     } catch (e) {
       throw new ShippoError(`Shippo unreachable: ${e.name}`, 0);
@@ -99,8 +99,10 @@ export function createShippo(cfg) {
     },
 
     // Buy a label for a rate. Shippo answers SUCCESS with a tracking number, or ERROR with messages.
-    async buyLabel(rateId) {
-      const t = await call('POST', '/transactions/', { rate: rateId, label_file_type: cfg.shippo.labelFileType, async: false });
+    // A label purchase can take a while at the carrier, so it gets a longer wait than a rate call:
+    // giving up early can leave a bought label we do not know about.
+    async buyLabel(rateId, metadata) {
+      const t = await call('POST', '/transactions/', { rate: rateId, label_file_type: cfg.shippo.labelFileType, async: false, metadata: metadata || '' }, Math.max(timeoutMs, 30_000));
       if (t.status !== 'SUCCESS') {
         const why = (t.messages || []).map((m) => m.text).join('; ') || t.status;
         throw new ShippoError(`label not bought: ${why}`, 422);

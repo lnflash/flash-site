@@ -24,11 +24,11 @@ By hand: start `mock/shippo-mock.js` and `mock/flash-mock.js` (or real endpoints
 | `GET /api/cards/orders/:id` | What the buyer's pages show. Checks Flash for payment while unpaid. No email or street address |
 | `POST /api/cards/shippo/webhook` | Shippo `track_updated`. Checked by HMAC (`Shippo-Auth-Signature`) or a `?token=`, then the track is re-read from Shippo's API |
 | `GET /api/cards/admin/orders`, `GET /api/cards/admin/orders/:id` | Bearer `ADMIN_TOKEN`. Full orders, for packing |
-| `POST /api/cards/admin/orders/:id/label` | `{"mode":"api"}` buys the label in Shippo. `{"mode":"manual","carrier":"usps","trackingNumber":"..."}` records a label bought elsewhere and asks Shippo to track it |
+| `POST /api/cards/admin/orders/:id/label` | `{"mode":"api"}` buys the label in Shippo for the service the buyer paid for; if Shippo no longer offers it, the answer lists what it does offer and `"serviceToken"` picks one. After a purchase that timed out, a retry needs `"force": true` once the Shippo dashboard shows no label. `{"mode":"manual","carrier":"usps","trackingNumber":"..."}` records a label bought elsewhere and asks Shippo to track it |
 | `POST /api/cards/admin/orders/:id/refresh-tracking`, `.../refresh-payment` | Pull from Shippo or Flash now |
 | `POST /api/cards/admin/orders/:id/simulate-paid` | Test mode only |
 
-A background sweep checks unpaid orders every 15 seconds, so a payment is recorded even if the buyer closes the page. Each paid order sends one email to `ORDER_EMAIL_TO` through the mail transport (`outbox` writes `.eml` files and sends nothing).
+A background sweep checks unpaid orders every 15 seconds, so a payment is recorded even if the buyer closes the page. An order our clock expired while Flash still called its invoice pending is checked once a minute for 24 hours, so a late payment is not lost. Each paid order sends one email to `ORDER_EMAIL_TO` through the mail transport (`outbox` writes `.eml` files and sends nothing).
 
 ## Deploy
 

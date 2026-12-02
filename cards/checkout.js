@@ -55,10 +55,17 @@
       if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
     }
   }
-  function alertMsg(html) {
-    var wrap = $('fc-alert-wrap');
-    if (!html) { wrap.hidden = true; return; }
-    $('fc-alert').innerHTML = html;
+  // Plain text only: messages can come from the server, so they never reach innerHTML.
+  // The one address we show becomes a mail link.
+  var MAIL = 'card@getflash.io';
+  function alertMsg(msg) {
+    var wrap = $('fc-alert-wrap'), el = $('fc-alert');
+    if (!msg) { wrap.hidden = true; return; }
+    el.textContent = '';
+    String(msg).split(MAIL).forEach(function (part, i) {
+      if (i) { var a = document.createElement('a'); a.href = 'mailto:' + MAIL; a.textContent = MAIL; el.appendChild(a); }
+      el.appendChild(document.createTextNode(part));
+    });
     wrap.hidden = false;
   }
 
@@ -385,7 +392,7 @@
     freshQuote().then(function (q) {
       if (!q || !q.complete || !q.rates.length) {
         busy(false);
-        alertMsg(q && q.notice ? q.notice : 'We could not price shipping. Try again in a minute, or email <a href="mailto:card@getflash.io">card@getflash.io</a>.');
+        alertMsg(q && q.notice ? q.notice : 'We could not price shipping. Try again in a minute, or email card@getflash.io.');
         $('fc-alert').focus();
         return;
       }
@@ -403,7 +410,7 @@
         var map = { organisation: 'fc-org', email: 'fc-email', cards: 'fc-cards', country: 'fc-country', name: 'fc-name', street1: 'fc-street1', city: 'fc-city', state: 'fc-state', zip: 'fc-zip', rate: 'fc-rate' };
         var first = null;
         Object.keys(o.fields || {}).forEach(function (k) { if (map[k]) { setErr(map[k], o.fields[k]); first = first || map[k]; } });
-        alertMsg(o.error || 'Something went wrong. Try again, or email <a href="mailto:card@getflash.io">card@getflash.io</a>.');
+        alertMsg(o.error || 'Something went wrong. Try again, or email card@getflash.io.');
         ($(first) || $('fc-alert')).focus();
       });
     }).catch(function () {
@@ -495,7 +502,7 @@
     syncCounter();
     renderSummary();
   }).catch(function () {
-    alertMsg('Checkout is offline right now. Email <a href="mailto:card@getflash.io">card@getflash.io</a> to order.');
+    alertMsg('Checkout is offline right now. Email card@getflash.io to order.');
     payBtn.disabled = true;
   });
 })();
