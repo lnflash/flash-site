@@ -5,7 +5,7 @@
 // follows Shippo's SHIPPO_TRANSIT test tracking number.
 //
 //   node scripts/smoke-real.mjs [--label]
-// Uses SHIPPO_API_KEY_FILE (default ~/.config/shippo/test_key) and FLASH_PAYEE_USERNAME (default forgeios).
+// Uses SHIPPO_API_KEY_FILE (default ~/.config/shippo/test_key) and FLASH_PAYEE_USERNAME or FLASH_WALLET_ID (one is required).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +17,7 @@ Object.assign(process.env, {
   SHIPPO_API_URL: process.env.SHIPPO_API_URL || 'https://api.goshippo.com',
   SHIPPO_API_KEY_FILE: process.env.SHIPPO_API_KEY_FILE || '~/.config/shippo/test_key',
   FLASH_API_URL: process.env.FLASH_API_URL || 'https://api.test.flashapp.me/graphql',
-  FLASH_PAYEE_USERNAME: process.env.FLASH_PAYEE_USERNAME || (process.env.FLASH_WALLET_ID ? '' : 'forgeios'),
+  FLASH_PAYEE_USERNAME: process.env.FLASH_PAYEE_USERNAME || '',
   MAIL_TRANSPORT: 'outbox',
 });
 

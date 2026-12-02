@@ -9,7 +9,7 @@
 # Orders live in a temp folder outside the repo. The admin token is random and is written, not printed,
 # to $STATE_DIR (default ~/.local/state/flashcard-demo) for scripts/admin-label.sh.
 #
-# Settings (all optional): SITE_PORT (8090), API_PORT (8797), FLASH_PAYEE_USERNAME (forgeios),
+# Settings (all optional): SITE_PORT (8090), API_PORT (8797), FLASH_PAYEE_USERNAME (required),
 # CARD_PRICE_USD (5.00, placeholder), STATE_DIR, NO_TUNNEL=1 (local only, prints the local URL).
 set -euo pipefail
 
@@ -71,7 +71,7 @@ env MODE=test HOST=127.0.0.1 PORT="$API_PORT" TRUST_PROXY=1 DATA_DIR="$DATA_DIR"
   ADMIN_TOKEN="$ADMIN_TOKEN" CARD_PRICE_USD="${CARD_PRICE_USD:-5.00}" \
   SHIPPO_API_URL=https://api.goshippo.com SHIPPO_API_KEY_FILE="$KEY_FILE" SHIPPO_WEBHOOK_TOKEN="$WEBHOOK_TOKEN" \
   FLASH_API_URL=https://api.test.flashapp.me/graphql FLASH_API_KEY= FLASH_WALLET_ID= \
-  FLASH_PAYEE_USERNAME="${FLASH_PAYEE_USERNAME:-forgeios}" MAIL_TRANSPORT=outbox \
+  FLASH_PAYEE_USERNAME="${FLASH_PAYEE_USERNAME:?set FLASH_PAYEE_USERNAME to the Flash TEST username that takes payment}" MAIL_TRANSPORT=outbox \
   node src/server.js > "$DATA_DIR/service.log" 2>&1 &
 PIDS+=($!)
 env STATIC_PORT="$SITE_PORT" API_PORT="$API_PORT" node scripts/dev-static.js > "$DATA_DIR/static.log" 2>&1 &
