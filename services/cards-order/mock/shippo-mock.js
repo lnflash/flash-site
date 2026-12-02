@@ -154,7 +154,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/tracks/') return json(res, 201, trackObject(body.carrier, body.tracking_number));
 
   const m = p.match(/^\/tracks\/([^/]+)\/([^/]+)\/?$/);
-  if (req.method === 'GET' && m && m[1] === 'shippo' && CANNED[m[2]]) return json(res, 200, CANNED[m[2]]());
+  if (req.method === 'GET' && m && m[1] === 'shippo' && Object.hasOwn(CANNED, m[2]) && typeof CANNED[m[2]] === 'function') return json(res, 200, CANNED[m[2]]());
   if (req.method === 'GET' && m) {
     const t = tracks.get(`${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}`);
     return t ? json(res, 200, t) : json(res, 404, { detail: 'Not found.' });

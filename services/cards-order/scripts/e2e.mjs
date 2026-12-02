@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 // End-to-end check of the Flashcard checkout in headless system Chrome.
 // Starts the Shippo mock, the Flash mock (unless FLASH_API_URL points elsewhere), the service and a static
 // server on free local ports, drives /cards/ and /cards/order/, then stops everything.
@@ -20,8 +21,8 @@ const SHOTS = process.env.SHOTS || '';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const BASE_PORT = Number(process.env.E2E_PORT || 28700);
 const P = { shippo: BASE_PORT + 1, flash: BASE_PORT + 2, api: BASE_PORT + 3, web: BASE_PORT + 4 };
-const ADMIN = 'e2e-admin-' + Math.random().toString(36).slice(2);
-const HMAC = 'e2e-hmac-' + Math.random().toString(36).slice(2);
+const ADMIN = 'e2e-admin-' + randomBytes(12).toString('hex');
+const HMAC = 'e2e-hmac-' + randomBytes(12).toString('hex');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-order-e2e-'));
 const REAL_FLASH = process.env.FLASH_API_URL || '';
 const WEB = `http://127.0.0.1:${P.web}`;

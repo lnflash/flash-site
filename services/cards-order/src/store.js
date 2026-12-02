@@ -8,9 +8,15 @@ const ID_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 // 16 characters from a 31-letter alphabet: about 79 bits, so an order link cannot be guessed.
 export function newOrderId() {
-  const bytes = crypto.randomBytes(16);
+  // Rejection sampling: only bytes below a multiple of the alphabet size, so every letter is equally likely.
+  const limit = 256 - (256 % ID_ALPHABET.length);
   let id = '';
-  for (const b of bytes) id += ID_ALPHABET[b % ID_ALPHABET.length];
+  while (id.length < 16) {
+    for (const b of crypto.randomBytes(32)) {
+      if (b < limit) id += ID_ALPHABET[b % ID_ALPHABET.length];
+      if (id.length === 16) break;
+    }
+  }
   return id;
 }
 
