@@ -204,6 +204,7 @@
     }
 
     /* The card: the homepage's dark insert band */
+    .mx-order { display: block; }
     .mx-cards { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: clamp(14px, 2.6vw, 34px); align-items: center; }
     .mx-cards figure { margin: 0; }
     .mx-cards img { display: block; width: 100%; height: auto; }
@@ -537,7 +538,7 @@
         <div class="ks-insert-copy">
           <p class="ks-where">Flashcard</p>
           <h2>A tap and a PIN</h2>
-          <p>Customers can pay with a tap of the Flashcard and a PIN. Small card sales still work without a connection.</p>
+          <p>Customers can pay with a tap of the Flashcard and a PIN. Small card sales still work without a connection.<span class="mx-order"><a class="ks-download" href="/cards/">Order Flashcards <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a></span></p>
         </div>
         <div class="mx-cards">
           <figure class="mx-card-art"><picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/cards/flash-card.webp"><img src="/assets/merchants/flash-pos-v1/cards/flash-card.jpg" width="720" height="455" loading="lazy" decoding="async" alt="The Flashcard: a silver hummingbird engraved on a charcoal card."></picture><figcaption>Flashcard</figcaption></figure>

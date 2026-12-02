@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Order Flashcards | Flash</title>
+  <meta name="title" content="Order Flashcards | Flash">
+  <meta name="description"
+    content="Request packs of Flashcards for your community or your business. Send a request, Flash confirms it, you pay by Lightning invoice and the cards ship.">
+  <meta name="author" content="Flash">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://getflash.io/cards/">
+  <meta property="og:title" content="Order Flashcards | Flash">
+  <meta property="og:description"
+    content="Request packs of Flashcards for your community or your business. Flash confirms each request and sends a Lightning invoice.">
+  <meta property="og:image" content="https://getflash.io/assets/merchants/flash-pos-v1/og.jpg">
+  <meta property="og:image:alt" content="The Flashcard beside a card tapped to the back of a phone">
+  <meta property="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@LNFlash">
+
+  <link rel="canonical" href="https://getflash.io/cards/">
+
+  <link rel="shortcut icon" type="image/png" href="/assets/img/favicon-32x32.png" sizes="32x32" />
+  <link rel="icon" type="image/png" href="/assets/img/favicon-16x16.png" sizes="16x16" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet">
+
+  <!-- CSS: the same stack as /merchants -->
+  <link rel="stylesheet" href="/css/main.css?v=v060" />
+  <link rel="stylesheet" href="/css/pages/home.css?v=v062" />
+  <script src="/js/core/dark-mode-init.js"></script>
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
+  <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
+
+  <!-- Flashcard order page. Page-only rules, all prefixed fc- -->
+  <style>
+    .fc-hero .ks-insert-inner { padding-top: clamp(110px, 10vw, 150px); }
+    #ks-hero.fc-hero h1 { font-size: clamp(46px, 5.6vw, 92px); }
+    .fc-hero .ks-sub { max-width: 34ch; }
+    .fc-art { margin: 0; }
+    .fc-art img { display: block; width: 100%; max-width: 640px; height: auto; margin-left: auto; }
+
+    .fc-head { max-width: 640px; margin: 0 0 clamp(28px, 4vw, 44px); }
+    .fc-head .section-eyebrow { color: #9A5F00 !important; }
+    .fc-head .section-subtitle { margin-top: 12px; }
+
+    .fc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+    .fc-list li { display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 16px; align-items: center; padding: 18px 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-1); }
+    .fc-ico { grid-row: span 2; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #12382d; color: #d2ec78; font: 700 18px/1 var(--font-display); }
+    .fc-ico svg { width: 24px; height: 24px; }
+    .fc-list h3 { margin: 0; align-self: end; font: 700 clamp(18px, 1.6vw, 21px)/1.2 var(--font-display); letter-spacing: -.03em; color: var(--text-1); }
+    .fc-list p { margin: 4px 0 0; align-self: start; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+    @media (min-width: 720px) {
+      .fc-uses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+      .fc-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    }
+
+    main #fc-what.home-section, main #fc-how.home-section { padding-bottom: 0; }
+    main #fc-how.home-section, main #fc-order.home-section { padding-top: clamp(56px, 7vw, 96px); }
+
+    /* The form */
+    .fc-card { max-width: 760px; padding: clamp(22px, 4vw, 44px); border: 1px solid var(--border); border-radius: 24px; background: var(--surface-1); }
+    .fc-form { display: grid; gap: 20px; }
+    .fc-row { display: grid; gap: 20px; }
+    @media (min-width: 640px) { .fc-row { grid-template-columns: 1fr 1fr; } }
+    .fc-field { display: grid; gap: 7px; min-width: 0; }
+    .fc-field label, .fc-legend { font: 600 15px/1.3 var(--font-body); color: var(--text-1); }
+    .fc-opt { font-weight: 400; color: var(--text-2); }
+    .fc-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+    .fc-field input, .fc-field textarea {
+      width: 100%; box-sizing: border-box; min-height: 50px; padding: 12px 14px;
+      border: 1px solid #c9cddc; border-radius: 12px; background: #fff; color: var(--text-1);
+      font: 400 16px/1.4 var(--font-body); appearance: none; -webkit-appearance: none;
+    }
+    .fc-field textarea { min-height: 116px; resize: vertical; }
+    .fc-field input:focus, .fc-field textarea:focus { outline: 3px solid #92ccff; outline-offset: 1px; border-color: #3e6fa0; }
+    .fc-field input[aria-invalid="true"], .fc-field textarea[aria-invalid="true"] { border-color: #b42318; background: #fff8f7; }
+    .fc-err { margin: 0; font: 500 14px/1.4 var(--font-body); color: #b42318; }
+    .fc-err:empty { display: none; }
+    .fc-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 12px; }
+    .fc-legend { padding: 0; margin-bottom: 2px; }
+    .fc-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; overflow: hidden; }
+    .fc-consent { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+    .fc-consent a, .fc-alt a { color: #1d5c3a; text-decoration: underline; text-underline-offset: 2px; }
+    .fc-summary { margin: 0; padding: 14px 16px; border-radius: 12px; border: 1px solid #f1b8b1; background: #fff4f2; color: #8a1c12; font: 500 15px/1.45 var(--font-body); }
+    .fc-summary[hidden] { display: none; }
+    .fc-submit {
+      justify-self: start; display: inline-flex; align-items: center; gap: 18px; min-height: 52px;
+      padding: 6px 6px 6px 22px; border: 0; border-radius: 30px; cursor: pointer;
+      background: #12382d; color: #f4f8de; font: 650 16px/1.2 var(--font-body);
+      box-shadow: 0 3px 0 #0a2219, 0 8px 16px #0a2b2333; transition: transform .18s, box-shadow .18s;
+    }
+    .fc-submit .cta-cap { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; background: #d2ec78; color: #102c22; font-size: 18px; }
+    .fc-submit:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #0a2219, 0 10px 18px #0a2b2333; }
+    .fc-submit:focus-visible { outline: 3px solid #92ccff; outline-offset: 4px; }
+    .fc-submit[disabled] { opacity: .65; cursor: progress; transform: none; }
+    .fc-alt { margin: 0; font-size: 14px; color: var(--text-2); }
+
+    .fc-card [hidden] { display: none !important; }
+    .fc-done { text-align: left; }
+    .fc-done[hidden] { display: none; }
+    .fc-done .fc-ico { margin-bottom: 18px; }
+    .fc-done h3 { margin: 0 0 10px; font: 700 clamp(26px, 3vw, 36px)/1.1 var(--font-display); letter-spacing: -.04em; color: var(--text-1); }
+    .fc-done p { margin: 0 0 12px; max-width: 46ch; color: var(--text-2); font-size: 16px; line-height: 1.55; }
+    .fc-done .ks-download { margin-top: 8px; }
+  </style>
+</head>
+
+<body class="home-page ks-redesign">
+
+  <div id="header-placeholder"></div>
+
+  <main>
+
+    <!-- ① HERO -->
+    <section id="ks-hero" class="ks-insert fc-hero">
+      <div class="ks-insert-inner">
+        <div class="ks-insert-copy">
+          <p class="ks-where">Flashcard</p>
+          <h1>Order Flashcards</h1>
+          <p class="ks-sub">Flashcards for your community or your business. Send a request and Flash replies with the details.</p>
+          <a class="ks-download" href="#fc-order">Request cards <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false" style="vertical-align:-.1em"><use href="#flash-diagonal-arrow"/></svg></span></a>
+        </div>
+        <figure class="fc-art">
+          <picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/cards/flash-card.webp"><img src="/assets/merchants/flash-pos-v1/cards/flash-card.jpg" width="720" height="455" decoding="async" alt="The Flashcard: a silver hummingbird engraved on a charcoal card."></picture>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ② WHAT IT IS -->
+    <section id="fc-what" class="home-section">
+      <div class="home-wrap">
+        <div class="fc-head">
+          <p class="section-eyebrow">What a Flashcard does</p>
+          <h2 class="section-title">A tap and a PIN at a Flash till</h2>
+        </div>
+        <ul class="fc-list fc-uses">
+          <li>
+            <span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg></span>
+            <h3>Pay with a tap</h3>
+            <p>Customers tap the Flashcard on a Flash till and enter the PIN.</p>
+          </li>
+          <li>
+            <span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0" /><path d="M5 12.6a10 10 0 0 1 14 0" /><path d="M8.5 16.4a5 5 0 0 1 7 0" /><path d="M3 3l18 18" /></svg></span>
+            <h3>Works offline</h3>
+            <p>Small card sales still go through without a connection.</p>
+          </li>
+          <li>
+            <span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18.5 14.4c1.8.7 3 2.6 3 5.6" /></svg></span>
+            <h3>For organisers and merchants</h3>
+            <p>Organisers hand cards to their members. Merchants take card payments with Flash POS.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ③ HOW ORDERING WORKS -->
+    <section id="fc-how" class="home-section">
+      <div class="home-wrap">
+        <div class="fc-head">
+          <p class="section-eyebrow">How ordering works</p>
+          <h2 class="section-title">Four steps to your cards</h2>
+        </div>
+        <ol class="fc-list fc-steps">
+          <li>
+            <span class="fc-ico" aria-hidden="true">1</span>
+            <h3>Send a request</h3>
+            <p>Tell us who you are and how many packs you need.</p>
+          </li>
+          <li>
+            <span class="fc-ico" aria-hidden="true">2</span>
+            <h3>Flash confirms</h3>
+            <p>We check your request and reply on WhatsApp or by email.</p>
+          </li>
+          <li>
+            <span class="fc-ico" aria-hidden="true">3</span>
+            <h3>Pay by Lightning</h3>
+            <p>We send a Lightning invoice for the cards and the shipping.</p>
+          </li>
+          <li>
+            <span class="fc-ico" aria-hidden="true">4</span>
+            <h3>Cards ship</h3>
+            <p>Your packs go out once the invoice is paid.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ④ THE FORM -->
+    <section id="fc-order" class="home-section">
+      <div class="home-wrap">
+        <div class="fc-head">
+          <p class="section-eyebrow">Request</p>
+          <h2 class="section-title">Request Flashcards</h2>
+          <p class="section-subtitle">You pay nothing on this page. We reply with a Lightning invoice and a shipping quote.</p>
+        </div>
+
+        <div class="fc-card">
+          <!--
+            ORDER TARGET: the one setting for where requests go (data-order-target).
+            Empty: the buyer's email app opens with the request filled in, addressed to data-order-email.
+            A Chatwoot API inbox URL (https://support.getflash.io/public/api/v1/inboxes/<identifier>):
+              the request becomes a conversation in that inbox.
+            Any other URL: the request is POSTed there as JSON.
+          -->
+          <form id="fc-form" class="fc-form" novalidate data-order-target="" data-order-email="support@getflash.io">
+            <p class="fc-summary" id="fc-summary" role="alert" tabindex="-1" hidden></p>
+
+            <div class="fc-row">
+              <div class="fc-field">
+                <label for="fc-name">Your name</label>
+                <input id="fc-name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="fc-name-err">
+                <p class="fc-err" id="fc-name-err"></p>
+              </div>
+              <div class="fc-field">
+                <label for="fc-org">Organisation or business</label>
+                <input id="fc-org" name="organisation" type="text" autocomplete="organization" maxlength="120" required aria-describedby="fc-org-err">
+                <p class="fc-err" id="fc-org-err"></p>
+              </div>
+            </div>
+
+            <div class="fc-row">
+              <div class="fc-field">
+                <label for="fc-country">Country</label>
+                <input id="fc-country" name="country" type="text" autocomplete="country-name" maxlength="80" required aria-describedby="fc-country-err">
+                <p class="fc-err" id="fc-country-err"></p>
+              </div>
+              <div class="fc-field">
+                <label for="fc-city">City or town</label>
+                <input id="fc-city" name="city" type="text" autocomplete="address-level2" maxlength="80" required aria-describedby="fc-city-err">
+                <p class="fc-err" id="fc-city-err"></p>
+              </div>
+            </div>
+
+            <fieldset class="fc-fieldset" aria-describedby="fc-contact-hint fc-contact-err">
+              <legend class="fc-legend">How should we reach you?</legend>
+              <p class="fc-hint" id="fc-contact-hint">Give a WhatsApp number, an email, or both.</p>
+              <div class="fc-row">
+                <div class="fc-field">
+                  <label for="fc-wa">WhatsApp number</label>
+                  <input id="fc-wa" name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" maxlength="24" placeholder="+1 876 555 0123" aria-describedby="fc-wa-err">
+                  <p class="fc-err" id="fc-wa-err"></p>
+                </div>
+                <div class="fc-field">
+                  <label for="fc-email">Email</label>
+                  <input id="fc-email" name="email" type="email" autocomplete="email" maxlength="160" aria-describedby="fc-email-err">
+                  <p class="fc-err" id="fc-email-err"></p>
+                </div>
+              </div>
+              <p class="fc-err" id="fc-contact-err"></p>
+            </fieldset>
+
+            <div class="fc-row">
+              <div class="fc-field">
+                <label for="fc-packs">Number of packs</label>
+                <input id="fc-packs" name="packs" type="number" inputmode="numeric" min="1" max="1000" step="1" required aria-describedby="fc-packs-err">
+                <p class="fc-err" id="fc-packs-err"></p>
+              </div>
+              <div class="fc-field">
+                <label for="fc-print">Name to print on the cards <span class="fc-opt">(optional)</span></label>
+                <input id="fc-print" name="print_name" type="text" maxlength="40" aria-describedby="fc-print-hint">
+                <p class="fc-hint" id="fc-print-hint">For example, your organisation's name.</p>
+              </div>
+            </div>
+
+            <div class="fc-field">
+              <label for="fc-notes">Notes <span class="fc-opt">(optional)</span></label>
+              <textarea id="fc-notes" name="notes" maxlength="2000" aria-describedby="fc-notes-hint"></textarea>
+              <p class="fc-hint" id="fc-notes-hint">Anything we should know, such as when you need the cards.</p>
+            </div>
+
+            <!-- Spam guard: people never see this field; bots fill it in -->
+            <div class="fc-hp" aria-hidden="true">
+              <label for="fc-website">Website</label>
+              <input id="fc-website" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+
+            <p class="fc-consent">By sending this request you agree to the Flash <a href="/legal/terms.html">Terms</a> and <a href="/legal/privacy.html">Privacy Policy</a>.</p>
+
+            <button type="submit" class="fc-submit" id="fc-submit">Send request <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#flash-diagonal-arrow"/></svg></span></button>
+            <p class="fc-alt">Questions first? Email <a href="mailto:support@getflash.io">support@getflash.io</a>.</p>
+          </form>
+
+          <div class="fc-done" id="fc-done" role="status" tabindex="-1" hidden>
+            <span class="fc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg></span>
+            <h3 id="fc-done-title">Request sent</h3>
+            <p id="fc-done-text">Thank you. We will reply on WhatsApp or by email.</p>
+            <p id="fc-done-mail" hidden>If your email app did not open, write to <a href="mailto:support@getflash.io">support@getflash.io</a>.</p>
+            <a class="ks-download" id="fc-done-open" href="#" hidden>Open email <span class="cta-cap" aria-hidden="true"><svg width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><use href="#flash-diagonal-arrow"/></svg></span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="footer-placeholder"></div>
+  <div id="svg-icons-placeholder"></div>
+  <script src="/js/core/component-loader.js"></script>
+
+  <!-- Order form -->
+  <script>
+    (function () {
+      var form = document.getElementById('fc-form');
+      if (!form) return;
+      var $ = function (id) { return document.getElementById(id); };
+      var summary = $('fc-summary'), btn = $('fc-submit'), done = $('fc-done');
+      var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+      function val(id) { return ($(id).value || '').trim(); }
+      function digits(s) { return s.replace(/\D/g, ''); }
+      function setErr(input, errId, msg) {
+        $(errId).textContent = msg || '';
+        if (input) { if (msg) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid'); }
+      }
+
+      function validate() {
+        var errs = [];
+        function need(id, errId, msg) { var ok = !!val(id); setErr($(id), errId, ok ? '' : msg); if (!ok) errs.push($(id)); }
+        need('fc-name', 'fc-name-err', 'Enter your name.');
+        need('fc-org', 'fc-org-err', 'Enter your organisation or business.');
+        need('fc-country', 'fc-country-err', 'Enter your country.');
+        need('fc-city', 'fc-city-err', 'Enter your city or town.');
+
+        var wa = val('fc-wa'), em = val('fc-email');
+        var waBad = wa && (!/^[+\d\s().-]+$/.test(wa) || digits(wa).length < 7 || digits(wa).length > 15);
+        var emBad = em && !EMAIL_RE.test(em);
+        setErr($('fc-wa'), 'fc-wa-err', waBad ? 'Enter a WhatsApp number with its country code, like +1 876 555 0123.' : '');
+        setErr($('fc-email'), 'fc-email-err', emBad ? 'Enter an email like name@example.com.' : '');
+        if (waBad) errs.push($('fc-wa'));
+        if (emBad) errs.push($('fc-email'));
+        var none = !wa && !em;
+        $('fc-contact-err').textContent = none ? 'Give a WhatsApp number or an email so we can reply.' : '';
+        if (none) { $('fc-wa').setAttribute('aria-invalid', 'true'); errs.push($('fc-wa')); }
+
+        var packs = val('fc-packs'), n = Number(packs);
+        var packsBad = !packs || !/^\d+$/.test(packs) || n < 1 || n > 1000;
+        setErr($('fc-packs'), 'fc-packs-err', packsBad ? 'Enter a number of packs from 1 to 1000.' : '');
+        if (packsBad) errs.push($('fc-packs'));
+        return errs;
+      }
+
+      function order() {
+        return {
+          name: val('fc-name'), organisation: val('fc-org'), country: val('fc-country'), city: val('fc-city'),
+          whatsapp: val('fc-wa'), email: val('fc-email'), packs: Number(val('fc-packs')),
+          print_name: val('fc-print'), notes: val('fc-notes'), page: location.href, sent_at: new Date().toISOString()
+        };
+      }
+
+      function orderText(o) {
+        return [
+          'Flashcard order request',
+          '',
+          'Name: ' + o.name,
+          'Organisation or business: ' + o.organisation,
+          'Country: ' + o.country,
+          'City: ' + o.city,
+          'WhatsApp: ' + (o.whatsapp || '-'),
+          'Email: ' + (o.email || '-'),
+          'Packs: ' + o.packs,
+          'Name to print: ' + (o.print_name || '-'),
+          'Notes: ' + (o.notes || '-'),
+          '',
+          'Sent from ' + o.page
+        ].join('\n');
+      }
+
+      function post(url, body) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json().catch(function () { return {}; }); });
+      }
+
+      /* Chatwoot API inbox: contact, then conversation, then the message */
+      function sendChatwoot(base, o) {
+        base = base.replace(/\/+$/, '');
+        var contact = { name: o.name + ' (' + o.organisation + ')', custom_attributes: { organisation: o.organisation, country: o.country, city: o.city } };
+        if (o.email) contact.email = o.email;
+        var e164 = o.whatsapp.replace(/[\s().-]/g, '');
+        if (/^\+[1-9]\d{6,14}$/.test(e164)) contact.phone_number = e164;
+        return post(base + '/contacts', contact).then(function (c) {
+          if (!c.source_id) throw new Error('no contact id');
+          var cbase = base + '/contacts/' + encodeURIComponent(c.source_id) + '/conversations';
+          return post(cbase, { custom_attributes: { flashcard_packs: o.packs } }).then(function (conv) {
+            if (!conv.id) throw new Error('no conversation id');
+            return post(cbase + '/' + conv.id + '/messages', { content: orderText(o) });
+          });
+        });
+      }
+
+      function mailtoHref(o) {
+        var to = form.getAttribute('data-order-email') || 'support@getflash.io';
+        return 'mailto:' + to + '?subject=' + encodeURIComponent('Flashcard order: ' + o.organisation) + '&body=' + encodeURIComponent(orderText(o));
+      }
+
+      function showDone(mode, o) {
+        form.hidden = true;
+        done.hidden = false;
+        if (mode === 'mail') {
+          $('fc-done-title').textContent = 'One more step';
+          $('fc-done-text').textContent = 'Your email app should open with your request filled in. Press send there and we will reply.';
+          $('fc-done-mail').hidden = false;
+          var a = $('fc-done-open'); a.href = mailtoHref(o); a.hidden = false;
+        } else {
+          $('fc-done-text').textContent = 'Thank you, ' + o.name + '. We will reply on WhatsApp or by email.';
+        }
+        done.focus();
+      }
+
+      form.addEventListener('input', function (e) {
+        if (e.target.getAttribute('aria-invalid') === 'true') validate();
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        summary.hidden = true;
+        var errs = validate();
+        if (errs.length) {
+          summary.textContent = errs.length === 1 ? 'One field needs a fix before you send.' : errs.length + ' fields need a fix before you send.';
+          summary.hidden = false;
+          errs[0].focus();
+          return;
+        }
+        var o = order();
+        /* Spam guard: a filled hidden field gets the normal thank-you and nothing is sent */
+        if (val('fc-website')) { showDone('sent', o); return; }
+
+        var target = (form.getAttribute('data-order-target') || '').trim();
+        if (!target) {
+          showDone('mail', o);
+          try { window.location.href = mailtoHref(o); } catch (err) {}
+          return;
+        }
+        btn.disabled = true;
+        var send = target.indexOf('/public/api/v1/inboxes/') !== -1 ? sendChatwoot(target, o) : post(target, o);
+        send.then(function () { showDone('sent', o); })
+          .catch(function () {
+            summary.innerHTML = 'We could not send your request. Try again, or email <a href="mailto:support@getflash.io">support@getflash.io</a>.';
+            summary.hidden = false;
+            summary.focus();
+          })
+          .then(function () { btn.disabled = false; });
+      });
+    })();
+  </script>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"
+    integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <!-- main.js calls resizeCanvas() from lightning.js, which this page does not load -->
+  <script>window.resizeCanvas = window.resizeCanvas || function () {};</script>
+  <script src="/js/core/main.js"></script>
+  <script src="/js/modules/btcTracker.js"></script>
+
+</body>
+
+</html>
