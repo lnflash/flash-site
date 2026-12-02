@@ -1,5 +1,6 @@
 // A thin Shippo REST client: shipments (rates), transactions (labels), tracks.
 // Docs: https://docs.goshippo.com/shippoapi/public-api/
+import { countryName } from './countries.js';
 import { amountToCents, parcelFor } from './pricing.js';
 
 export class ShippoError extends Error {
@@ -8,6 +9,11 @@ export class ShippoError extends Error {
     this.status = status;
   }
 }
+
+// Countries Shippo's v2 address check accepts (from its own 422 answer, 2026-12-02).
+export const V2_COUNTRIES = new Set(('AE AR AT AU AX AZ BA BD BE BG BH BM BN BR BS BW BY CA CH CL CO CN CY CZ DE DK EC EE EG ES FI FO FR GB ' +
+  'GE GF GG GI GP GR GU HK HR HU ID IE IL IM IN IS IT JE JO JP KR KY KW KZ LB LI LT LU LV MA MC MD ME MK MO MP MQ MT MX MY NA ' +
+  'NL NO NZ OM PE PH PL PM PR PT PY QA RE RO RU SA SC SE SG SI SK SM SR TH TN TR TW UA US UY VN WE YT ZA').split(' '));
 
 export function createShippo(cfg) {
   const { apiUrl, apiKey, timeoutMs } = cfg.shippo;
@@ -37,7 +43,7 @@ export function createShippo(cfg) {
   function toAddress(a) {
     return {
       name: a.name, company: a.company || '', street1: a.street1, street2: a.street2 || '',
-      city: a.city, state: a.state || '', zip: a.zip || (a.country === 'US' ? '' : '00000'), country: a.country,
+      city: a.city || countryName(a.country), state: a.state || '', zip: a.zip || (a.country === 'US' ? '' : '00000'), country: a.country,
       phone: a.phone || '', email: a.email || '',
     };
   }
@@ -112,6 +118,16 @@ export function createShippo(cfg) {
         throw new ShippoError(`label not bought: ${why}`, 422);
       }
       return { transactionId: t.object_id, trackingNumber: t.tracking_number, labelUrl: t.label_url, trackingUrl: t.tracking_url_provider };
+    },
+
+    // Address check (v2). Countries outside V2_COUNTRIES are not sent; the API refuses them with 422.
+    async validateAddress(a) {
+      const q = new URLSearchParams({ address_line_1: a.street1, country_code: a.country });
+      if (a.street2) q.set('address_line_2', a.street2);
+      if (a.city) q.set('city_locality', a.city);
+      if (a.state) q.set('state_province', a.state);
+      if (a.zip) q.set('postal_code', a.zip);
+      return call('GET', `/v2/addresses/validate?${q}`);
     },
 
     // Ask Shippo to watch a tracking number so it sends track_updated webhooks (labels bought elsewhere).

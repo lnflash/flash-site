@@ -68,7 +68,7 @@ test('a quote cannot be reused, stretched to more cards, moved to another addres
     const q = await t.orders.quote({ cards: 1, address: ADDRESS });
     const base = { address: ADDRESS, organisation: 'Org', email: 'a@b.co', quoteId: q.quoteId, rateId: q.rates[0].id };
     await assert.rejects(t.orders.createOrder({ ...base, cards: 50 }), (e) => e.status === 409);
-    await assert.rejects(t.orders.createOrder({ ...base, cards: 1, address: { ...ADDRESS, country: 'NG', zip: '' } }), (e) => e.status === 409);
+    await assert.rejects(t.orders.createOrder({ ...base, cards: 1, address: { ...ADDRESS, country: 'NG', state: 'Lagos', zip: '' } }), (e) => e.status === 409);
     await assert.rejects(t.orders.createOrder({ ...base, cards: 1, rateId: 'table-US-0' }), (e) => Boolean(e.fields?.rate));
     await assert.rejects(t.orders.createOrder({ ...base, cards: 1, quoteId: 'made-up' }), (e) => e.status === 409);
     const o = await t.orders.createOrder({ ...base, cards: 1 });

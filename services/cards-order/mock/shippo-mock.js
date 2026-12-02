@@ -85,6 +85,20 @@ const server = http.createServer(async (req, res) => {
   if (!String(req.headers.authorization || '').startsWith('ShippoToken ')) return json(res, 401, { detail: 'Authentication credentials were not provided.' });
   if (failing) return json(res, 503, { detail: 'Service unavailable (mock failure).' });
 
+  if (req.method === 'GET' && p === '/v2/addresses/validate') {
+    // Shaped like Shippo's v2 answer. "Fransisco" gets a correction, "Nowhere" is not found.
+    const q = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    if (!['US', 'GB', 'ID', 'CA', 'IN', 'MX'].includes(q.country_code)) return json(res, 422, { detail: [{ type: 'enum', loc: ['query', 'country_code'], msg: 'Input should be ...' }] });
+    if (/nowhere/i.test(q.address_line_1 || '')) {
+      return json(res, 200, { original_address: q, analysis: { validation_result: { value: 'invalid', reasons: [{ code: 'address_not_found', type: 'error', description: 'Address is not present in the database.' }] }, address_type: 'unknown', changed_attributes: [] } });
+    }
+    if (/fransisco/i.test(q.city_locality || '')) {
+      const rec = { ...q, address_line_1: (q.address_line_1 || '').replace(/\bst\b\.?$/i, '').trim() + ' St', city_locality: 'San Francisco', postal_code: (q.postal_code || '') + '-1913', confidence_result: { score: 'high', code: 'postal_data_match', description: 'Matched' } };
+      return json(res, 200, { original_address: q, recommended_address: rec, analysis: { validation_result: { value: 'partially_valid', reasons: [{ code: 'city_state_corrected', type: 'correction', description: 'The spelling of the city name has been corrected.' }] }, changed_attributes: ['city_locality', 'postal_code'] } });
+    }
+    return json(res, 200, { original_address: q, analysis: { validation_result: { value: 'valid', reasons: [{ code: 'address_found', type: 'info', description: 'Address found.' }] }, changed_attributes: [] } });
+  }
+
   if (req.method === 'POST' && p === '/addresses/') {
     const valid = !/invalid/i.test(body.street1 || '');
     return json(res, 201, { object_id: oid(), is_complete: true, ...body, validation_results: { is_valid: valid, messages: valid ? [] : [{ source: 'USPS', code: 'Address Not Found', text: 'The address as submitted could not be found.' }] } });

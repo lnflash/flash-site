@@ -190,3 +190,23 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-problem { margin: 0 clamp(20px, 4vw, 32px); padding: 12px 14px; border-radius: 12px; background: #fff4f2; border: 1px solid #f1b8b1; color: #8a1c12; font-size: 14px; }
 :is(#fc-order, #fc-bar) a.fc-btn::after, :is(#fc-order, #fc-bar) a.fc-btn::before { display: none; }
 :is(#fc-order, #fc-bar) a.fc-btn { text-decoration: none; }
+
+/* Town, region, postcode: a two-column grid; the order follows the country */
+.fc-loc { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+@media (max-width: 420px) { .fc-loc { grid-template-columns: 1fr; } }
+.fc-state-combo .fc-input { padding-left: 13px; padding-right: 13px; }
+.fc-state-combo .fc-chev { display: none; }
+.fc-state-combo.fc-is-combo .fc-input { padding-right: 40px; }
+.fc-state-combo.fc-is-combo .fc-chev { display: block; }
+.fc-state-combo .fc-list { min-width: 220px; }
+
+/* Address check */
+.fc-suggest { margin-top: 14px; padding: 16px; border-radius: 16px; border: 1px solid #e9c46a; background: #fffaf0; display: grid; gap: 10px; }
+.fc-suggest:focus { outline: 3px solid #92ccff; outline-offset: 2px; }
+.fc-sg-h { margin: 0; font: 700 16px/1.3 var(--font-display); color: var(--text-1); letter-spacing: -.01em; }
+.fc-sg-p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.fc-sg-addr { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--border); }
+.fc-sg-addr span { font: 600 12px/1.2 var(--font-body); letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.fc-sg-addr strong { font: 500 15px/1.4 var(--font-body); color: var(--text-1); }
+.fc-sg-theirs { border-color: #12382d; box-shadow: inset 0 0 0 1px #12382d; background: #f4fbe8; }
+.fc-sg-actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -95,6 +95,7 @@ export function createApp(cfg, deps = {}) {
         minCards: cfg.minCards,
         maxCards: cfg.maxCards,
         invoiceExpiryMin: cfg.invoiceExpiryMin,
+        addressValidation: cfg.addressValidation,
         popular: POPULAR,
         countries: countryTable(),
       });
@@ -103,6 +104,11 @@ export function createApp(cfg, deps = {}) {
     if (m === 'POST' && p === '/api/cards/quote') {
       if (!quoteLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
       return send(res, 200, await orders.quote(parseJson(await readBody(req))));
+    }
+
+    if (m === 'POST' && p === '/api/cards/address-check') {
+      if (!quoteLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
+      return send(res, 200, await orders.checkAddress(parseJson(await readBody(req))));
     }
 
     if (m === 'POST' && p === '/api/cards/orders') {

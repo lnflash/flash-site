@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Countries the checkout offers, and how each one's address form looks.
 // Names come from Intl.DisplayNames, so only ISO codes live here.
 
@@ -16,25 +17,10 @@ export const BLOCKED = ['AF', 'BT', 'BY', 'CU', 'HT', 'IR', 'KI', 'KP', 'RU', 'S
 // Shown first in the picker.
 export const POPULAR = ['US', 'JM', 'SV', 'TT', 'NG', 'UG', 'MW', 'ID'];
 
-// Countries where most addresses have no postal code: the field is hidden.
-const NO_POSTCODE = new Set(['AE', 'AG', 'AO', 'AW', 'BF', 'BI', 'BJ', 'BO', 'BQ', 'BS', 'BZ', 'CD', 'CF', 'CG', 'CI',
-  'CK', 'CM', 'CW', 'DJ', 'DM', 'ER', 'FJ', 'GA', 'GD', 'GH', 'GM', 'GQ', 'GY', 'HK', 'JM', 'KM', 'KN', 'LC', 'ML',
-  'MO', 'MR', 'MW', 'NR', 'QA', 'RW', 'SB', 'SL', 'SR', 'ST', 'SX', 'TD', 'TG', 'TL', 'TO', 'TV', 'UG', 'VU', 'ZW']);
-
-// Countries where the postal code is required, with a light format check.
-const POSTCODE_RE = {
-  US: /^\d{5}(-\d{4})?$/, CA: /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/, GB: /^[A-Za-z]{1,2}\d[A-Za-z\d]? ?\d[A-Za-z]{2}$/,
-  AU: /^\d{4}$/, DE: /^\d{5}$/, FR: /^\d{5}$/, NL: /^\d{4} ?[A-Za-z]{2}$/, MX: /^\d{5}$/, BR: /^\d{5}-?\d{3}$/,
-  IN: /^\d{6}$/, ID: /^\d{5}$/, ES: /^\d{5}$/, IT: /^\d{5}$/, JP: /^\d{3}-?\d{4}$/, PH: /^\d{4}$/,
-};
-
-// Countries with a required region line, and what it is called.
-const REGION = {
-  US: { label: 'State', required: true }, CA: { label: 'Province', required: true }, AU: { label: 'State', required: true },
-  MX: { label: 'State', required: true }, BR: { label: 'State', required: true }, IN: { label: 'State', required: true },
-  JM: { label: 'Parish', required: true }, NG: { label: 'State', required: true }, ID: { label: 'Province', required: false },
-  IE: { label: 'County', required: false }, SV: { label: 'Department', required: false }, PH: { label: 'Province', required: false },
-};
+// Address rules per country come from Google's open address metadata, built once into
+// address-data.json by scripts/build-address-data.mjs (the page reads the same file from /cards/).
+const DATA = JSON.parse(fs.readFileSync(new URL('./address-data.json', import.meta.url), 'utf8')).countries;
+const FALLBACK = { f: ['city'], r: ['city'], l: { city: 'Town or city' } };
 
 export const COUNTRY_CODES = ALL.filter((c) => !BLOCKED.includes(c));
 
@@ -42,16 +28,37 @@ export function isAllowedCountry(code) {
   return typeof code === 'string' && COUNTRY_CODES.includes(code);
 }
 
+// Which fields show, in what order, what they are called, which are required, and the region list.
 export function addressRules(code) {
-  const postcode = NO_POSTCODE.has(code) ? 'hidden' : POSTCODE_RE[code] ? 'required' : 'optional';
-  const region = REGION[code] || { label: 'Region', required: false };
+  const d = DATA[code] || FALLBACK;
+  const state = (f) => (!d.f.includes(f) ? 'hidden' : d.r.includes(f) ? 'required' : 'optional');
   return {
-    postcode,
-    postcodeLabel: code === 'US' ? 'ZIP code' : 'Postal code',
-    postcodePattern: POSTCODE_RE[code] ? POSTCODE_RE[code].source : null,
-    regionLabel: region.label,
-    regionRequired: region.required,
+    order: d.f,
+    city: state('city'),
+    cityLabel: d.l.city || 'Town or city',
+    region: state('state'),
+    regionLabel: d.l.state || 'Region',
+    regionRequired: state('state') === 'required',
+    regions: d.s ? d.s.map(([value, label]) => ({ value, label: label || value })) : null,
+    postcode: state('zip'),
+    postcodeLabel: d.l.zip || 'Postal code',
+    postcodePattern: d.z ? `^(?:${d.z})$` : null,
+    postcodeExample: d.ze || null,
   };
+}
+
+// Letters and digits only, lower case, no accents: "St Andrew" finds "St. Andrew".
+export function fold(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+// The list value for what the buyer typed or picked (value or name), or null when it is not on the list.
+export function regionValue(code, input) {
+  const list = addressRules(code).regions;
+  if (!list) return null;
+  const f = fold(input);
+  const hit = list.find((r) => fold(r.value) === f || fold(r.label) === f);
+  return hit ? hit.value : null;
 }
 
 let names;
@@ -66,5 +73,5 @@ export function countryName(code) {
 
 // The list the page needs: code, rules. The page makes names and flags itself.
 export function countryTable() {
-  return COUNTRY_CODES.map((code) => ({ code, ...addressRules(code) }));
+  return COUNTRY_CODES.map((code) => ({ code }));
 }

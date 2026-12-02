@@ -36,10 +36,10 @@ const flash = createFlash(cfg);
 const orders = createOrders({ cfg, store, shippo: createShippo(cfg), flash, mailer: createMailer(cfg), log: (m, x) => console.log('  log:', m, JSON.stringify(x)) });
 
 const ADDR = {
-  JM: { name: 'Keisha Brown', street1: '12 Hope Road', city: 'Kingston', state: 'St Andrew', country: 'JM' },
+  JM: { name: 'Keisha Brown', street1: '12 Hope Road', city: 'Kingston', state: 'St. Andrew', country: 'JM' },
   US: { name: 'Ana Ruiz', street1: '500 Market St', city: 'San Francisco', state: 'CA', zip: '94105', country: 'US' },
   NG: { name: 'Tunde Ade', street1: '10 Broad Street', city: 'Lagos', state: 'Lagos', country: 'NG' },
-  ID: { name: 'Budi Santoso', street1: 'Jl. Sudirman No. 1', city: 'Jakarta', state: 'DKI Jakarta', zip: '10220', country: 'ID' },
+  ID: { name: 'Budi Santoso', street1: 'Jl. Sudirman No. 1', city: 'Jakarta', state: 'Jakarta', zip: '10220', country: 'ID' },
 };
 let ok = true;
 try {
@@ -51,6 +51,13 @@ try {
       console.log(`${c} ${String(cards).padStart(3)} cards: ${q.source.padEnd(5)} ${line}  total ${q.rates[0] ? formatUsd(q.rates[0].totalCents) : '-'}`);
       if (q.source !== 'live') ok = false;
     }
+  }
+
+  // Shippo's address check, as the Pay button asks it (US with a misspelt city, one it cannot find, and the rest)
+  const checks = { ...ADDR, 'US typo': { ...ADDR.US, street1: '215 Clayton', city: 'San Fransisco', zip: '94117' }, 'US unknown': { ...ADDR.US, street1: '99999 Nowhere Blvd' } };
+  for (const [k, address] of Object.entries(checks)) {
+    const r = await orders.checkAddress({ address });
+    console.log(`check ${k}: ${r.status}${r.reason ? ' (' + r.reason + ')' : ''}${r.suggestion ? ' -> ' + [r.suggestion.street1, r.suggestion.city, r.suggestion.zip].join(', ') : ''}${r.reasons?.length ? ' | ' + r.reasons[0] : ''}`);
   }
 
   const q = await orders.quote({ cards: 25, address: ADDR.JM });

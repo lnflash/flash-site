@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
-  <link rel="stylesheet" href="/cards/checkout.css?v=c3">
+  <link rel="stylesheet" href="/cards/checkout.css?v=c4">
 </head>
 
 <body class="home-page ks-redesign">
@@ -119,22 +119,40 @@
                   <label for="fc-street2">Apartment, suite or unit <span class="fc-opt">(optional)</span></label>
                   <input id="fc-street2" class="fc-input" name="street2" type="text" autocomplete="shipping address-line2" maxlength="100">
                 </div>
-                <div class="fc-grid-2 fc-stack-sm">
-                  <div class="fc-field">
-                    <label for="fc-city">Town or city</label>
+                <!-- Town, region and postcode: which show, their order and names follow the country (address-data.json) -->
+                <div class="fc-loc" id="fc-loc">
+                  <div class="fc-field" id="fc-city-wrap">
+                    <label for="fc-city"><span id="fc-city-label">Town or city</span> <span class="fc-opt" id="fc-city-opt" hidden>(optional)</span></label>
                     <input id="fc-city" class="fc-input" name="city" type="text" autocomplete="shipping address-level2" maxlength="60" aria-describedby="fc-city-err">
                     <p class="fc-err" id="fc-city-err"></p>
                   </div>
                   <div class="fc-field" id="fc-state-wrap">
-                    <label for="fc-state"><span id="fc-state-label">Region</span> <span class="fc-opt" id="fc-state-opt">(optional)</span></label>
-                    <input id="fc-state" class="fc-input" name="state" type="text" autocomplete="shipping address-level1" maxlength="60" aria-describedby="fc-state-err">
+                    <label for="fc-state" id="fc-state-lbl"><span id="fc-state-label">Region</span> <span class="fc-opt" id="fc-state-opt">(optional)</span></label>
+                    <div class="fc-combo fc-state-combo" id="fc-state-combo">
+                      <input id="fc-state" class="fc-input" name="state" type="text" autocomplete="shipping address-level1" maxlength="60" spellcheck="false" aria-describedby="fc-state-err">
+                      <svg class="fc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+                      <ul class="fc-list" id="fc-state-list" role="listbox" aria-labelledby="fc-state-lbl" hidden></ul>
+                    </div>
                     <p class="fc-err" id="fc-state-err"></p>
                   </div>
+                  <div class="fc-field" id="fc-zip-wrap">
+                    <label for="fc-zip"><span id="fc-zip-label">Postal code</span> <span class="fc-opt" id="fc-zip-opt">(optional)</span></label>
+                    <input id="fc-zip" class="fc-input" name="zip" type="text" autocomplete="shipping postal-code" maxlength="20" aria-describedby="fc-zip-err">
+                    <p class="fc-err" id="fc-zip-err"></p>
+                  </div>
                 </div>
-                <div class="fc-field" id="fc-zip-wrap">
-                  <label for="fc-zip"><span id="fc-zip-label">Postal code</span> <span class="fc-opt" id="fc-zip-opt">(optional)</span></label>
-                  <input id="fc-zip" class="fc-input" name="zip" type="text" autocomplete="shipping postal-code" maxlength="20" aria-describedby="fc-zip-err">
-                  <p class="fc-err" id="fc-zip-err"></p>
+
+                <!-- Shippo's address check, shown when the buyer presses Pay -->
+                <div class="fc-suggest" id="fc-suggest" hidden tabindex="-1" role="group" aria-labelledby="fc-sg-title">
+                  <p class="fc-sg-h" id="fc-sg-title"></p>
+                  <p class="fc-sg-p" id="fc-sg-text"></p>
+                  <div class="fc-sg-addr"><span>You entered</span><strong id="fc-sg-mine"></strong></div>
+                  <div class="fc-sg-addr fc-sg-theirs" id="fc-sg-theirs-wrap"><span>Suggested</span><strong id="fc-sg-theirs"></strong></div>
+                  <div class="fc-sg-actions">
+                    <button type="button" class="fc-btn fc-btn-dark" id="fc-sg-use">Use this address</button>
+                    <button type="button" class="fc-btn fc-btn-dark" id="fc-sg-edit" hidden>Edit address</button>
+                    <button type="button" class="fc-btn" id="fc-sg-keep">Keep mine</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -234,7 +252,7 @@
   <div id="svg-icons-placeholder"></div>
   <script src="/js/core/component-loader.js"></script>
   <script src="/cards/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="/cards/checkout.js?v=c3"></script>
+  <script src="/cards/checkout.js?v=c5"></script>
 
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"
     integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>

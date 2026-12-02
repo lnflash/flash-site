@@ -83,6 +83,9 @@ export function loadConfig() {
       eelPfc: str('CUSTOMS_EEL_PFC', 'NOEEI_30_37_a'),
     },
 
+    // Shippo address check when the buyer presses Pay. On in test; off by default in live (it is a paid call).
+    addressValidation: str('ADDRESS_VALIDATION', mode === 'test' ? 'on' : 'off') === 'on',
+
     shippo: {
       apiUrl: str('SHIPPO_API_URL', 'https://api.goshippo.com').replace(/\/+$/, ''),
       apiKey: secret('SHIPPO_API_KEY'),

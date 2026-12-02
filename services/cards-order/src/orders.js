@@ -1,8 +1,10 @@
 // The order flow: quote, order with a Lightning invoice, payment, label, tracking, email.
 import crypto from 'node:crypto';
-import { addressRules, countryName, isAllowedCountry } from './countries.js';
+import { addressRules, countryName, isAllowedCountry, regionValue } from './countries.js';
 import { bufferedShippingCents, centsToSats, fallbackRate, formatUsd, totals } from './pricing.js';
 import { newOrderId } from './store.js';
+import { V2_COUNTRIES } from './shippo.js';
+import { fold } from './countries.js';
 import { buildSteps, slimEvent } from './tracking.js';
 
 export class InputError extends Error {
@@ -25,17 +27,26 @@ export function readAddress(input, { partial = false } = {}) {
   const rules = isAllowedCountry(country) ? addressRules(country) : null;
   const out = {
     name: clean(a.name, 80), street1: clean(a.street1, 100), street2: clean(a.street2, 100),
-    city: clean(a.city, 60), state: clean(a.state, 60), zip: clean(a.zip, 20), country,
+    city: clean(a.city, 60), state: clean(a.state, 60), zip: clean(a.zip, 20).toUpperCase(), country,
   };
-  if (rules?.postcode === 'hidden') out.zip = '';
+  if (rules) {
+    if (rules.city === 'hidden') out.city = '';
+    if (rules.region === 'hidden') out.state = '';
+    if (rules.postcode === 'hidden') out.zip = '';
+    if (rules.regions && out.state) {
+      const v = regionValue(country, out.state);
+      if (v) out.state = v;
+      else fields.state = `Choose a ${rules.regionLabel.toLowerCase()} from the list.`;
+    }
+  }
   if (!partial) {
     if (!out.name) fields.name = 'Enter the name of the person who receives the parcel.';
     if (!out.street1) fields.street1 = 'Enter the street address.';
-    if (!out.city) fields.city = 'Enter the town or city.';
-    if (rules?.regionRequired && !out.state) fields.state = `Enter the ${rules.regionLabel.toLowerCase()}.`;
+    if (rules?.city === 'required' && !out.city) fields.city = `Enter the ${rules.cityLabel.toLowerCase()}.`;
+    if (rules?.region === 'required' && !out.state) fields.state = `Enter the ${rules.regionLabel.toLowerCase()}.`;
     if (rules?.postcode === 'required' && !out.zip) fields.zip = `Enter the ${rules.postcodeLabel.toLowerCase()}.`;
   }
-  if (rules?.postcodePattern && out.zip && !new RegExp(rules.postcodePattern).test(out.zip)) {
+  if (rules?.postcodePattern && out.zip && !new RegExp(rules.postcodePattern, 'i').test(out.zip)) {
     fields.zip = `Check the ${rules.postcodeLabel.toLowerCase()}.`;
   }
   return { address: out, fields, complete: Object.keys(fields).length === 0 };
@@ -113,6 +124,45 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     const q = { id: crypto.randomUUID(), key: quoteKey(cards, address), cards, address, rates, source, createdAt: Date.now() };
     if (rates.length) saveQuote(q);
     return { ...base, complete: true, quoteId: rates.length ? q.id : null, expiresInSec: cfg.quoteTtlSec, source, notice, rates: await priced(rates, cards) };
+  }
+
+  // Shippo's address check, asked when the buyer presses Pay. It never blocks: a country Shippo does not
+  // cover, a failed call or a low-confidence answer all come back as 'skipped' or 'valid'.
+  // 'suggest' carries a corrected address; 'invalid' carries Shippo's reasons. Answers are cached an hour.
+  const checks = new Map();
+  async function checkAddress(body) {
+    const { address, fields } = readAddress(body?.address);
+    if (Object.keys(fields).length) throw new InputError('Some fields need a fix.', fields);
+    if (!cfg.addressValidation || !shippo.configured) return { status: 'skipped', reason: 'off' };
+    if (!V2_COUNTRIES.has(address.country)) return { status: 'skipped', reason: 'country' };
+    const key = quoteKey(0, address);
+    const hit = checks.get(key);
+    if (hit && Date.now() - hit.at < 3600_000) return hit.answer;
+    let answer;
+    try {
+      const r = await shippo.validateAddress(address);
+      const value = r.analysis?.validation_result?.value;
+      const reasons = (r.analysis?.validation_result?.reasons || []).map((x) => x.description).filter(Boolean).slice(0, 3);
+      const rec = r.recommended_address;
+      const sure = ['high', 'medium'].includes(rec?.confidence_result?.score);
+      let suggestion = null;
+      if (rec && sure) {
+        const s = readAddress({ ...address, street1: rec.address_line_1 || address.street1, street2: rec.address_line_2 ?? address.street2,
+          city: rec.city_locality || address.city, state: rec.state_province || address.state, zip: rec.postal_code || address.zip }, { partial: true });
+        const same = ['street1', 'street2', 'city', 'state', 'zip'].every((f) => fold(s.address[f]) === fold(address[f]));
+        if (!Object.keys(s.fields).length && !same) suggestion = s.address;
+      }
+      if (value === 'invalid') answer = { status: 'invalid', reasons };
+      else if (suggestion) answer = { status: 'suggest', suggestion, reasons };
+      else answer = { status: 'valid' };
+      log('address checked', { country: address.country, result: value || 'none', answer: answer.status });
+    } catch (e) {
+      log('address check failed', { country: address.country, error: e.message });
+      return { status: 'skipped', reason: 'error' };
+    }
+    checks.set(key, { at: Date.now(), answer });
+    if (checks.size > 2000) checks.delete(checks.keys().next().value);
+    return answer;
   }
 
   async function createOrder(body, meta = {}) {
@@ -407,5 +457,5 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     }
   }
 
-  return { quote, createOrder, refreshPayment, simulatePaid, label, refreshTracking, testTrack, onTrackWebhook, publicView, sweep, _quotes: quotes };
+  return { quote, checkAddress, createOrder, refreshPayment, simulatePaid, label, refreshTracking, testTrack, onTrackWebhook, publicView, sweep, _quotes: quotes };
 }

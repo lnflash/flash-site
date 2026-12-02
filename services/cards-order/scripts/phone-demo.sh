@@ -54,7 +54,7 @@ trap cleanup INT TERM EXIT
 PUBLIC_URL="http://127.0.0.1:$SITE_PORT"
 if [ "${NO_TUNNEL:-0}" != "1" ]; then
   # 127.0.0.1 rather than localhost: the static server listens on IPv4 only.
-  cloudflared tunnel --url "http://127.0.0.1:$SITE_PORT" --no-autoupdate > "$DATA_DIR/cloudflared.log" 2>&1 &
+  cloudflared tunnel --protocol http2 --url "http://127.0.0.1:$SITE_PORT" --no-autoupdate > "$DATA_DIR/cloudflared.log" 2>&1 &
   PIDS+=($!)
   PUBLIC_URL=""
   for _ in $(seq 1 60); do

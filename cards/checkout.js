@@ -7,7 +7,7 @@
   if (!form) return;
 
   var cfg = null;
-  var rules = {};         // code -> address rules
+  var allowed = {};       // country codes on offer
   var names = null;       // Intl.DisplayNames
   var country = '';       // chosen ISO code
   var quote = null;       // last quote answer
@@ -35,7 +35,7 @@
   function nameOf(code) {
     try { names = names || new Intl.DisplayNames(['en'], { type: 'region' }); return names.of(code) || code; } catch (e) { return code; }
   }
-  function fold(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function fold(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
   function val(id) { return ($(id).value || '').trim(); }
   function api(method, path, body) {
     return fetch(API + path, {
@@ -110,139 +110,224 @@
     b.addEventListener('click', function () { setCards(Number(b.getAttribute('data-n'))); });
   });
 
-  /* ---------- country picker (combobox with a listbox) ---------- */
-  var cInput = $('fc-country'), list = $('fc-country-list');
-  var allCodes = [], popular = [], visible = [], active = -1;
+  /* ---------- searchable pick lists: the country, and the region where the country has a list ---------- */
+  var allCodes = [], popular = [];
+  var addressData = null;   // countries -> rules, from /cards/address-data.json (Google's address metadata)
 
-  function buildOptions(q) {
-    var items = [];
-    if (!q) {
-      items.push({ group: 'Popular' });
-      popular.forEach(function (c) { items.push({ code: c }); });
-      items.push({ group: 'All countries' });
-      allCodes.forEach(function (c) { if (popular.indexOf(c) === -1) items.push({ code: c }); });
-      return items;
+  // input: the text box; list: its listbox; o: { items(q), id(value), label(value), selected(), choose(value), on() }
+  function Combo(input, list, o) {
+    var visible = [], active = -1;
+    function render(q) {
+      var items = o.items(q);
+      list.innerHTML = '';
+      visible = [];
+      items.forEach(function (it) {
+        var li = document.createElement('li');
+        if (it.group) {
+          li.className = 'fc-group'; li.setAttribute('role', 'presentation'); li.textContent = it.group;
+        } else {
+          li.id = o.id(it.value); li.setAttribute('role', 'option');
+          li.setAttribute('aria-selected', String(it.value === o.selected()));
+          li.setAttribute('data-value', it.value);
+          if (it.flag) { var fl = document.createElement('span'); fl.className = 'fc-oflag'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = it.flag; li.appendChild(fl); }
+          li.appendChild(document.createTextNode(it.label));
+          visible.push(it.value);
+        }
+        list.appendChild(li);
+      });
+      if (!visible.length) {
+        var none = document.createElement('li'); none.className = 'fc-none'; none.setAttribute('role', 'presentation');
+        none.textContent = o.none;
+        list.appendChild(none);
+      }
+      setActive(q ? 0 : Math.max(0, visible.indexOf(o.selected())));
     }
-    var f = fold(q);
-    var starts = [], has = [];
-    allCodes.forEach(function (c) {
-      var n = fold(nameOf(c));
-      if (n.indexOf(f) === 0 || c.toLowerCase() === f) starts.push({ code: c });
-      else if (n.indexOf(f) !== -1) has.push({ code: c });
+    function setActive(i) {
+      var old = list.querySelector('.fc-active');
+      if (old) old.classList.remove('fc-active');
+      active = visible.length ? Math.max(0, Math.min(i, visible.length - 1)) : -1;
+      if (active < 0) { input.removeAttribute('aria-activedescendant'); return; }
+      var el = $(o.id(visible[active]));
+      el.classList.add('fc-active');
+      input.setAttribute('aria-activedescendant', el.id);
+      var top = el.offsetTop, bottom = top + el.offsetHeight;
+      if (top < list.scrollTop) list.scrollTop = top - 6;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
+    }
+    function open(q) { render(q || ''); list.hidden = false; input.setAttribute('aria-expanded', 'true'); }
+    function close() { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+    function reset() { input.value = o.selected() ? o.label(o.selected()) : ''; if (o.reset) o.reset(); }
+    function pick(v) { close(); o.choose(v); }
+    input.addEventListener('focus', function () { if (!o.on()) return; input.select(); open(''); });
+    input.addEventListener('click', function () { if (o.on() && list.hidden) open(''); });
+    input.addEventListener('input', function () { if (!o.on()) return; if (o.typing) o.typing(); open(input.value.trim()); });
+    input.addEventListener('keydown', function (e) {
+      if (!o.on()) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) open(''); else setActive(active + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) open(''); else setActive(active - 1); }
+      else if (e.key === 'Home' && !list.hidden) { e.preventDefault(); setActive(0); }
+      else if (e.key === 'End' && !list.hidden) { e.preventDefault(); setActive(visible.length - 1); }
+      else if (e.key === 'Enter') { if (!list.hidden && active >= 0) { e.preventDefault(); pick(visible[active]); } }
+      else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); close(); reset(); } }
+      else if (e.key === 'Tab') { if (!list.hidden && active >= 0 && input.value.trim() && input.value !== o.label(o.selected())) pick(visible[active]); }
+    });
+    list.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    list.addEventListener('click', function (e) {
+      var li = e.target.closest('[role="option"]');
+      if (li) { pick(li.getAttribute('data-value')); input.focus(); close(); }
+    });
+    input.addEventListener('blur', function () {
+      if (!o.on()) return;
+      setTimeout(function () {
+        if (document.activeElement === input) return;
+        var typed = fold(input.value);
+        var exact = typed && o.items(input.value.trim()).filter(function (it) { return !it.group && (fold(it.label) === typed || fold(it.value) === typed); })[0];
+        if (exact && exact.value !== o.selected()) pick(exact.value);
+        else if (!typed && !o.keepEmpty) { close(); reset(); }
+        else if (!typed) { close(); o.choose(''); }
+        else { close(); reset(); }
+      }, 0);
+    });
+    return { close: close, open: open };
+  }
+
+  function search(list, q) {
+    if (!q) return list;
+    var f = fold(q), starts = [], has = [];
+    list.forEach(function (it) {
+      var n = fold(it.label);
+      if (n.indexOf(f) === 0 || fold(it.value) === f) starts.push(it);
+      else if (n.indexOf(f) !== -1) has.push(it);
     });
     return starts.concat(has);
   }
-  function renderList(q) {
-    var items = buildOptions(q);
-    list.innerHTML = '';
-    visible = [];
-    items.forEach(function (it) {
-      var li = document.createElement('li');
-      if (it.group) {
-        li.className = 'fc-group'; li.setAttribute('role', 'presentation'); li.textContent = it.group;
-      } else {
-        li.id = 'fc-opt-' + it.code; li.setAttribute('role', 'option');
-        li.setAttribute('aria-selected', String(it.code === country));
-        li.setAttribute('data-code', it.code);
-        var fl = document.createElement('span'); fl.className = 'fc-oflag'; fl.setAttribute('aria-hidden', 'true'); fl.textContent = flag(it.code);
-        li.appendChild(fl); li.appendChild(document.createTextNode(nameOf(it.code)));
-        visible.push(it.code);
+
+  var cInput = $('fc-country');
+  var countryCombo = Combo(cInput, $('fc-country-list'), {
+    none: 'No match. We may not ship there yet. Email card@getflash.io.',
+    on: function () { return true; },
+    id: function (v) { return 'fc-opt-' + v; },
+    label: function (v) { return v ? nameOf(v) : ''; },
+    selected: function () { return country; },
+    typing: function () { $('fc-flag').textContent = ''; },
+    reset: function () { $('fc-flag').textContent = flag(country); },
+    items: function (q) {
+      var mk = function (c) { return { value: c, label: nameOf(c), flag: flag(c) }; };
+      if (!q) {
+        return [{ group: 'Popular' }].concat(popular.map(mk), [{ group: 'All countries' }],
+          allCodes.filter(function (c) { return popular.indexOf(c) === -1; }).map(mk));
       }
-      list.appendChild(li);
-    });
-    if (!visible.length) {
-      var none = document.createElement('li'); none.className = 'fc-none'; none.setAttribute('role', 'presentation');
-      none.textContent = 'No match. We may not ship there yet. Email card@getflash.io.';
-      list.appendChild(none);
-    }
-    setActive(q ? 0 : Math.max(0, visible.indexOf(country)));
-  }
-  function setActive(i) {
-    var old = list.querySelector('.fc-active');
-    if (old) old.classList.remove('fc-active');
-    active = visible.length ? Math.max(0, Math.min(i, visible.length - 1)) : -1;
-    if (active < 0) { cInput.removeAttribute('aria-activedescendant'); return; }
-    var el = $('fc-opt-' + visible[active]);
-    el.classList.add('fc-active');
-    cInput.setAttribute('aria-activedescendant', el.id);
-    var top = el.offsetTop, bottom = top + el.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top - 6;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 6;
-  }
-  function openList(q) {
-    renderList(q || '');
-    list.hidden = false;
-    cInput.setAttribute('aria-expanded', 'true');
-  }
-  function closeList() {
-    list.hidden = true;
-    cInput.setAttribute('aria-expanded', 'false');
-    cInput.removeAttribute('aria-activedescendant');
-  }
+      return search(allCodes.map(mk), q);
+    },
+    choose: function (code) { chooseCountry(code); }
+  });
   function chooseCountry(code) {
     var changed = code !== country;
     country = code;
     $('fc-country-code').value = code;
     cInput.value = code ? nameOf(code) : '';
     $('fc-flag').textContent = flag(code);
-    closeList();
     setErr('fc-country', '');
-    applyRules();
-    if (changed) { rateId = ''; scheduleQuote(0); }
+    applyRules(changed);
+    if (changed) { rateId = ''; addressOk = ''; scheduleQuote(0); }
   }
-  cInput.addEventListener('focus', function () { cInput.select(); openList(''); });
-  cInput.addEventListener('click', function () { if (list.hidden) openList(''); });
-  cInput.addEventListener('input', function () { $('fc-flag').textContent = ''; openList(cInput.value.trim()); });
-  cInput.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) openList(''); else setActive(active + 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) openList(''); else setActive(active - 1); }
-    else if (e.key === 'Home' && !list.hidden) { e.preventDefault(); setActive(0); }
-    else if (e.key === 'End' && !list.hidden) { e.preventDefault(); setActive(visible.length - 1); }
-    else if (e.key === 'Enter') { if (!list.hidden && active >= 0) { e.preventDefault(); chooseCountry(visible[active]); } }
-    else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); closeList(); cInput.value = country ? nameOf(country) : ''; $('fc-flag').textContent = flag(country); } }
-    else if (e.key === 'Tab') { if (!list.hidden && active >= 0 && cInput.value.trim() && cInput.value !== nameOf(country)) chooseCountry(visible[active]); }
-  });
-  list.addEventListener('mousedown', function (e) { e.preventDefault(); });
-  list.addEventListener('click', function (e) {
-    var li = e.target.closest('[role="option"]');
-    if (li) { chooseCountry(li.getAttribute('data-code')); cInput.focus(); closeList(); }
-  });
-  cInput.addEventListener('blur', function () {
-    setTimeout(function () {
-      if (document.activeElement === cInput) return;
-      var typed = fold(cInput.value.trim());
-      var exact = typed && allCodes.filter(function (c) { return fold(nameOf(c)) === typed; })[0];
-      if (exact && exact !== country) chooseCountry(exact);
-      else { cInput.value = country ? nameOf(country) : ''; $('fc-flag').textContent = flag(country); closeList(); }
-    }, 0);
+
+  var sInput = $('fc-state');
+  var region = '';          // the list value for the chosen region, when the country has a list
+  var regionCombo = Combo(sInput, $('fc-state-list'), {
+    none: 'No match. Check the spelling.',
+    keepEmpty: true,
+    on: function () { return Boolean(rulesFor(country).regions); },
+    id: function (v) { return 'fc-sopt-' + (rulesFor(country).regions || []).map(function (r) { return r.value; }).indexOf(v); },
+    label: function (v) { var r = (rulesFor(country).regions || []).filter(function (x) { return x.value === v; })[0]; return r ? r.label : ''; },
+    selected: function () { return region; },
+    items: function (q) { return search(rulesFor(country).regions || [], q); },
+    choose: function (v) {
+      region = v;
+      sInput.value = v ? this.label(v) : '';
+      setErr('fc-state', '');
+      addressOk = '';
+      scheduleQuote(300);
+    }
   });
 
   /* ---------- address fields that fit the country ---------- */
-  function applyRules() {
-    var r = rules[country] || { postcode: 'optional', postcodeLabel: 'Postal code', regionLabel: 'Region', regionRequired: false };
-    $('fc-zip-wrap').hidden = r.postcode === 'hidden';
+  // Mirrors services/cards-order/src/countries.js addressRules(), from the same data file.
+  function rulesFor(code) {
+    var d = (addressData && addressData[code]) || { f: ['city'], r: ['city'], l: { city: 'Town or city' } };
+    var st = function (f) { return d.f.indexOf(f) === -1 ? 'hidden' : d.r.indexOf(f) !== -1 ? 'required' : 'optional'; };
+    return {
+      order: d.f,
+      city: st('city'), cityLabel: d.l.city || 'Town or city',
+      region: st('state'), regionLabel: d.l.state || 'Region',
+      regions: d.s ? d.s.map(function (x) { return { value: x[0], label: x[1] || x[0] }; }) : null,
+      postcode: st('zip'), postcodeLabel: d.l.zip || 'Postal code',
+      postcodePattern: d.z ? '^(?:' + d.z + ')$' : null, postcodeExample: d.ze || ''
+    };
+  }
+  function applyRules(changed) {
+    var r = rulesFor(country);
+    var wraps = { city: $('fc-city-wrap'), state: $('fc-state-wrap'), zip: $('fc-zip-wrap') };
+    Object.keys(wraps).forEach(function (k) {
+      var shown = r.order.indexOf(k) !== -1;
+      wraps[k].hidden = !shown;
+      wraps[k].style.order = shown ? String(r.order.indexOf(k)) : '9';
+    });
     if (r.postcode === 'hidden') { $('fc-zip').value = ''; setErr('fc-zip', ''); }
+    if (r.city === 'hidden') { $('fc-city').value = ''; setErr('fc-city', ''); }
+    if (r.region === 'hidden') { sInput.value = ''; region = ''; setErr('fc-state', ''); }
+    $('fc-city-label').textContent = r.cityLabel;
+    $('fc-city-opt').hidden = r.city !== 'optional';
     $('fc-zip-label').textContent = r.postcodeLabel;
-    $('fc-zip-opt').hidden = r.postcode === 'required';
-    $('fc-zip').setAttribute('inputmode', country === 'US' ? 'numeric' : 'text');
+    $('fc-zip-opt').hidden = r.postcode !== 'optional';
+    $('fc-zip').placeholder = r.postcodeExample ? 'e.g. ' + r.postcodeExample : '';
+    $('fc-zip').setAttribute('inputmode', /^\^\(\?:\\d/.test(r.postcodePattern || '') ? 'numeric' : 'text');
     $('fc-state-label').textContent = r.regionLabel;
-    $('fc-state-opt').hidden = r.regionRequired;
+    $('fc-state-opt').hidden = r.region !== 'optional';
+    // With a list the region box becomes a searchable pick list; without one it is plain text.
+    var list = Boolean(r.regions);
+    $('fc-state-combo').classList.toggle('fc-is-combo', list);
+    if (list) {
+      sInput.setAttribute('role', 'combobox'); sInput.setAttribute('aria-autocomplete', 'list'); sInput.setAttribute('aria-expanded', 'false');
+      sInput.setAttribute('aria-controls', 'fc-state-list'); sInput.setAttribute('autocomplete', 'off');
+      sInput.placeholder = 'Search or pick';
+    } else {
+      ['role', 'aria-autocomplete', 'aria-expanded', 'aria-controls', 'aria-activedescendant'].forEach(function (a) { sInput.removeAttribute(a); });
+      sInput.setAttribute('autocomplete', 'shipping address-level1');
+      sInput.placeholder = '';
+      regionCombo.close();
+    }
+    if (changed) {
+      region = '';
+      if (list && sInput.value) {
+        var hit = r.regions.filter(function (x) { return fold(x.label) === fold(sInput.value) || fold(x.value) === fold(sInput.value); })[0];
+        if (hit) { region = hit.value; sInput.value = hit.label; } else sInput.value = '';
+      }
+    }
     $('fc-duty').hidden = !country || country === 'US';
   }
-  function checkAddress(all) {
-    var r = rules[country] || {};
+  function stateValue() {
+    var r = rulesFor(country);
+    if (r.region === 'hidden') return '';
+    return r.regions ? region : val('fc-state');
+  }
+  function checkAddress() {
+    var r = rulesFor(country);
     var errs = {};
     if (!country) errs['fc-country'] = 'Choose a country from the list.';
     if (!val('fc-name')) errs['fc-name'] = 'Enter the name of the person who receives the parcel.';
     if (!val('fc-street1')) errs['fc-street1'] = 'Enter the street address.';
-    if (!val('fc-city')) errs['fc-city'] = 'Enter the town or city.';
-    if (r.regionRequired && !val('fc-state')) errs['fc-state'] = 'Enter the ' + String(r.regionLabel).toLowerCase() + '.';
-    if (r.postcode === 'required' && !val('fc-zip')) errs['fc-zip'] = 'Enter the ' + String(r.postcodeLabel).toLowerCase() + '.';
-    else if (r.postcodePattern && val('fc-zip') && !new RegExp(r.postcodePattern).test(val('fc-zip'))) errs['fc-zip'] = 'Check the ' + String(r.postcodeLabel).toLowerCase() + '.';
-    return all ? errs : errs;
+    if (r.city === 'required' && !val('fc-city')) errs['fc-city'] = 'Enter the ' + r.cityLabel.toLowerCase() + '.';
+    if (r.regions && val('fc-state') && !region) errs['fc-state'] = 'Choose a ' + r.regionLabel.toLowerCase() + ' from the list.';
+    else if (r.region === 'required' && !stateValue()) errs['fc-state'] = (r.regions ? 'Choose the ' : 'Enter the ') + r.regionLabel.toLowerCase() + '.';
+    if (r.postcode === 'required' && !val('fc-zip')) errs['fc-zip'] = 'Enter the ' + r.postcodeLabel.toLowerCase() + '.';
+    else if (r.postcodePattern && val('fc-zip') && !new RegExp(r.postcodePattern, 'i').test(val('fc-zip'))) errs['fc-zip'] = 'Check the ' + r.postcodeLabel.toLowerCase() + (r.postcodeExample ? ', like ' + r.postcodeExample : '') + '.';
+    return errs;
   }
   ['fc-name', 'fc-street1', 'fc-street2', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) {
     $(id).addEventListener('input', function () {
+      addressOk = '';
+      if (id === 'fc-state' && rulesFor(country).regions) return; // the pick list handles it
       if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, checkAddress()[id] || '');
       scheduleQuote(700);
     });
@@ -257,11 +342,71 @@
     return errs;
   }
 
+  /* ---------- address check with Shippo, when the buyer presses Pay ---------- */
+  var addressOk = '';       // the address the buyer confirmed or Shippo accepted (JSON), so we ask once
+  function addressKey() { return JSON.stringify(quoteBody().address); }
+  function fillAddress(a) {
+    $('fc-street1').value = a.street1 || '';
+    $('fc-street2').value = a.street2 || '';
+    $('fc-city').value = a.city || '';
+    var r = rulesFor(country);
+    if (r.regions) { region = a.state || ''; sInput.value = region ? regionCombo && (r.regions.filter(function (x) { return x.value === region; })[0] || {}).label || region : ''; }
+    else sInput.value = a.state || '';
+    $('fc-zip').value = a.zip || '';
+  }
+  function oneLine(a) {
+    var r = rulesFor(country);
+    var st = r.regions ? ((r.regions.filter(function (x) { return x.value === a.state; })[0] || {}).label || a.state) : a.state;
+    return [a.street1, a.street2, a.city, [st, a.zip].filter(Boolean).join(' '), nameOf(a.country)].filter(Boolean).join(', ');
+  }
+  // Resolves true to go on to payment, false to stop (the buyer has a choice to make).
+  function checkWithShippo() {
+    if (!cfg || !cfg.addressValidation || addressOk === addressKey()) return Promise.resolve(true);
+    var box = $('fc-suggest');
+    return api('POST', '/address-check', { address: quoteBody().address }).then(function (r) {
+      if (r._status !== 200 || r.status === 'skipped' || r.status === 'valid') { addressOk = addressKey(); return true; }
+      box.hidden = false;
+      $('fc-sg-mine').textContent = oneLine(quoteBody().address);
+      if (r.status === 'suggest') {
+        $('fc-sg-title').textContent = 'Did you mean this address?';
+        $('fc-sg-text').textContent = 'The carrier knows this address in a slightly different form.';
+        $('fc-sg-theirs-wrap').hidden = false;
+        $('fc-sg-theirs').textContent = oneLine(r.suggestion);
+        $('fc-sg-use').hidden = false; $('fc-sg-edit').hidden = true;
+        $('fc-sg-keep').textContent = 'Keep mine';
+        box._suggestion = r.suggestion;
+      } else {
+        $('fc-sg-title').textContent = 'We could not confirm this address';
+        $('fc-sg-text').textContent = (r.reasons && r.reasons[0]) || 'The carrier did not find it.';
+        $('fc-sg-theirs-wrap').hidden = true;
+        $('fc-sg-use').hidden = true; $('fc-sg-edit').hidden = false;
+        $('fc-sg-keep').textContent = 'Use it anyway';
+      }
+      window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 110, behavior: 'instant' });
+      box.focus({ preventScroll: true });
+      return false;
+    }, function () { addressOk = addressKey(); return true; });
+  }
+  function hideSuggest() { $('fc-suggest').hidden = true; }
+  $('fc-sg-use').addEventListener('click', function () {
+    fillAddress($('fc-suggest')._suggestion);
+    hideSuggest();
+    addressOk = addressKey();
+    quote = null; quoteKey = '';
+    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  $('fc-sg-keep').addEventListener('click', function () {
+    hideSuggest();
+    addressOk = addressKey();
+    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+  });
+  $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); $('fc-street1').focus(); });
+
   /* ---------- live quote ---------- */
   function quoteBody() {
     return {
       cards: cardsValue(),
-      address: { country: country, name: val('fc-name'), street1: val('fc-street1'), street2: val('fc-street2'), city: val('fc-city'), state: val('fc-state'), zip: $('fc-zip-wrap').hidden ? '' : val('fc-zip') }
+      address: { country: country, name: val('fc-name'), street1: val('fc-street1'), street2: val('fc-street2'), city: $('fc-city-wrap').hidden ? '' : val('fc-city'), state: stateValue(), zip: $('fc-zip-wrap').hidden ? '' : val('fc-zip') }
     };
   }
   function scheduleQuote(delay) {
@@ -389,7 +534,13 @@
       return;
     }
     busy(true);
-    freshQuote().then(function (q) {
+    hideSuggest();
+    checkWithShippo().then(function (go) {
+      if (!go) { busy(false); return null; }
+      return freshQuote().then(function (q) { return { q: q }; });
+    }).then(function (w) {
+      if (!w) return;
+      var q = w.q;
       if (!q || !q.complete || !q.rates.length) {
         busy(false);
         alertMsg(q && q.notice ? q.notice : 'We could not price shipping. Try again in a minute, or email card@getflash.io.');
@@ -488,12 +639,13 @@
 
   /* ---------- start ---------- */
   syncCounter();
+  var dataLoad = fetch('/cards/address-data.json?v=a1').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
   api('GET', '/config').then(function (c) {
     if (c._status !== 200) throw new Error('config');
     cfg = c;
-    c.countries.forEach(function (r) { rules[r.code] = r; });
+    c.countries.forEach(function (r) { allowed[r.code] = true; });
     allCodes = c.countries.map(function (r) { return r.code; }).sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)); });
-    popular = c.popular.filter(function (p) { return rules[p]; });
+    popular = c.popular.filter(function (p) { return allowed[p]; });
     cardsInput.max = String(c.maxCards); cardsInput.min = String(c.minCards);
     $('fc-each').innerHTML = '';
     $('fc-each').appendChild(document.createTextNode(money(c.cardPriceCents) + ' per card. Up to ' + c.maxCards + ' cards per order.'));

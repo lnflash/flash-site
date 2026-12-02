@@ -139,7 +139,13 @@ async function main() {
   await page.fill('#fc-name', 'Keisha Brown');
   await page.fill('#fc-street1', '12 Hope Road');
   await page.fill('#fc-city', 'Kingston');
-  await page.fill('#fc-state', 'St Andrew');
+  await page.click('#fc-state');
+  check('Jamaica: parish pick list with 14 parishes', (await page.locator('#fc-state-list [role="option"]').count()) === 14);
+  await page.keyboard.type('st and');
+  await page.keyboard.press('Enter');
+  check('parish picked by keyboard', (await page.inputValue('#fc-state')) === 'St. Andrew');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
+  await shot(page, 'addr-jm-390');
   const live = await until(async () => (await page.locator('#fc-rates .fc-rate').count()) >= 1 && !(await total(page)).startsWith('about') ? await total(page) : null);
   check('live rates replace the estimate', Boolean(live), live || 'none');
   const ratesCount = await page.locator('#fc-rates .fc-rate').count();
@@ -172,13 +178,36 @@ async function main() {
   check('bad input: field errors and focus', (await page.locator('#fc-org-err').innerText()).length > 0 && (await page.locator('#fc-email-err').innerText()).includes('name@example.com') && (await page.evaluate(() => document.activeElement.id)) === 'fc-org');
   check('bad input: aria-invalid set', (await page.getAttribute('#fc-email', 'aria-invalid')) === 'true');
   await shot(page, 'errors-390');
-  // US needs a ZIP code in the right shape
+  // US: state pick list and a ZIP code in the right shape
   await page.click('#fc-country'); await page.fill('#fc-country', 'United States'); await page.keyboard.press('Enter');
+  check('US: State list and ZIP code label', (await page.locator('#fc-state-label').innerText()) === 'State' && (await page.locator('#fc-zip-label').innerText()) === 'ZIP code');
+  await page.click('#fc-state'); await page.keyboard.type('calif');
+  check('US: state list filters', (await page.locator('#fc-state-list [role="option"]').count()) === 1);
+  await page.click('#fc-state-list [role="option"]');
+  check('US: state picked by mouse', (await page.inputValue('#fc-state')) === 'California');
+  await page.fill('#fc-city', 'San Francisco');
   await page.fill('#fc-zip', '12');
   await page.click('#fc-pay');
-  check('US: ZIP code checked', (await until(async () => page.locator('#fc-zip-err').innerText())) === 'Check the zip code.');
+  check('US: ZIP code checked', String(await until(async () => page.locator('#fc-zip-err').innerText())).startsWith('Check the zip code'));
+  await page.fill('#fc-zip', '94117');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
+  await shot(page, 'addr-us-390');
+  // Nigeria and Indonesia
+  await page.click('#fc-country'); await page.fill('#fc-country', 'Nigeria'); await page.keyboard.press('Enter');
+  await page.click('#fc-state');
+  check('Nigeria: 37 states, postcode optional', (await page.locator('#fc-state-list [role="option"]').count()) === 37 && await page.locator('#fc-zip-opt').isVisible());
+  await page.keyboard.press('Escape');
+  await page.click('#fc-country'); await page.fill('#fc-country', 'Indonesia'); await page.keyboard.press('Enter');
+  await page.fill('#fc-city', 'Jakarta');
+  await page.click('#fc-state'); await page.keyboard.type('jakarta'); await page.keyboard.press('Enter');
+  await page.fill('#fc-zip', '10220');
+  check('Indonesia: province list', (await page.locator('#fc-state-label').innerText()) === 'Province' && (await page.inputValue('#fc-state')) === 'Jakarta');
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
+  await shot(page, 'addr-id-390');
   await page.click('#fc-country'); await page.fill('#fc-country', 'Jamaica'); await page.keyboard.press('Tab');
   check('typing a full name and Tab picks it', (await page.inputValue('#fc-country-code')) === 'JM');
+  await page.fill('#fc-city', 'Kingston');
+  await page.click('#fc-state'); await page.keyboard.type('St Andrew'); await page.keyboard.press('Enter');
 
   await page.fill('#fc-org', 'Kingston Bitcoin Club');
   await page.fill('#fc-email', 'club@example.com');
@@ -271,13 +300,38 @@ async function main() {
   check('unknown order says so', Boolean(await until(async () => (await sp.locator('#fc-s-title').innerText()) === 'We could not find this order')));
 
   expect404 = false;
+
+  // Address check: the mock corrects "San Fransisco" and does not know "Nowhere"
+  const sg = await newPage(390);
+  await sg.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+  await sg.click('#fc-country'); await sg.keyboard.type('United States'); await sg.keyboard.press('Enter');
+  await sg.fill('#fc-name', 'Ana Ruiz'); await sg.fill('#fc-street1', '215 Clayton'); await sg.fill('#fc-city', 'San Fransisco');
+  await sg.click('#fc-state'); await sg.keyboard.type('CA'); await sg.keyboard.press('Enter');
+  await sg.fill('#fc-zip', '94117'); await sg.fill('#fc-org', 'Bay Builders'); await sg.fill('#fc-email', 'ana@example.com');
+  await until(async () => (await sg.locator('#fc-rates .fc-rate').count()) >= 1);
+  await sg.click('#fc-pay');
+  const sgShown = await until(async () => (await sg.locator('#fc-suggest').isVisible()) ? await sg.locator('#fc-sg-theirs').innerText() : null);
+  check('address check suggests a correction', Boolean(sgShown) && sgShown.includes('San Francisco') && sgShown.includes('215 Clayton St'), sgShown || 'none');
+  await shot(sg, 'addr-suggest-390');
+  await sg.click('#fc-sg-use');
+  check('using the suggestion fills the form and goes to the invoice', Boolean(await until(async () => sg.locator('#fc-invoice').isVisible(), 15000)) && (await sg.inputValue('#fc-city')) === 'San Francisco');
+  await sg.click('#fc-back');
+  await sg.fill('#fc-street1', '99999 Nowhere Blvd');
+  await sg.click('#fc-pay');
+  const bad = await until(async () => (await sg.locator('#fc-suggest').isVisible()) ? await sg.locator('#fc-sg-title').innerText() : null);
+  check('address check: not found shows the reason', bad === 'We could not confirm this address' && (await sg.locator('#fc-sg-text').innerText()).includes('not present'));
+  await shot(sg, 'addr-invalid-390');
+  await sg.click('#fc-sg-keep');
+  check('"Use it anyway" goes on to the invoice', Boolean(await until(async () => sg.locator('#fc-invoice').isVisible(), 15000)));
+  await sg.close();
+
   // ---------------- desktop, 1440 ----------------
   if (SHOTS) {
     const d = await newPage(1440);
     await d.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
     await d.click('.fc-pick[data-n="25"]');
     await d.click('#fc-country'); await d.keyboard.type('Jamaica'); await d.keyboard.press('Enter');
-    await d.fill('#fc-name', 'Keisha Brown'); await d.fill('#fc-street1', '12 Hope Road'); await d.fill('#fc-city', 'Kingston'); await d.fill('#fc-state', 'St Andrew');
+    await d.fill('#fc-name', 'Keisha Brown'); await d.fill('#fc-street1', '12 Hope Road'); await d.fill('#fc-city', 'Kingston'); await d.click('#fc-state'); await d.keyboard.type('St Andrew'); await d.keyboard.press('Enter');
     await d.fill('#fc-org', 'Kingston Bitcoin Club'); await d.fill('#fc-email', 'club@example.com');
     await until(async () => (await d.locator('#fc-rates .fc-rate').count()) === 2);
     await d.evaluate(() => window.scrollTo(0, 380));
