@@ -20,7 +20,11 @@
   var order = null;
   var pollTimer = null;
   var tickTimer = null;
+  var view = 'form';
+  var embedPayTimer = null;
+  var doneAdded = false;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
   /* ---------- helpers ---------- */
   function money(cents) {
@@ -686,7 +690,18 @@
     });
   });
 
+  function embedOn() { return Boolean(window.fcEmbed && window.fcEmbed.on); }
+  function currentStep() { return window.fcSteps && typeof window.fcSteps.step === 'function' ? window.fcSteps.step() : 0; }
+  function postNav() {
+    if (!embedOn()) return;
+    fcEmbed.post({ type: 'nav', canGoBack: view === 'invoice' || view === 'expired' || (view === 'form' && currentStep() > 0) });
+  }
+  function postOrder(type, id) {
+    if (!embedOn() || typeof id !== 'string' || !ORDER_ID.test(id)) return;
+    fcEmbed.post({ type: type, orderId: id });
+  }
   function show(which) {
+    view = which;
     $('fc-checkout').hidden = which !== 'form';
     document.body.setAttribute('data-view', which);
     var tl = $('fc-tilt');
@@ -694,6 +709,7 @@
     ['invoice', 'paid', 'expired'].forEach(function (k) { $('fc-' + k).hidden = k !== which; });
     if (which !== 'form') $('fc-' + which).focus({ preventScroll: true });
     else $('fc-step-title').focus({ preventScroll: true });
+    if (embedOn()) postNav();
   }
   // Open wallet: try the Flash app first. It registers flash:// and opens flash://<invoice> on its send screen
   // with the invoice filled in. If this page is still on screen about 1.5 seconds later, the app did not open,
@@ -711,6 +727,13 @@
   $('fc-open-wallet').addEventListener('click', function (e) {
     var a = this;
     e.preventDefault();
+    if (embedOn()) {
+      if (embedPayTimer || !order || typeof order.id !== 'string' || !ORDER_ID.test(order.id)) return;
+      if (!checkedInvoice(walletInvoice)) return;
+      fcEmbed.post({ type: 'pay', orderId: order.id, invoice: walletInvoice });
+      embedPayTimer = setTimeout(function () { embedPayTimer = null; }, 3000);
+      return;
+    }
     if (!walletInvoice || walletTimer) return;
     var flash = 'flash://' + walletInvoice, fallback = 'lightning:' + walletInvoice;
     walletLeft = false;
@@ -731,6 +754,10 @@
     walletInvoice = checkedInvoice(pr);
     // Plain href for accessibility and long-press copy only; the click handler never reads it.
     ow.href = walletInvoice ? 'flash://' + walletInvoice : '#';
+    if (embedOn()) {
+      postOrder('order', o.id);
+      ow.textContent = 'Pay';
+    }
     try {
       var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
       $('fc-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
@@ -758,6 +785,18 @@
   function showPaid(o) {
     var link = '/cards/order/?id=' + encodeURIComponent(o.id);
     $('fc-follow').href = link;
+    if (embedOn()) {
+      postOrder('paid', o.id);
+      if (!doneAdded) {
+        var done = document.createElement('button');
+        done.type = 'button';
+        done.className = 'fc-btn fc-btn-dark';
+        done.textContent = 'Done';
+        done.addEventListener('click', function () { fcEmbed.post({ type: 'close' }); });
+        $('fc-paid').appendChild(done);
+        doneAdded = true;
+      }
+    }
     var meta = $('fc-paid-meta'); meta.innerHTML = '';
     [['Order', o.id.toUpperCase()], ['Cards', String(o.cards)], ['Paid', money(o.totals.totalCents)], ['Ship to', o.destination.city + ', ' + o.destination.countryName]].forEach(function (p) {
       var d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
@@ -771,7 +810,8 @@
     var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy invoice'; }, 1800); };
     if (navigator.clipboard) navigator.clipboard.writeText(order.payment.paymentRequest).then(done, function () {});
   });
-  $('fc-back').addEventListener('click', function () { stopPolling(); order = null; show('form'); });
+  function backToForm() { stopPolling(); order = null; show('form'); }
+  $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
   /* ---------- if steps.js does not run: one long form, every field and Pay in view ---------- */
@@ -789,6 +829,18 @@
 
   /* ---------- start ---------- */
   syncCounter();
+  if (embedOn()) {
+    window.fcOnStep = postNav;
+    fcEmbed.onBack = function () {
+      if (view === 'invoice') { backToForm(); return; }
+      if (view === 'expired') { show('form'); return; }
+      if (view === 'paid') { fcEmbed.post({ type: 'close' }); return; }
+      if (currentStep() > 0) { $('fc-prev').click(); return; }
+      fcEmbed.post({ type: 'close' });
+    };
+    fcEmbed.onPoll = poll;
+    postNav();
+  }
   var dataLoad = fetch('/cards/address-data.json?v=a2').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
   api('GET', '/config').then(function (c) {
     if (c._status !== 200) throw new Error('config');

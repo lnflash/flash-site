@@ -51,6 +51,18 @@
     if (theme) document.documentElement.setAttribute("data-fc-theme", theme);
   }
 
-  /* Order 02 adds the app bridge functions to this object. */
   window.fcEmbed = { on: on, theme: theme };
+  window.fcEmbed.post = function (msg) {
+    if (!window.fcEmbed.on || !window.ReactNativeWebView || typeof window.ReactNativeWebView.postMessage !== "function") return;
+    window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({ v: 1 }, msg)));
+  };
+  window.fcEmbed.onBack = null;
+  window.fcEmbed.onPoll = null;
+  window.fcEmbed.back = function () {
+    if (typeof fcEmbed.onBack === "function") fcEmbed.onBack();
+    else fcEmbed.post({ type: "close" });
+  };
+  window.fcEmbed.poll = function () {
+    if (typeof fcEmbed.onPoll === "function") fcEmbed.onPoll();
+  };
 })();
