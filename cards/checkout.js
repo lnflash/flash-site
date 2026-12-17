@@ -21,7 +21,7 @@
   var pollTimer = null;
   var tickTimer = null;
   var view = 'form';
-  var embedPayTimer = null;
+  var embedPayTimer = null, embedLeft = false;
   var doneAdded = false;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -724,14 +724,42 @@
   function walletAway() { walletLeft = true; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) walletAway(); });
   window.addEventListener('pagehide', walletAway);
+  // In the app, Pay hands the invoice to the app. If this page is still in front about 3 seconds later, the app
+  // did not take it (an older app, a lost message), so the QR and Copy invoice come back for this invoice with
+  // one line above them. Built with textContent only.
+  function embedAway() { embedLeft = true; }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) embedAway(); });
+  window.addEventListener('pagehide', embedAway);
+  window.addEventListener('blur', embedAway);
+  function embedFallback() {
+    var inv = $('fc-invoice'), qr = $('fc-qr');
+    if (inv.classList.contains('fc-fallback')) return;
+    var p = document.createElement('p');
+    p.id = 'fc-embed-help';
+    p.className = 'fc-embed-help';
+    p.textContent = 'If Flash did not open the payment, scan or copy this invoice.';
+    qr.parentNode.insertBefore(p, qr);
+    inv.classList.add('fc-fallback');
+  }
+  function embedFallbackReset() {
+    clearTimeout(embedPayTimer); embedPayTimer = null;
+    $('fc-invoice').classList.remove('fc-fallback');
+    var p = $('fc-embed-help');
+    if (p) p.parentNode.removeChild(p);
+  }
   $('fc-open-wallet').addEventListener('click', function (e) {
     var a = this;
     e.preventDefault();
     if (embedOn()) {
       if (embedPayTimer || !order || typeof order.id !== 'string' || !ORDER_ID.test(order.id)) return;
       if (!checkedInvoice(walletInvoice)) return;
-      fcEmbed.post({ type: 'pay', orderId: order.id, invoice: walletInvoice });
-      embedPayTimer = setTimeout(function () { embedPayTimer = null; }, 3000);
+      var payId = order.id;
+      embedLeft = false;
+      fcEmbed.post({ type: 'pay', orderId: payId, invoice: walletInvoice });
+      embedPayTimer = setTimeout(function () {
+        embedPayTimer = null;
+        if (!embedLeft && !document.hidden && view === 'invoice' && order && order.id === payId) embedFallback();
+      }, 3000);
       return;
     }
     if (!walletInvoice || walletTimer) return;
@@ -746,6 +774,7 @@
     }, 1500);
   });
   function showInvoice(o) {
+    if (!order || order.id !== o.id) embedFallbackReset();
     order = o;
     var pr = o.payment.paymentRequest;
     $('fc-inv-usd').textContent = money(o.totals.totalCents);

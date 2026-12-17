@@ -335,6 +335,50 @@ async function main() {
   });
   check('Open wallet: Flash link first, lightning: after about 1.5 s, one press at a time', nav.seen.length === 2 && nav.seen[0][0] === 'flash' && nav.seen[0][1] < 300 && nav.seen[1][0] === 'lightning' && nav.seen[1][1] >= 1400 && nav.seen[1][1] < 2100 && nav.busy === 'true' && nav.after === null, JSON.stringify(nav));
   check('QR and Copy invoice stay after Open wallet', (await page.locator('#fc-qr svg').count()) === 1 && (await page.locator('#fc-copy').isVisible()) && (await page.locator('#fc-invoice').isVisible()) && !(await page.locator('#fc-alert').isVisible()));
+  // In the app, Pay hands the invoice to the app (fake bridge). First the app takes over (the page goes hidden),
+  // then an app that swallows the message: after about 3 s the QR and Copy come back with one line.
+  await page.evaluate(() => {
+    window.__fcSent = [];
+    window.ReactNativeWebView = { postMessage: (m) => window.__fcSent.push(m) };
+    window.fcEmbed.on = true;
+    document.documentElement.classList.add('fc-embed');
+  });
+  const embView = () => page.evaluate(() => ({
+    qr: getComputedStyle(document.getElementById('fc-qr')).display !== 'none',
+    copy: getComputedStyle(document.getElementById('fc-copy')).display !== 'none',
+    help: (document.getElementById('fc-embed-help') || {}).textContent || '',
+  }));
+  const emb0 = await embView();
+  check('embed: QR and Copy hidden on the invoice in the app', !emb0.qr && !emb0.copy && !emb0.help, JSON.stringify(emb0));
+  const embTook = await page.evaluate(async () => {
+    document.getElementById('fc-open-wallet').click();
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    await new Promise((r) => setTimeout(r, 3500));
+    return window.__fcSent.length;
+  });
+  const emb1 = await embView();
+  check('embed: when the app takes the payment, QR and Copy stay hidden', embTook === 1 && !emb1.qr && !emb1.copy && !emb1.help, JSON.stringify({ embTook, ...emb1 }));
+  const embSwallow = await page.evaluate(async () => {
+    const b = document.getElementById('fc-open-wallet');
+    b.click(); b.click();
+    const n = window.__fcSent.length;
+    await new Promise((r) => setTimeout(r, 1500));
+    const early = getComputedStyle(document.getElementById('fc-qr')).display !== 'none';
+    await new Promise((r) => setTimeout(r, 2000));
+    return { n, early };
+  });
+  const emb2 = await embView();
+  check('embed: if the app does not take the payment, QR and Copy come back after about 3 s with one line', embSwallow.n === 2 && !embSwallow.early && emb2.qr && emb2.copy && emb2.help === 'If Flash did not open the payment, scan or copy this invoice.', JSON.stringify({ ...embSwallow, ...emb2 }));
+  const embAgain = await page.evaluate(() => {
+    document.getElementById('fc-open-wallet').click();
+    const last = JSON.parse(window.__fcSent[window.__fcSent.length - 1]);
+    return { n: window.__fcSent.length, type: last.type, lines: document.querySelectorAll('#fc-embed-help').length };
+  });
+  const emb3 = await embView();
+  check('embed: Pay sends again and the QR and Copy stay for this invoice', embAgain.n === 3 && embAgain.type === 'pay' && embAgain.lines === 1 && emb3.qr && emb3.copy, JSON.stringify(embAgain));
+  await page.evaluate(() => { window.fcEmbed.on = false; document.documentElement.classList.remove('fc-embed'); delete window.ReactNativeWebView; });
   await shot(page, 'invoice-390');
 
   // Simulated payment
