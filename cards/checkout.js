@@ -786,7 +786,6 @@
     var link = '/cards/order/?id=' + encodeURIComponent(o.id);
     $('fc-follow').href = link;
     if (embedOn()) {
-      postOrder('paid', o.id);
       if (!doneAdded) {
         var done = document.createElement('button');
         done.type = 'button';

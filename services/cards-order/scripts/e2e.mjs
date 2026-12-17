@@ -582,6 +582,44 @@ async function main() {
     await sp390.context().close();
   }
 
+  // Embed mode (?embed=flash) needs the app's WebView bridge. In a normal
+  // browser a stranger's flag is ignored: no embedded look, nothing stored,
+  // QR and Copy not hidden.
+  {
+    const eb = await newPage(390);
+    await eb.goto(`${WEB}/cards/?embed=flash&theme=dark`, { waitUntil: 'networkidle' });
+    const plain = await eb.evaluate(() => ({
+      cls: document.documentElement.classList.contains('fc-embed'),
+      on: Boolean(window.fcEmbed && window.fcEmbed.on),
+      stored: sessionStorage.getItem('fcEmbed'),
+      theme: sessionStorage.getItem('fcEmbedTheme'),
+    }));
+    check('embed: flag without the app bridge is ignored', !plain.cls && !plain.on);
+    check('embed: flag without the app bridge stores nothing', plain.stored === null && plain.theme === null);
+    const qrRule = await eb.evaluate(() => {
+      const probe = document.createElement('div'); probe.id = 'fc-qr'; document.body.appendChild(probe);
+      const hidden = getComputedStyle(probe).display === 'none'; probe.remove(); return hidden;
+    });
+    check('embed: QR is not hidden without the app bridge', qrRule === false);
+    await eb.context().close();
+
+    const ea = await newPage(390);
+    const sent = [];
+    await ea.exposeFunction('__fcSent', (m) => sent.push(m));
+    await ea.addInitScript(() => { window.ReactNativeWebView = { postMessage: (m) => window.__fcSent(m) }; });
+    await ea.goto(`${WEB}/cards/?embed=flash&theme=dark`, { waitUntil: 'networkidle' });
+    const app = await ea.evaluate(() => ({
+      cls: document.documentElement.classList.contains('fc-embed'),
+      theme: document.documentElement.getAttribute('data-fc-theme'),
+      stored: sessionStorage.getItem('fcEmbed'),
+    }));
+    check('embed: with the app bridge the embedded look is on', app.cls && app.theme === 'dark' && app.stored === 'flash');
+    await until(async () => sent.length > 0, 3000).catch(() => {});
+    const types = sent.map((m) => { try { return JSON.parse(m).type; } catch (e) { return 'bad'; } });
+    check('embed: the page sends only known messages', types.length > 0 && types.every((t) => ['nav', 'order', 'pay', 'close'].includes(t)), types.join(','));
+    await ea.context().close();
+  }
+
   const own = errors.filter((e) => !/btc|coingecko|price|ERR_NAME_NOT_RESOLVED/i.test(e));
   check('no page errors', own.length === 0, own.slice(0, 5).join(' | '));
   if (errors.length !== own.length) console.log('ignored third-party errors:', errors.filter((e) => !own.includes(e)).slice(0, 5));

@@ -1,6 +1,10 @@
 /* Flash app embed mode: ?embed=flash, with the app's light/dark theme.
    Loaded first in <head> so the page never paints the site chrome or the
-   wrong theme. Plain ES5, no dependencies. */
+   wrong theme. Plain ES5, no dependencies.
+   Embed mode needs the app's WebView bridge (window.ReactNativeWebView with a
+   postMessage function, which the WebView defines before any page script
+   runs). In a normal browser the flag is ignored and nothing is stored, so
+   the QR and Copy stay and a stranger's link cannot strand a buyer. */
 (function () {
   "use strict";
 
@@ -10,6 +14,14 @@
   var queryEmbed = null;
   var queryTheme = null;
   var stored = null;
+  var bridge = false;
+
+  try {
+    bridge = Boolean(window.ReactNativeWebView) &&
+      typeof window.ReactNativeWebView.postMessage === "function";
+  } catch (e) {
+    bridge = false;
+  }
 
   try {
     params = new URLSearchParams(window.location.search);
@@ -21,18 +33,20 @@
     queryTheme = params.get("theme");
   }
 
-  if (queryEmbed === "flash") {
+  if (bridge && queryEmbed === "flash") {
     on = true;
     try {
       sessionStorage.setItem("fcEmbed", "flash");
     } catch (e) {}
-  } else {
+  } else if (bridge) {
     try {
       if (sessionStorage.getItem("fcEmbed") === "flash") on = true;
     } catch (e) {}
   }
 
-  if (queryTheme === "light" || queryTheme === "dark") {
+  if (!on) {
+    theme = "";
+  } else if (queryTheme === "light" || queryTheme === "dark") {
     theme = queryTheme;
     try {
       sessionStorage.setItem("fcEmbedTheme", theme);
