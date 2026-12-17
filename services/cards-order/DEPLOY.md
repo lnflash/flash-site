@@ -12,7 +12,7 @@ Nothing here has been run yet. Each step says what to check before you go on. `$
 | Service code | `/opt/stack/cards-order/app` | `services/cards-order` from the repo, read-only in the container |
 | Settings and keys | `/opt/stack/cards-order/cards-order.env` | chmod 600. Never in any repo. |
 | Orders and outbox | `/opt/stack/cards-order/data` | Owned by uid 1000, chmod 700. Holds names, addresses and emails. |
-| Backups | `/root/backups/cards-order/` | Daily tarballs, chmod 600 |
+| Backups | `/root/backups/cards-order/daily/` | Daily archives of the data folder, chmod 600, kept 30 days (section 6) |
 
 `/opt/stack` is itself a git repo. Keep the new folder out of it: `echo cards-order/ >> /opt/stack/.git/info/exclude`, then `git -C /opt/stack status` must not list it.
 
@@ -145,6 +145,8 @@ The live guard refuses to start, and lists what is missing, unless all of these 
 - `SHIP_FROM_STREET1`, `_CITY`, `_STATE`, `_ZIP` and `_PHONE` are set explicitly, are not Shippo's San Francisco example or a 555-01xx phone, and `SHIP_FROM_IS_PLACEHOLDER=0`. The ship-from address goes on labels only; buyer pages and buyer emails never show it
 - `MAIL_TRANSPORT=sendgrid` with a readable `SENDGRID_API_KEY_FILE` holding an `SG.` key (or `mailgun` with its domain and key)
 - `SHIPPO_API_URL`, `SENDGRID_API_URL` and `MAILGUN_API_URL` are unset or the real https services (`api.goshippo.com`, `api.sendgrid.com` or `api.eu.sendgrid.com`, `api.mailgun.net` or `api.eu.mailgun.net`), so a mock URL left from testing cannot take a live key; `ORDER_EMAIL_TO` and `ORDER_EMAIL_REPLY_TO` are addresses
+- `ADDRESS_SUGGEST_URL` is unset or https (not `mock`)
+- `DISCORD_WEBHOOK_URL_FILE` is unset, or names a file holding one `https://discord.com/api/webhooks/` address: any other address stops the start
 
 Test mode in turn refuses a live Shippo key and the production Flash API, so a test install can never take real money or buy real postage. In live, "Test: mark paid" and the test tracking buttons are gone and their routes answer 403.
 
@@ -161,6 +163,16 @@ Also decide before the switch: `CUSTOMS_*` (description, HS code, value per card
 - `ADDRESS_CHECK_DAILY_CAP` (default 100): Shippo calls per UTC day for the whole service. The count is kept in `DATA_DIR/address-checks.json`, so a restart does not reset it.
 
 At any cap the check is skipped and the order goes on; a buyer is never blocked. The log line `address check daily cap reached` (or `hourly cap reached for one IP`) carries only the count and the cap, never an IP or an address, and each `address checked` line carries `today`, the day's count so far.
+
+### Paid-order alert
+
+Optional: one Discord message on your phone for each paid order.
+
+1. In the Discord channel's settings: Integrations, Webhooks, New Webhook, Copy Webhook URL. Anyone holding that address can post to the channel, so treat it as a key.
+2. Droplet: put it in a chmod 600 file the service can read, the same way as the SendGrid key file, and set `DISCORD_WEBHOOK_URL_FILE` to that file's path as the service sees it.
+3. Restart and read the start-up line: it must say `paidAlerts: on`. In test mode, mark a test order paid on the admin page: the channel gets `[TEST] eCash Card order paid: <id>, <n> cards to <country>, <service>, <total> total`.
+
+The message holds only the order id, card count, country, shipping service and total; never the buyer's name, email, organisation or address, and it can ping nobody. A slow or failing webhook never changes the order, the buyer's page or the emails; it logs `paid alert failed` with the order id. A bad address stops a live start. In test mode a valid address posts the alert with a `[TEST] ` prefix, and a bad address is ignored with one start-up line. Empty the setting to turn alerts off.
 
 ### The env file for live
 
@@ -201,6 +213,12 @@ ADDRESS_VALIDATION=on
 ADDRESS_CHECK_PER_IP_HOUR=10
 ADDRESS_CHECK_DAILY_CAP=100
 
+# Suggestions while typing the street (the defaults; the URL must be https in live)
+ADDRESS_SUGGEST_URL=https://photon.komoot.io/api/
+ADDRESS_SUGGEST_PER_IP_HOUR=60
+ADDRESS_SUGGEST_DAILY_CAP=3000
+ADDRESS_SUGGEST_TIMEOUT_MS=2500
+
 SHIPPO_API_KEY_FILE=/run/secrets/shippo_live_key   # or SHIPPO_API_KEY=<shippo_live_...>
 SHIPPO_WEBHOOK_TOKEN=<openssl rand -hex 24>          # or SHIPPO_WEBHOOK_HMAC_SECRET=<from Shippo>
 
@@ -213,6 +231,8 @@ SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key
 MAIL_FROM=eCash Card <noreply@getflash.io>
 ORDER_EMAIL_REPLY_TO=card@getflash.io
 ORDER_EMAIL_TO=card@getflash.io
+
+DISCORD_WEBHOOK_URL_FILE=/run/secrets/discord_webhook   # optional: paid-order alert (see above)
 ```
 
 Steps:
@@ -226,22 +246,42 @@ Steps:
 
 ## 6. Backups
 
-Orders are small JSON files. Back them up daily on the droplet and copy them off it now and then.
+`deploy/backup-orders.sh` copies the data folder (orders, outbox, address-check count) once a day to `/root/backups/cards-order/daily/orders-YYYYMMDD-HHMM.tgz`. Archives are readable by root only and kept 30 days; older ones in that folder are deleted, nothing else. The service keeps running while it copies. The script prints one line (file name, file count, size), never order content, and exits non-zero with a one-line message if the data folder is missing or the archive is empty. It replaces the earlier `/etc/cron.daily/cards-order-backup`: if that file exists, `rm /etc/cron.daily/cards-order-backup`.
+
+Install, as root on the droplet (the script arrives with the service code in `app/deploy/`):
 
 ```bash
-cat > /etc/cron.daily/cards-order-backup <<'EOF'
-#!/bin/sh
-set -e
-umask 077
-tar czf /root/backups/cards-order/data-$(date +%Y%m%d).tar.gz -C /opt/stack/cards-order data cards-order.env
-find /root/backups/cards-order -name 'data-*.tar.gz' -mtime +30 -delete
-EOF
-chmod 700 /etc/cron.daily/cards-order-backup && /etc/cron.daily/cards-order-backup && ls -l /root/backups/cards-order
+mkdir -p /root/backups/cards-order/daily && chmod 700 /root/backups/cards-order
+sh /opt/stack/cards-order/app/deploy/backup-orders.sh && ls -l /root/backups/cards-order/daily
+crontab -e   # add the line below
 ```
 
-The tarball holds the env file too, so it holds keys: keep it chmod 600 and off any shared drive. Copy it off the droplet weekly, for example `scp $DROPLET:/root/backups/cards-order/data-*.tar.gz` to an encrypted folder on your Mac.
+```cron
+17 3 * * * sh /opt/stack/cards-order/app/deploy/backup-orders.sh >> /root/backups/cards-order/backup-orders.log 2>&1
+```
 
-Restore: stop the service, move the current `data` aside, `tar xzf` the backup into `/opt/stack/cards-order`, `chown -R 1000:1000 data`, start the service.
+That runs daily at 03:17 server time and appends its line to `/root/backups/cards-order/backup-orders.log`. `CARDS_ORDER_DATA` and `CARDS_ORDER_BACKUPS` override the two folders.
+
+This copy sits on the same server as the orders. It guards against a mistake or a bad deploy, not against losing the server. Copy the archives off the droplet too, for example weekly: `scp $DROPLET:/root/backups/cards-order/daily/orders-*.tgz` to an encrypted folder on your Mac. They hold buyers' names and addresses, so keep them off any shared drive. The env file and key files are not in them: keep your own copy of those (`cp cards-order.env cards-order.env.bak`).
+
+List what an archive holds (file names only):
+
+```bash
+tar -tzf /root/backups/cards-order/daily/orders-20261216-0317.tgz
+```
+
+Put one order file back (the service can stay up; the rename swaps the file in one step):
+
+```bash
+A=/root/backups/cards-order/daily/orders-20261216-0317.tgz   # the archive to restore from
+ID=<order id>
+D=/opt/stack/cards-order/data/orders
+R=$(mktemp -d) && tar -xzf "$A" -C "$R" "data/orders/$ID.json"
+install -o 1000 -g 1000 -m 600 "$R/data/orders/$ID.json" "$D/.$ID.restore" && mv "$D/.$ID.restore" "$D/$ID.json"
+rm -rf "$R"
+```
+
+Whole folder: `docker compose stop cards-order`, move the current `data` aside, `tar -xzf` the archive into `/opt/stack/cards-order`, `chown -R 1000:1000 data && chmod 700 data`, then `docker compose up -d cards-order`.
 
 ## 7. Updating
 

@@ -225,7 +225,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
       t: new Date().toISOString(), msg: 'cards-order listening', host: cfg.host, port: cfg.port, mode: cfg.mode,
       shippo: cfg.shippo.apiKey ? cfg.shippo.apiUrl : 'not configured',
       flash: cfg.flash.walletId || cfg.flash.payeeUsername ? `${cfg.flash.apiUrl} (${cfg.flash.apiKey ? 'api key' : 'on behalf of ' + (cfg.flash.payeeUsername ? 'user ' + cfg.flash.payeeUsername : 'wallet')})` : 'not configured',
-      mail: cfg.mail.transport, pricePlaceholder: cfg.cardPriceIsPlaceholder,
+      mail: cfg.mail.transport, pricePlaceholder: cfg.cardPriceIsPlaceholder, paidAlerts: cfg.alert.state,
     }));
   });
 }
