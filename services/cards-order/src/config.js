@@ -140,7 +140,7 @@ export function loadConfig() {
       transport: str('MAIL_TRANSPORT', 'outbox'), // outbox | sendgrid | mailgun
       to: str('ORDER_EMAIL_TO', 'card@getflash.io'),
       // MAIL_FROM; ORDER_EMAIL_FROM is the older name and still read.
-      from: str('MAIL_FROM', str('ORDER_EMAIL_FROM', 'Flashcard <noreply@getflash.io>')),
+      from: str('MAIL_FROM', str('ORDER_EMAIL_FROM', 'eCash Card <noreply@getflash.io>')),
       // Every email (the three to the buyer and the order email) asks replies to go here.
       replyTo: str('ORDER_EMAIL_REPLY_TO', 'card@getflash.io'),
       sendgridApiKey: secret('SENDGRID_API_KEY'),

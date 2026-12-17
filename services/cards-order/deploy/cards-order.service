@@ -1,7 +1,7 @@
 # systemd unit for running the service on the host instead of in compose. Not installed anywhere yet.
 # Install: copy services/cards-order to /opt/cards-order, the env file to /etc/cards-order.env (chmod 600).
 [Unit]
-Description=Flashcard order service (getflash.io/api/cards)
+Description=eCash Card order service (getflash.io/api/cards)
 After=network-online.target
 Wants=network-online.target
 

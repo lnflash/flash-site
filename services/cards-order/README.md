@@ -1,4 +1,4 @@
-# Flashcard order service
+# eCash Card order service
 
 Runs next to the static site and answers `getflash.io/api/cards/*` for the checkout at `/cards/` and the order page at `/cards/order/?id=...`. Node 20 or later, no npm dependencies. Orders are JSON files under `DATA_DIR`.
 

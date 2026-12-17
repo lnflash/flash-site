@@ -1,4 +1,4 @@
-// Flashcard order service. Plain node:http, no dependencies.
+// eCash Card order service. Plain node:http, no dependencies.
 // Every route lives under /api/cards/ so Caddy can pass the path through unchanged.
 import http from 'node:http';
 import crypto from 'node:crypto';

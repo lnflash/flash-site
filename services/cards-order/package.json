@@ -2,7 +2,7 @@
   "name": "flash-cards-order",
   "version": "0.1.0",
   "private": true,
-  "description": "Flashcard checkout: quotes, Lightning invoices, labels and tracking for getflash.io/cards",
+  "description": "eCash Card checkout: quotes, Lightning invoices, labels and tracking for getflash.io/cards",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

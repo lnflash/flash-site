@@ -1,4 +1,4 @@
-/* Flashcard order status: the steps from paid to delivered, from /api/cards/orders/<id>. */
+/* eCash Card order status: the steps from paid to delivered, from /api/cards/orders/<id>. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -26,22 +26,24 @@
   var HEAD = {
     pending: ['Waiting for payment', 'Pay the Lightning invoice on the order page to start.'],
     expired: ['Invoice expired', 'Nothing was paid. Start a new order when you are ready.'],
-    paid: ['Paid', 'We are packing your Flashcards.'],
+    paid: ['Order placed', 'We are making and packing your eCash Cards. Made to order. Ships within 2 business days.'],
     label: ['Label created', 'Your parcel is packed and waiting for the carrier.'],
-    dropped_off: ['With the carrier', 'Your parcel is on its way.'],
+    dropped_off: ['Shipped', 'Your order has shipped.'],
     in_transit: ['In transit', 'Your parcel is moving.'],
     out_for_delivery: ['Out for delivery', 'Your parcel arrives today.'],
-    delivered: ['Delivered', 'Your Flashcards have arrived.']
+    delivered: ['Delivered', 'Your eCash Cards have arrived.']
   };
 
   function render(o) {
     $('fc-testbar').hidden = o.mode !== 'test';
+    var badge = $('fc-badge');
+    if (badge) { badge.textContent = '\u00d7' + o.cards; badge.hidden = false; document.body.setAttribute('data-many', o.cards < 2 ? '0' : o.cards < 3 ? '1' : '2'); }
     var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status;
     var h = HEAD[cur] || HEAD.paid;
     text($('fc-s-kicker'), 'Order ' + o.id.toUpperCase());
     text($('fc-s-title'), h[0]);
     text($('fc-s-sub'), h[1] + (o.eta && cur !== 'delivered' ? ' Expected ' + day(o.eta) + '.' : ''));
-    document.title = h[0] + ' | Your Flashcard order | Flash';
+    document.title = h[0] + ' | Your eCash Card order | Flash';
 
     var pb = $('fc-s-problem');
     pb.hidden = !o.problem;
@@ -68,8 +70,8 @@
     }
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
-    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Delivery', o.delivery.service], ['Total', money(o.totals.totalCents)]];
-    if (o.shipment) rows.push(['Tracking', o.shipment.trackingNumber]);
+    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]];
+    if (o.shipment) rows.push(['Tracking number', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');
       d.appendChild(text(document.createElement('dt'), r[0]));

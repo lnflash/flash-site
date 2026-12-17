@@ -5,20 +5,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <title>Your Flashcard order | Flash</title>
-  <meta name="title" content="Your Flashcard order | Flash">
+  <title>Your eCash Card order | Flash</title>
+  <meta name="title" content="Your eCash Card order | Flash">
   <meta name="robots" content="noindex">
   <meta name="description"
-    content="Order Flashcards for your community or business. See the full price with shipping and pay with Lightning.">
+    content="Order eCash Cards for your community or business. See the full price with shipping and pay with Lightning.">
   <meta name="author" content="Flash">
 
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://getflash.io/cards/">
-  <meta property="og:title" content="Order Flashcards | Flash">
+  <meta property="og:title" content="Order eCash Cards | Flash">
   <meta property="og:description"
-    content="Order Flashcards for your community or business. See the full price with shipping and pay with Lightning.">
+    content="Order eCash Cards for your community or business. See the full price with shipping and pay with Lightning.">
   <meta property="og:image" content="https://getflash.io/assets/merchants/flash-pos-v1/og.jpg">
-  <meta property="og:image:alt" content="The Flashcard beside a card tapped to the back of a phone">
+  <meta property="og:image:alt" content="The eCash Card beside a card tapped to the back of a phone">
   <meta property="twitter:card" content="summary_large_image">
   <meta name="twitter:site" content="@LNFlash">
 
@@ -40,27 +40,31 @@
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
-  <link rel="stylesheet" href="/cards/checkout.css?v=c3">
+  <link rel="stylesheet" href="/cards/checkout.css?v=c8">
 </head>
 
-<body class="home-page ks-redesign">
+<body class="home-page ks-redesign fc-app fc-status-app" data-step="1">
 
   <div id="header-placeholder"></div>
 
-  <main>
-    <section id="ks-hero" class="ks-insert fc-hero fc-hero-short">
-      <div class="ks-insert-inner">
-        <div class="ks-insert-copy">
-          <p class="ks-where">Flashcard</p>
-          <h1>Your order</h1>
+  <main id="fc-order" class="fc-shell">
+    <p class="fc-testbar" id="fc-testbar" hidden>Test order. Nothing here is a real payment or parcel.</p>
+    <section class="fc-stage" aria-labelledby="fc-track-h">
+      <h1 class="fc-track-h" id="fc-track-h">Track your order</h1>
+      <div class="fc-card3d">
+        <div class="fc-tilt" id="fc-tilt">
+          <span class="fc-ghost fc-ghost-2" aria-hidden="true"></span>
+          <span class="fc-ghost fc-ghost-1" aria-hidden="true"></span>
+          <div class="fc-card">
+            <picture><source type="image/webp" srcset="/assets/merchants/flash-pos-v1/cards/flash-card.webp"><img src="/assets/merchants/flash-pos-v1/cards/flash-card.jpg" width="720" height="455" decoding="async" alt="The eCash Card: a silver hummingbird engraved on a charcoal card."></picture>
+            <span class="fc-sheen" aria-hidden="true"></span>
+          </div>
+          <span class="fc-badge" id="fc-badge" aria-hidden="true" hidden></span>
         </div>
+        <span class="fc-floor" aria-hidden="true"></span>
       </div>
     </section>
-
-    <section id="fc-order" class="home-section">
-      <div class="home-wrap">
-        <p class="fc-testbar" id="fc-testbar" hidden>Test order. Nothing here is a real payment or parcel.</p>
-        <div class="fc-panel fc-status" id="fc-status" aria-live="polite">
+    <div class="fc-panel fc-status" id="fc-status" aria-live="polite">
           <div class="fc-status-head">
             <p class="fc-kicker" id="fc-s-kicker">Loading your order</p>
             <h2 id="fc-s-title"></h2>
@@ -74,14 +78,12 @@
             <p class="fc-hint">Questions? Email <a class="fc-link" href="mailto:card@getflash.io">card@getflash.io</a> with your order number.</p>
           </div>
         </div>
-      </div>
-    </section>
   </main>
 
   <div id="footer-placeholder"></div>
   <div id="svg-icons-placeholder"></div>
   <script src="/js/core/component-loader.js"></script>
-  <script src="/cards/order/order.js?v=c1"></script>
+  <script src="/cards/order/order.js?v=c2"></script>
 
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"
     integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>
