@@ -133,11 +133,11 @@
     }, label, h('span', { class: 'ad-count', text: String(counts[k]) }))));
     const f = (FILTERS.find(([k]) => k === st.filter) || FILTERS[0])[2];
     const q = st.query.trim().toLowerCase();
-    const rows = st.orders.filter(f).filter((o) => !q || [o.organisation, o.id, o.countryName, o.city, o.tracking].join(' ').toLowerCase().includes(q));
+    const rows = st.orders.filter(f).filter((o) => !q || [o.organisation, o.name, o.id, o.countryName, o.city, o.tracking].join(' ').toLowerCase().includes(q));
     $('ad-rows').replaceChildren(...rows.map((o) => h('li', { class: 'ad-row' },
       h('a', { href: `#/o/${o.id}`, 'data-id': o.id },
         h('span', { class: 'ad-row-line' },
-          h('span', { class: 'ad-row-org' }, o.organisation, o.mode === 'test' ? h('span', { class: 'ad-tag', text: 'TEST' }) : null),
+          h('span', { class: 'ad-row-org' }, o.organisation || o.name, o.mode === 'test' ? h('span', { class: 'ad-tag', text: 'TEST' }) : null),
           chip(o.labelUnclear && !o.tracking ? 'problem' : o.status)),
         h('span', { class: 'ad-row-line' },
           h('span', { class: 'ad-row-what', text: `${o.cards} cards · ${o.countryName} · ${usd(o.totalCents)}` }),
@@ -206,7 +206,7 @@
     const parts = [];
 
     parts.push(h('div', { class: 'ad-head' },
-      h('h1', { text: o.buyer.organisation }),
+      h('h1', { text: who(o) }),
       chip(o.status),
       o.mode === 'test' ? h('span', { class: 'ad-tag', text: 'TEST' }) : null,
       h('span', { class: 'ad-id', text: o.id })));
@@ -216,7 +216,7 @@
     // Pack
     parts.push(sec('Pack',
       h('div', { class: 'ad-pack' }, h('span', { class: 'ad-pack-n', id: 'ad-cards', text: String(o.cards) }),
-        h('p', { class: 'ad-pack-t' }, 'eCash Cards', h('span', { text: `for ${o.buyer.organisation}` }))),
+        h('p', { class: 'ad-pack-t' }, 'eCash Cards', h('span', { text: `for ${who(o)}` }))),
       paid ? h('div', { class: 'ad-btns' }, btn('Print packing slip', 'ad-btn-block', () => printSlip(o), { id: 'ad-slip-btn' })) : null));
 
     // Ship to
@@ -344,6 +344,9 @@
     return sec('Label', ...kids);
   }
 
+  // The organisation is optional; without one, the recipient's name stands in.
+  function who(o) { return o.buyer.organisation || o.address.name; }
+
   // ---------- packing slip ----------
   function printSlip(o) {
     const slip = $('ad-slip');
@@ -356,7 +359,7 @@
           h('h3', { text: 'From' }), h('p', { text: 'Flash · card@getflash.io' }))),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Item' }), h('th', { text: 'Quantity' }))),
         h('tbody', {}, h('tr', {}, h('td', { text: 'eCash Card' }), h('td', { id: 'sl-qty', text: String(o.cards) })))),
-      h('p', { class: 'sl-foot', text: `Thank you, ${o.buyer.organisation}. Questions? Write to card@getflash.io with order ${o.id}.` }));
+      h('p', { class: 'sl-foot', text: `Thank you, ${who(o)}. Questions? Write to card@getflash.io with order ${o.id}.` }));
     window.print();
   }
 

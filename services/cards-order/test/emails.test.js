@@ -89,3 +89,12 @@ test('.eml: plain text alone, or text and HTML as multipart/alternative', () => 
   assert.equal(both.split(`--${b}`).length, 4);
   assert.ok(both.includes('Content-Type: text/html; charset=utf-8') && both.trimEnd().endsWith(`--${b}--`));
 });
+
+test('no organisation name: every email greets the recipient by name, with nothing empty or undefined', () => {
+  const o = order({ buyer: { organisation: '', email: 'club@example.com' } });
+  for (const m of all(o)) {
+    assert.ok(m.text.startsWith('Hi Keisha Brown,\n'), m.text.slice(0, 40));
+    assert.ok(m.html.includes('Hi Keisha Brown,'));
+    for (const bad of ['undefined', 'Hi ,', 'Hi  ', '()', ' ,']) assert.ok(!m.text.includes(bad) && !m.html.includes(bad), bad);
+  }
+});

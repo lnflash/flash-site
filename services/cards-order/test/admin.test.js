@@ -245,3 +245,22 @@ test('buyer emails cannot name a second mailbox', async () => {
     }
   } finally { t.close(); }
 });
+
+test('an order without an organisation name: list carries the recipient name, detail and public view read empty', async () => {
+  const t = await setup();
+  try {
+    const q = (await t.call('POST', '/quote', { cards: 5, address: ADDRESS }, null)).body;
+    const made = await t.call('POST', '/orders', { cards: 5, address: ADDRESS, email: 'solo@example.com', quoteId: q.quoteId, rateId: q.rates[0].id }, null);
+    assert.equal(made.status, 201);
+    const row = (await t.call('GET', '/admin/orders')).body.find((r) => r.id === made.body.id);
+    assert.equal(row.organisation, '');
+    assert.equal(row.name, 'Keisha Brown');
+    assert.ok(!JSON.stringify(row).includes('solo@example.com') && !JSON.stringify(row).includes('Hope Road'));
+    const d = (await t.call('GET', `/admin/orders/${made.body.id}`)).body;
+    assert.equal(d.buyer.organisation, '');
+    assert.equal(d.address.name, 'Keisha Brown');
+    const pub = (await t.call('GET', `/orders/${made.body.id}`, null, null)).body;
+    assert.equal(pub.organisation, '');
+    assert.ok(!JSON.stringify(pub).includes('undefined'));
+  } finally { t.close(); }
+});

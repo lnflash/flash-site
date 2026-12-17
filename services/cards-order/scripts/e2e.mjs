@@ -246,8 +246,9 @@ async function main() {
   await page.fill('#fc-email', 'not-an-email');
   await pay(page);
   const alert = await until(async () => (await page.locator('#fc-alert').isVisible()) ? await page.locator('#fc-alert').innerText() : null);
-  check('bad input: summary of fixes', alert === '2 fields need a fix.', alert || 'none');
-  check('bad input: field errors and focus', (await page.locator('#fc-org-err').innerText()).length > 0 && (await page.locator('#fc-email-err').innerText()).includes('name@example.com') && (await page.evaluate(() => document.activeElement.id)) === 'fc-org');
+  check('bad input: summary of fixes', alert === 'One field needs a fix.', alert || 'none');
+  check('bad input: field errors and focus; an empty organisation name is fine', (await page.locator('#fc-org-err').innerText()) === '' && (await page.locator('#fc-email-err').innerText()).includes('name@example.com') && (await page.evaluate(() => document.activeElement.id)) === 'fc-email');
+  check('organisation name is marked optional', (await page.locator('label[for="fc-org"]').innerText()) === 'Community or organisation name (optional)');
   check('bad input: aria-invalid set', (await page.getAttribute('#fc-email', 'aria-invalid')) === 'true');
   await shot(page, 'errors-390');
   // US: state pick list and a ZIP code in the right shape
@@ -317,8 +318,22 @@ async function main() {
   check('QR code drawn', (await page.locator('#fc-qr svg').count()) === 1);
   const fitInv = await fits(page);
   check('invoice fits the screen', fitInv === true, String(fitInv));
-  const pr = (await page.getAttribute('#fc-open-wallet', 'href')).replace(/^lightning:/, '');
-  check('wallet link carries the invoice', /^ln/.test(pr));
+  const owHref = await page.getAttribute('#fc-open-wallet', 'href');
+  const pr = owHref.replace(/^flash:\/\//, '');
+  check('wallet link carries the invoice', /^flash:\/\/ln/.test(owHref) && /^ln/.test(pr));
+  check('Open wallet falls back to lightning:', (await page.getAttribute('#fc-open-wallet', 'data-fallback')) === 'lightning:' + pr);
+  // Press it twice: Flash first at once, lightning: about 1.5 s later because the page stayed visible, nothing more.
+  const nav = await page.evaluate(async () => {
+    const seen = [], t0 = Date.now(), b = document.getElementById('fc-open-wallet');
+    window.fcNav = (u) => seen.push([u.split(':')[0], Date.now() - t0]);
+    b.click(); b.click();
+    const busy = b.getAttribute('aria-disabled');
+    await new Promise((r) => setTimeout(r, 2200));
+    window.fcNav = null;
+    return { seen, busy, after: b.getAttribute('aria-disabled') };
+  });
+  check('Open wallet: Flash link first, lightning: after about 1.5 s, one press at a time', nav.seen.length === 2 && nav.seen[0][0] === 'flash' && nav.seen[0][1] < 300 && nav.seen[1][0] === 'lightning' && nav.seen[1][1] >= 1400 && nav.seen[1][1] < 2100 && nav.busy === 'true' && nav.after === null, JSON.stringify(nav));
+  check('QR and Copy invoice stay after Open wallet', (await page.locator('#fc-qr svg').count()) === 1 && (await page.locator('#fc-copy').isVisible()) && (await page.locator('#fc-invoice').isVisible()) && !(await page.locator('#fc-alert').isVisible()));
   await shot(page, 'invoice-390');
 
   // Simulated payment
