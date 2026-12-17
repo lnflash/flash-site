@@ -6,6 +6,11 @@
   var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   var timer = null;
 
+  if (window.fcEmbed && fcEmbed.on) {
+    fcEmbed.post({ type: 'nav', canGoBack: false });
+    fcEmbed.onBack = function () { fcEmbed.post({ type: 'close' }); };
+  }
+
   function money(c) {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: c % 100 ? 2 : 0 }).format(c / 100);
   }

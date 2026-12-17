@@ -574,3 +574,33 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app .fc-asug .fc-list [role="option"] { font-size: 14px; }
 .fc-app .fc-credit { margin: 4px 2px 0; font-size: 11px; line-height: 1.3; color: var(--fc-muted); }
 .fc-app.fc-sugopen .fc-stage { display: none; }
+/* Flash app embed (?embed=flash). .fc-embed sits on <html>; the app passes its theme so the phone's dark setting cannot change the page. */
+.fc-embed #header-placeholder, .fc-embed #footer-placeholder { display: none; }
+/* The tokens are stated on <html> and again on the .fc-app body: the body's own .fc-app block would otherwise win over inherited values. */
+.fc-embed[data-fc-theme="light"],
+.fc-embed[data-fc-theme="light"] .fc-app {
+  --fc-page: #ECEEF2; --fc-ink: #0F1216; --fc-muted: #5E6470; --fc-accent: #007856; --fc-accent-text: #006B4D;
+  --fc-surf-a: #FFFFFF; --fc-surf-b: #E7EAEE; --fc-line: #DCE0E6; --fc-field: #FFFFFF; --fc-field-line: #C9CFD8;
+  --fc-inset: inset 0 1.5px 0 #FFFFFF, inset 0 0 0 1px rgba(255,255,255,.8), inset 0 -1px 0 rgba(15,20,30,.07);
+  --fc-shadow: 0 1px 2px rgba(16,24,40,.10), 0 12px 32px rgba(16,24,40,.10);
+  --fc-btn-a: #078560; --fc-btn-b: #00664A; --fc-btn-line: #00573F;
+  --fc-btn-glow: 0 1px 2px rgba(0,0,0,.10), 0 8px 18px rgba(0,120,86,.28);
+  --fc-chip-a: #FFFFFF; --fc-chip-b: #DDE2E8; --fc-floor: rgba(10,14,20,.30); --fc-err: #B42318;
+  --fc-ease: cubic-bezier(.18,.83,.22,1); --fc-t-step: 520ms; --fc-t-ui: 180ms;
+  --fc-top: 50px;
+}
+.fc-embed[data-fc-theme="dark"],
+.fc-embed[data-fc-theme="dark"] .fc-app {
+  --fc-page: #050607; --fc-ink: #F4F5F7; --fc-muted: #B4BAC4; --fc-accent: #36C48F; --fc-accent-text: #5FD8A8;
+  --fc-surf-a: #1C1F24; --fc-surf-b: #111317; --fc-line: #2A2E35; --fc-field: #15181C; --fc-field-line: #3A3F48;
+  --fc-inset: inset 0 1px 0 rgba(255,255,255,.10), inset 0 0 0 1px rgba(255,255,255,.04);
+  --fc-shadow: 0 1px 2px rgba(0,0,0,.5), 0 14px 36px rgba(0,0,0,.55);
+  --fc-chip-a: #3E434B; --fc-chip-b: #1E2126; --fc-floor: rgba(0,0,0,.65); --fc-err: #FF8A7A;
+}
+.fc-embed[data-fc-theme="light"] body,
+.fc-embed[data-fc-theme="dark"] body { background: var(--fc-page); }
+/* 16px keeps iOS from zooming a focused field */
+.fc-embed input, .fc-embed select, .fc-embed textarea { font-size: 16px !important; }
+/* The app shows the invoice and its copy action itself, unless it did not take the payment (.fc-fallback) */
+.fc-embed #fc-invoice:not(.fc-fallback) #fc-qr, .fc-embed #fc-invoice:not(.fc-fallback) #fc-copy { display: none; }
+.fc-embed-help { margin: 0; max-width: 32ch; text-align: center; color: var(--fc-ink, inherit); font: 500 14px/1.35 var(--font-body); }

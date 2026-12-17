@@ -61,6 +61,7 @@
     render();
     place(true);
     swing(dir);
+    if (window.fcOnStep) window.fcOnStep();
     try { history[o.push ? 'pushState' : 'replaceState']({ fcStep: n }, ''); } catch (e) {}
     if (o.focus) focusStep(n, o.focus);
   }
@@ -124,7 +125,8 @@
   // For checkout.js: a field it must focus (a Pay error, the address check) brings its step forward first.
   window.fcSteps = {
     go: function (n) { go(n); },
-    reveal: function (el) { var i = panes.indexOf(el && el.closest ? el.closest('.fc-pane') : null); if (i !== -1 && i !== cur) go(i); return i; }
+    reveal: function (el) { var i = panes.indexOf(el && el.closest ? el.closest('.fc-pane') : null); if (i !== -1 && i !== cur) go(i); return i; },
+    step: function () { return cur; }
   };
 
   /* ---------- desktop: the sheet is as tall as the step on screen ---------- */
