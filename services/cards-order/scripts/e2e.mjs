@@ -321,7 +321,7 @@ async function main() {
   const owHref = await page.getAttribute('#fc-open-wallet', 'href');
   const pr = owHref.replace(/^flash:\/\//, '');
   check('wallet link carries the invoice', /^flash:\/\/ln/.test(owHref) && /^ln/.test(pr));
-  check('Open wallet falls back to lightning:', (await page.getAttribute('#fc-open-wallet', 'data-fallback')) === 'lightning:' + pr);
+  check('wallet link is built from the checked invoice, no fallback read from the page', /^ln[a-z0-9]{20,2000}$/i.test(pr) && (await page.getAttribute('#fc-open-wallet', 'data-fallback')) === null);
   // Press it twice: Flash first at once, lightning: about 1.5 s later because the page stayed visible, nothing more.
   const nav = await page.evaluate(async () => {
     const seen = [], t0 = Date.now(), b = document.getElementById('fc-open-wallet');

@@ -623,19 +623,23 @@
   // with the invoice filled in. If this page is still on screen about 1.5 seconds later, the app did not open,
   // so hand the invoice to whichever wallet answers lightning:. One press at a time while waiting.
   // window.fcNav, when set, receives the address instead of the browser (the e2e script uses it).
-  var walletTimer = null, walletLeft = false;
+  // The links are built from walletInvoice, the invoice the service sent, kept only after it passes
+  // LN_INVOICE (letters and digits, starting with ln). Nothing is read back from the page to navigate.
+  var walletTimer = null, walletLeft = false, walletInvoice = '';
+  var LN_INVOICE = /^ln[a-z0-9]{20,2000}$/i;
+  function checkedInvoice(pr) { return typeof pr === 'string' && LN_INVOICE.test(pr) ? pr : ''; }
   function walletGo(u) { if (typeof window.fcNav === 'function') window.fcNav(u); else window.location.href = u; }
   function walletAway() { walletLeft = true; }
   document.addEventListener('visibilitychange', function () { if (document.hidden) walletAway(); });
   window.addEventListener('pagehide', walletAway);
   $('fc-open-wallet').addEventListener('click', function (e) {
-    var a = this, fallback = a.getAttribute('data-fallback');
-    if (!fallback) return;
+    var a = this;
     e.preventDefault();
-    if (walletTimer) return;
+    if (!walletInvoice || walletTimer) return;
+    var flash = 'flash://' + walletInvoice, fallback = 'lightning:' + walletInvoice;
     walletLeft = false;
     a.setAttribute('aria-disabled', 'true');
-    walletGo(a.href);
+    walletGo(flash);
     walletTimer = setTimeout(function () {
       walletTimer = null;
       a.removeAttribute('aria-disabled');
@@ -648,7 +652,9 @@
     $('fc-inv-usd').textContent = money(o.totals.totalCents);
     $('fc-inv-sats').textContent = o.payment.satoshis ? sats(o.payment.satoshis) : '';
     var ow = $('fc-open-wallet');
-    ow.href = 'flash://' + pr; ow.setAttribute('data-fallback', 'lightning:' + pr);
+    walletInvoice = checkedInvoice(pr);
+    // Plain href for accessibility and long-press copy only; the click handler never reads it.
+    ow.href = walletInvoice ? 'flash://' + walletInvoice : '#';
     try {
       var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
       $('fc-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
