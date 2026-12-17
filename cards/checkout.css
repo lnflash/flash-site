@@ -567,3 +567,10 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   .fc-app.fc-stepped .fc-pane { max-height: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .fc-app .fc-track { transition: none; } }
+
+/* Address suggestions under the street field (step 3): in the flow of the step, the card hero steps aside while open */
+.fc-app .fc-asug { margin-top: 6px; }
+.fc-app .fc-asug .fc-list { position: static; max-height: none; overflow: visible; box-shadow: none; }
+.fc-app .fc-asug .fc-list [role="option"] { font-size: 14px; }
+.fc-app .fc-credit { margin: 4px 2px 0; font-size: 11px; line-height: 1.3; color: var(--fc-muted); }
+.fc-app.fc-sugopen .fc-stage { display: none; }

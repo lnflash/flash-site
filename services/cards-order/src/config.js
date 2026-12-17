@@ -115,6 +115,14 @@ export function loadConfig() {
     // whole service (kept in DATA_DIR across restarts). At a cap the check is skipped and the order goes on.
     addressCheckPerIpHour: int('ADDRESS_CHECK_PER_IP_HOUR', 10),
     addressCheckDailyCap: int('ADDRESS_CHECK_DAILY_CAP', 100),
+    // Suggestions while the buyer types the street (Photon, OpenStreetMap data, free, no key; "mock" answers
+    // from a few canned results). Caps count real source calls only; at a cap the list is just empty.
+    addressSuggest: {
+      url: str('ADDRESS_SUGGEST_URL', 'https://photon.komoot.io/api/'),
+      perIpHour: int('ADDRESS_SUGGEST_PER_IP_HOUR', 60),
+      dailyCap: int('ADDRESS_SUGGEST_DAILY_CAP', 3000),
+      timeoutMs: int('ADDRESS_SUGGEST_TIMEOUT_MS', 2500),
+    },
 
     shippo: {
       apiUrl: str('SHIPPO_API_URL', 'https://api.goshippo.com').replace(/\/+$/, ''),
@@ -164,6 +172,10 @@ export function loadConfig() {
   if (!whole(cfg.invoiceExpiryMin) || cfg.invoiceExpiryMin < 1) throw new Error('INVOICE_EXPIRY_MIN must be a whole number, 1 or more');
   if (!whole(cfg.addressCheckPerIpHour) || cfg.addressCheckPerIpHour < 0) throw new Error('ADDRESS_CHECK_PER_IP_HOUR must be a whole number, 0 or more');
   if (!whole(cfg.addressCheckDailyCap) || cfg.addressCheckDailyCap < 0) throw new Error('ADDRESS_CHECK_DAILY_CAP must be a whole number, 0 or more');
+  for (const [k, n] of [['PER_IP_HOUR', cfg.addressSuggest.perIpHour], ['DAILY_CAP', cfg.addressSuggest.dailyCap], ['TIMEOUT_MS', cfg.addressSuggest.timeoutMs]]) {
+    if (!whole(n) || n < 0) throw new Error(`ADDRESS_SUGGEST_${k} must be a whole number, 0 or more`);
+  }
+  if (cfg.addressSuggest.url !== 'mock' && !/^https?:\/\/[^\s]+$/.test(cfg.addressSuggest.url)) throw new Error('ADDRESS_SUGGEST_URL must be an http(s) URL or mock');
   if (!['outbox', 'sendgrid', 'mailgun'].includes(cfg.mail.transport)) throw new Error('MAIL_TRANSPORT must be outbox, sendgrid or mailgun');
   if (!parseMailbox(cfg.mail.from)) throw new Error('MAIL_FROM must look like noreply@getflash.io or Name <noreply@getflash.io>');
   if (!parseMailbox(cfg.mail.to)) throw new Error('ORDER_EMAIL_TO must look like card@getflash.io or Name <card@getflash.io>');
@@ -201,6 +213,7 @@ export function loadConfig() {
     if (cfg.shipFromIsPlaceholder || unsetShipFrom.length) missing.push(`SHIP_FROM_* (set ${unsetShipFrom.join(', ') || 'all'} explicitly, and SHIP_FROM_IS_PLACEHOLDER=0)`);
     if (isExampleShipFrom(cfg.shipFrom)) missing.push("SHIP_FROM_* (your own address, not Shippo's San Francisco example or a 555-01xx phone)");
     if (cfg.mail.transport !== 'sendgrid' && cfg.mail.transport !== 'mailgun') missing.push('MAIL_TRANSPORT=sendgrid');
+    if (!/^https:\/\//.test(cfg.addressSuggest.url)) missing.push('ADDRESS_SUGGEST_URL (https, not mock; or leave it unset)');
     if (missing.length) throw new Error('Live mode needs: ' + missing.join(', '));
   }
   if (cfg.mode === 'test' && cfg.shippo.apiKey.startsWith('shippo_live_')) {
