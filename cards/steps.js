@@ -144,6 +144,7 @@
     $('fc-dock-sub').textContent = sub;
     $('fc-dock-sub').hidden = !early;
     $('fc-v-total').hidden = early;
+    $('fc-v-total2').textContent = t;
   }
   if ('MutationObserver' in window) {
     var mo = new MutationObserver(syncDock);
@@ -184,7 +185,7 @@
   function fit() {
     var h = vv ? vv.height : window.innerHeight;
     document.documentElement.style.setProperty('--fc-vh', h + 'px');
-    body.classList.toggle('fc-kb', h < window.innerHeight * 0.78);
+    body.classList.toggle('fc-kb', h < window.innerHeight * 0.78 && !$('fc-checkout').hidden);
   }
   if (vv) vv.addEventListener('resize', fit);
   fit();

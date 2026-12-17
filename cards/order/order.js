@@ -36,6 +36,8 @@
 
   function render(o) {
     $('fc-testbar').hidden = o.mode !== 'test';
+    var badge = $('fc-badge');
+    if (badge) { badge.textContent = '\u00d7' + o.cards; badge.hidden = false; document.body.setAttribute('data-many', o.cards < 2 ? '0' : o.cards < 3 ? '1' : '2'); }
     var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status;
     var h = HEAD[cur] || HEAD.paid;
     text($('fc-s-kicker'), 'Order ' + o.id.toUpperCase());
@@ -69,7 +71,7 @@
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
     var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', o.delivery.service], ['Total', money(o.totals.totalCents)]];
-    if (o.shipment) rows.push(['Tracking', o.shipment.trackingNumber]);
+    if (o.shipment) rows.push(['Tracking number', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');
       d.appendChild(text(document.createElement('dt'), r[0]));

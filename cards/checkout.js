@@ -392,17 +392,19 @@
     }, function () { addressOk = addressKey(); return true; });
   }
   function hideSuggest() { $('fc-suggest').hidden = true; }
+  // The address check answers on the address step: Pay is named as the submitter so steps.js reads it as Pay, not Next.
+  function resubmit() { if (form.requestSubmit) form.requestSubmit($('fc-pay')); else form.dispatchEvent(new Event('submit', { cancelable: true })); }
   $('fc-sg-use').addEventListener('click', function () {
     fillAddress($('fc-suggest')._suggestion);
     hideSuggest();
     addressOk = addressKey();
     quote = null; quoteKey = '';
-    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+    resubmit();
   });
   $('fc-sg-keep').addEventListener('click', function () {
     hideSuggest();
     addressOk = addressKey();
-    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
+    resubmit();
   });
   $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); $('fc-street1').focus(); });
 
@@ -466,6 +468,12 @@
     if (!quote) return null;
     return quote.rates.filter(function (r) { return r.id === rateId; })[0] || null;
   }
+  // "4 days" or "2 to 5 days" from the carrier reads as business days; week ranges stay as they are.
+  function deliveryWords(d) {
+    var m = /^(\d+)( to (\d+))? days?$/.exec(d);
+    if (!m) return d;
+    return (m[2] ? m[1] + ' to ' + m[3] : m[1]) + (m[1] === '1' && !m[2] ? ' business day' : ' business days');
+  }
   function renderRates(error) {
     var wait = $('fc-rates-wait'), box = $('fc-rates'), notice = $('fc-notice');
     box.querySelectorAll('label').forEach(function (l) { l.remove(); });
@@ -486,7 +494,8 @@
       input.setAttribute('data-service', r.service);
       input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
       var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = r.service;
-      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = (r.days ? 'Estimated delivery: ' + r.days + ' after it ships' : 'No estimate') + (quote.rates.length > 1 ? (i === 0 ? ' · Cheapest' : ' · Fastest') : '');
+      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = r.days ? 'Estimated delivery: ' + deliveryWords(r.days) : 'No estimate';
+      if (quote.rates.length > 1) { var tag = document.createElement('em'); tag.className = 'fc-r-tag'; tag.textContent = i === 0 ? 'Cheapest' : 'Fastest'; name.appendChild(tag); }
       var price = document.createElement('span'); price.className = 'fc-r-price'; price.textContent = money(r.shippingCents);
       label.appendChild(input); label.appendChild(name); label.appendChild(price); label.appendChild(days);
       box.appendChild(label);
@@ -590,6 +599,9 @@
 
   function show(which) {
     $('fc-checkout').hidden = which !== 'form';
+    document.body.setAttribute('data-view', which);
+    var tl = $('fc-tilt');
+    if (which === 'paid' && tl && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { tl.classList.remove('fc-celebrate'); void tl.offsetWidth; tl.classList.add('fc-celebrate'); }
     ['invoice', 'paid', 'expired'].forEach(function (k) { $('fc-' + k).hidden = k !== which; });
     updateBar();
     if (which !== 'form') { var el = $('fc-' + which); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); el.focus({ preventScroll: true }); }
