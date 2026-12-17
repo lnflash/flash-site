@@ -243,3 +243,23 @@ test('payment checks skip orders from the other mode', async () => {
     assert.equal(t.store.get(o.id).paidAt, null);
   } finally { t.cleanup(); }
 });
+
+test('the organisation name is optional; when given it keeps its limits', async () => {
+  const t = setup({ flashStatus: 'PAID' });
+  try {
+    const { o } = await quoteAndOrder(t, { organisation: '' });
+    assert.equal(o.buyer.organisation, '');
+    await t.orders.refreshPayment(o.id);
+    const [owner, buyer] = t.calls.mail;
+    assert.ok(!owner.text.includes('Organisation') && !owner.text.includes('undefined'), owner.text);
+    assert.ok(owner.text.includes('Email: a@b.co\nCards: 10'), owner.text);
+    assert.ok(buyer.text.includes('\nHi Ana Buyer,\n') && !buyer.text.includes('Hi ,') && !buyer.text.includes('undefined'), buyer.text);
+    const view = t.orders.publicView(t.store.get(o.id));
+    assert.equal(view.organisation, '');
+    const missing = (await quoteAndOrder(t, { organisation: undefined })).o;
+    assert.equal(missing.buyer.organisation, '');
+    const long = (await quoteAndOrder(t, { organisation: ' Club\u0007Name ' + 'x'.repeat(200) })).o;
+    assert.equal(long.buyer.organisation.length, 120);
+    assert.ok(long.buyer.organisation.startsWith('Club Name x'));
+  } finally { t.cleanup(); }
+});

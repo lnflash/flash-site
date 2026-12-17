@@ -186,8 +186,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
 
   async function createOrder(body, meta = {}) {
     const fields = {};
-    const org = clean(body?.organisation, 120);
-    if (!org) fields.organisation = 'Enter your community or organisation name.';
+    const org = clean(body?.organisation, 120); // optional; when given, the same 120-character and control-character limits
     const email = clean(body?.email, 160);
     if (!EMAIL_RE.test(email)) fields.email = 'Enter an email like name@example.com.';
     const c = readCards(body?.cards, cfg);
@@ -233,7 +232,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       text: [
         `Paid ${o.paidAt}. Pack and ship this order.`, '',
         `Order: ${o.id}`, `Mode: ${o.mode}`,
-        `Organisation: ${o.buyer.organisation}`, `Email: ${o.buyer.email}`, `Cards: ${o.cards}`, '',
+        o.buyer.organisation ? `Organisation: ${o.buyer.organisation}` : undefined, `Email: ${o.buyer.email}`, `Cards: ${o.cards}`, '',
         'Ship to:', a.name, a.street1, a.street2, [a.city, a.state, a.zip].filter(Boolean).join(', '), countryName(a.country), '',
         `Delivery paid for: ${o.rate.service} (${o.rate.days || 'no estimate'}), ${o.rate.source === 'live' ? 'live rate' : 'fixed table rate'}`,
         `Cards: ${formatUsd(o.totals.cardsCents)} (${o.cards} x ${formatUsd(o.totals.cardPriceCents)})`,
@@ -491,7 +490,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   function adminRow(o) {
     return {
       id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt,
-      organisation: o.buyer.organisation, cards: o.cards, country: o.address.country, countryName: countryName(o.address.country),
+      organisation: o.buyer.organisation, name: o.address.name, cards: o.cards, country: o.address.country, countryName: countryName(o.address.country),
       city: o.address.city, totalCents: o.totals.totalCents, service: o.rate.service,
       tracking: o.shipment?.trackingNumber || null, labelMode: o.shipment?.mode || null,
       droppedOffAt: o.shipment?.droppedOffAt || null, labelUnclear: Boolean(o.labelAttempt?.ambiguous),

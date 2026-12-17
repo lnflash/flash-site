@@ -72,7 +72,7 @@ function text({ greet, intro, rows = [], paras = [], link }) {
 function build(o, cfg, { subject, title, intro, rows, paras }) {
   const test = o.mode === 'test';
   const link = orderLink(o, cfg);
-  const greet = `Hi ${o.buyer.organisation},`;
+  const greet = `Hi ${o.buyer.organisation || o.address.name},`; // the organisation is optional
   return {
     to: o.buyer.email,
     replyTo: cfg.mail.replyTo || 'card@getflash.io',

@@ -338,7 +338,6 @@
   });
   function checkYou() {
     var errs = {};
-    if (!val('fc-org')) errs['fc-org'] = 'Enter your community or organisation name.';
     if (!EMAIL_RE.test(val('fc-email'))) errs['fc-email'] = 'Enter an email like name@example.com.';
     return errs;
   }
@@ -620,12 +619,36 @@
     if (which !== 'form') $('fc-' + which).focus({ preventScroll: true });
     else $('fc-step-title').focus({ preventScroll: true });
   }
+  // Open wallet: try the Flash app first. It registers flash:// and opens flash://<invoice> on its send screen
+  // with the invoice filled in. If this page is still on screen about 1.5 seconds later, the app did not open,
+  // so hand the invoice to whichever wallet answers lightning:. One press at a time while waiting.
+  // window.fcNav, when set, receives the address instead of the browser (the e2e script uses it).
+  var walletTimer = null, walletLeft = false;
+  function walletGo(u) { if (typeof window.fcNav === 'function') window.fcNav(u); else window.location.href = u; }
+  function walletAway() { walletLeft = true; }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) walletAway(); });
+  window.addEventListener('pagehide', walletAway);
+  $('fc-open-wallet').addEventListener('click', function (e) {
+    var a = this, fallback = a.getAttribute('data-fallback');
+    if (!fallback) return;
+    e.preventDefault();
+    if (walletTimer) return;
+    walletLeft = false;
+    a.setAttribute('aria-disabled', 'true');
+    walletGo(a.href);
+    walletTimer = setTimeout(function () {
+      walletTimer = null;
+      a.removeAttribute('aria-disabled');
+      if (!walletLeft && !document.hidden) walletGo(fallback);
+    }, 1500);
+  });
   function showInvoice(o) {
     order = o;
     var pr = o.payment.paymentRequest;
     $('fc-inv-usd').textContent = money(o.totals.totalCents);
     $('fc-inv-sats').textContent = o.payment.satoshis ? sats(o.payment.satoshis) : '';
-    $('fc-open-wallet').href = 'lightning:' + pr;
+    var ow = $('fc-open-wallet');
+    ow.href = 'flash://' + pr; ow.setAttribute('data-fallback', 'lightning:' + pr);
     try {
       var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
       $('fc-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
