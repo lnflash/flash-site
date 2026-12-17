@@ -127,7 +127,7 @@ for (const behaviour of ['fail', '500', 'slow']) {
       assert.equal(t.fetch.calls.length, behaviour === 'slow' ? 1 : 2); // one retry at most, none after a timeout
       const failed = t.logs.filter(([m]) => m === 'paid alert failed');
       assert.equal(failed.length, 1);
-      assert.ok(!JSON.stringify(t.logs).includes('discord.com'), 'the webhook address is never logged');
+      assert.ok(!JSON.stringify(t.logs).includes(new URL(HOOK).host), 'the webhook address is never logged');
       assert.equal(t.store.get(o.id).status, 'paid');
     } finally { t.cleanup(); }
   });

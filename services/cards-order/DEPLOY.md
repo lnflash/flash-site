@@ -172,7 +172,7 @@ Optional: one Discord message on your phone for each paid order.
 2. Droplet: put it in a chmod 600 file the service can read, the same way as the SendGrid key file, and set `DISCORD_WEBHOOK_URL_FILE` to that file's path as the service sees it.
 3. Restart and read the start-up line: it must say `paidAlerts: on`. In test mode, mark a test order paid on the admin page: the channel gets `[TEST] eCash Card order paid: <id>, <n> cards to <country>, <service>, <total> total`.
 
-The message holds only the order id, card count, country, shipping service and total; never the buyer's name, email, organisation or address, and it can ping nobody. A slow or failing webhook never changes the order, the buyer's page or the emails; it logs `paid alert failed` with the order id. Live refuses an address that is not a Discord webhook; test mode ignores it. Empty the setting to turn alerts off.
+The message holds only the order id, card count, country, shipping service and total; never the buyer's name, email, organisation or address, and it can ping nobody. A slow or failing webhook never changes the order, the buyer's page or the emails; it logs `paid alert failed` with the order id. A bad address stops a live start. In test mode a valid address posts the alert with a `[TEST] ` prefix, and a bad address is ignored with one start-up line. Empty the setting to turn alerts off.
 
 ### The env file for live
 
