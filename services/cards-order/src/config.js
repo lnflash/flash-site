@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PARCEL_BANDS } from './pricing.js';
+import { isDiscordWebhook } from './alert.js';
 
 function str(name, def = '') {
   const v = process.env[name];
@@ -15,14 +16,18 @@ function int(name, def) {
   if (!Number.isFinite(n)) throw new Error(`${name} must be a number`);
   return n;
 }
+// The setting `name` is a path to a file holding a key; a missing or unreadable file reads as ''.
+function keyFile(name) {
+  const file = str(name, '');
+  if (!file) return '';
+  const p = file.replace(/^~(?=\/)/, process.env.HOME || '~');
+  try { return fs.readFileSync(p, 'utf8').trim(); } catch { return ''; }
+}
 // A key may be given inline or as a path to a file holding it (for example ~/.config/shippo/test_key).
 function secret(name) {
   const inline = str(name, '');
   if (inline) return inline;
-  const file = str(name + '_FILE', '');
-  if (!file) return '';
-  const p = file.replace(/^~(?=\/)/, process.env.HOME || '~');
-  try { return fs.readFileSync(p, 'utf8').trim(); } catch { return ''; }
+  return keyFile(name + '_FILE');
 }
 function dollarsToCents(name, def) {
   const v = str(name, def);
@@ -159,6 +164,13 @@ export function loadConfig() {
     },
   };
 
+  // Discord alert for each paid order (optional). DISCORD_WEBHOOK_URL_FILE names a file holding the webhook
+  // address. The address itself is not enumerable, so no JSON dump or log of cfg can carry it.
+  const webhook = keyFile('DISCORD_WEBHOOK_URL_FILE');
+  const webhookOk = isDiscordWebhook(webhook);
+  cfg.alert = { state: !webhook ? 'off' : webhookOk ? 'on' : 'off (DISCORD_WEBHOOK_URL_FILE does not hold a Discord webhook address)' };
+  Object.defineProperty(cfg.alert, 'discordWebhookUrl', { value: webhookOk ? webhook : '', enumerable: false });
+
   // Sanity for both modes: a price of nothing, a card count the parcel table cannot pack, or a negative
   // buffer would quietly undercharge.
   const maxPackable = PARCEL_BANDS.at(-1).maxCards;
@@ -214,6 +226,7 @@ export function loadConfig() {
     if (isExampleShipFrom(cfg.shipFrom)) missing.push("SHIP_FROM_* (your own address, not Shippo's San Francisco example or a 555-01xx phone)");
     if (cfg.mail.transport !== 'sendgrid' && cfg.mail.transport !== 'mailgun') missing.push('MAIL_TRANSPORT=sendgrid');
     if (!/^https:\/\//.test(cfg.addressSuggest.url)) missing.push('ADDRESS_SUGGEST_URL (https, not mock; or leave it unset)');
+    if (webhook && !webhookOk) missing.push('DISCORD_WEBHOOK_URL_FILE (a file holding one https://discord.com/api/webhooks/ address, or leave it unset)');
     if (missing.length) throw new Error('Live mode needs: ' + missing.join(', '));
   }
   if (cfg.mode === 'test' && cfg.shippo.apiKey.startsWith('shippo_live_')) {

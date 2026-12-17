@@ -8,6 +8,7 @@ import { fold } from './countries.js';
 import { buildSteps, slimEvent } from './tracking.js';
 import { BUILDERS, BUYER_EMAILS } from './emails.js';
 import { createAddressLimits } from './address-limits.js';
+import { createAlerter } from './alert.js';
 
 export class InputError extends Error {
   constructor(message, fields = {}, status = 400) {
@@ -79,6 +80,7 @@ export function pickRates(rates) {
 
 export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}, deps = {} }) {
   const quotes = new Map();
+  const alerter = deps.alerter || createAlerter({ cfg, log, fetch: deps.fetch });
 
   function saveQuote(q) {
     quotes.set(q.id, q);
@@ -257,6 +259,9 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       o.notes.push(`${new Date().toISOString()} order email failed: ${e.message}`);
       log('order email failed', { id: o.id, error: e.message });
     }
+    // The owner's phone alert, from this same single point, so once per order (late and simulated payments
+    // too). Not awaited: it cannot hold up or change the paid handling, and its failures are swallowed.
+    alerter.orderPaid(o);
     await emailBuyer(o, 'paid');
     log('order paid', { id: o.id, how });
   }
