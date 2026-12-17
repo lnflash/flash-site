@@ -25,8 +25,8 @@ test('paid email: who, what, total and the order link', () => {
   const m = paidEmail(order(), cfg);
   assert.equal(m.to, 'club@example.com');
   assert.equal(m.replyTo, 'card@getflash.io');
-  assert.equal(m.subject, 'Flashcard order abcdefghjkmnpqrs: payment received');
-  for (const s of ['25 Flashcards: $125', 'Shipping: $38', 'Delivery: USPS Priority Mail International', 'Total paid: $163', 'Ships to: Kingston, Jamaica', LINK]) {
+  assert.equal(m.subject, 'eCash Card order abcdefghjkmnpqrs: payment received');
+  for (const s of ['25 eCash Cards: $125', 'Shipping: $38', 'Delivery: USPS Priority Mail International', 'Total paid: $163', 'Ships to: Kingston, Jamaica', LINK]) {
     assert.ok(m.text.includes(s), s);
   }
   assert.ok(m.html.includes('$163') && m.html.includes(LINK));
@@ -34,7 +34,7 @@ test('paid email: who, what, total and the order link', () => {
 
 test('shipped email: carrier, tracking number, import tax line abroad only', () => {
   const m = shippedEmail(order(), cfg);
-  assert.equal(m.subject, 'Flashcard order abcdefghjkmnpqrs: on the way');
+  assert.equal(m.subject, 'eCash Card order abcdefghjkmnpqrs: on the way');
   assert.ok(m.text.includes('Carrier: USPS') && m.text.includes('Tracking number: 9400111899223344556677'));
   assert.ok(m.text.includes('Import taxes'));
   const us = shippedEmail(order({ address: { ...order().address, country: 'US', city: 'Austin' } }), cfg);
@@ -46,7 +46,7 @@ test('shipped email: carrier, tracking number, import tax line abroad only', () 
 test('delivered email: the carrier date', () => {
   const o = order({ tracking: { events: [{ status: 'DELIVERED', substatus: 'delivered', date: '2026-12-15T13:40:00Z', where: 'Kingston', text: 'Delivered' }] } });
   const m = deliveredEmail(o, cfg);
-  assert.equal(m.subject, 'Flashcard order abcdefghjkmnpqrs: delivered');
+  assert.equal(m.subject, 'eCash Card order abcdefghjkmnpqrs: delivered');
   assert.ok(m.text.includes('delivered on December 15, 2026'), m.text);
 });
 

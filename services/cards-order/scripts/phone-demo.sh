@@ -1,5 +1,5 @@
 #!/bin/bash
-# Phone demo of the Flashcard checkout, in test mode against the real test services:
+# Phone demo of the eCash Card checkout, in test mode against the real test services:
 # Shippo test mode (~/.config/shippo/test_key) and Flash TEST (invoices paid to FLASH_PAYEE_USERNAME).
 #
 # Starts the order service and a small static server (the repo root, /services/ blocked, /api/cards/

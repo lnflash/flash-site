@@ -1,4 +1,4 @@
-/* Flashcard order status: the steps from paid to delivered, from /api/cards/orders/<id>. */
+/* eCash Card order status: the steps from paid to delivered, from /api/cards/orders/<id>. */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
@@ -26,12 +26,12 @@
   var HEAD = {
     pending: ['Waiting for payment', 'Pay the Lightning invoice on the order page to start.'],
     expired: ['Invoice expired', 'Nothing was paid. Start a new order when you are ready.'],
-    paid: ['Paid', 'We are packing your Flashcards.'],
+    paid: ['Paid', 'We are making and packing your eCash Cards.'],
     label: ['Label created', 'Your parcel is packed and waiting for the carrier.'],
     dropped_off: ['With the carrier', 'Your parcel is on its way.'],
     in_transit: ['In transit', 'Your parcel is moving.'],
     out_for_delivery: ['Out for delivery', 'Your parcel arrives today.'],
-    delivered: ['Delivered', 'Your Flashcards have arrived.']
+    delivered: ['Delivered', 'Your eCash Cards have arrived.']
   };
 
   function render(o) {
@@ -41,7 +41,7 @@
     text($('fc-s-kicker'), 'Order ' + o.id.toUpperCase());
     text($('fc-s-title'), h[0]);
     text($('fc-s-sub'), h[1] + (o.eta && cur !== 'delivered' ? ' Expected ' + day(o.eta) + '.' : ''));
-    document.title = h[0] + ' | Your Flashcard order | Flash';
+    document.title = h[0] + ' | Your eCash Card order | Flash';
 
     var pb = $('fc-s-problem');
     pb.hidden = !o.problem;

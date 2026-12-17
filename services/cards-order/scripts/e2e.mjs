@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-// End-to-end check of the Flashcard checkout in headless system Chrome.
+// End-to-end check of the eCash Card checkout in headless system Chrome.
 // Starts the Shippo mock, the Flash mock (unless FLASH_API_URL points elsewhere), the service and a static
 // server on free local ports, drives /cards/ and /cards/order/, then stops everything.
 //
@@ -256,7 +256,7 @@ async function main() {
   const mails1 = readOutbox().filter((m) => m.raw.includes(orderId));
   const mail = mails1.find((m) => m.to === 'card@getflash.io')?.raw || '';
   check('order email written to the outbox for card@getflash.io', mails1.filter((m) => m.to === 'card@getflash.io').length === 1 && mail.includes('12 Hope Road'));
-  check('buyer gets the paid email', mails1.filter((m) => m.to === 'club@example.com').map((m) => m.subject).join() === `[TEST] Flashcard order ${orderId}: payment received`);
+  check('buyer gets the paid email', mails1.filter((m) => m.to === 'club@example.com').map((m) => m.subject).join() === `[TEST] eCash Card order ${orderId}: payment received`);
 
   // Label by API (Shippo test mode, here the mock)
   const lab = await admin('POST', `/orders/${orderId}/label`, { mode: 'api' });
@@ -396,7 +396,7 @@ async function main() {
   check('admin: the three buyer emails show as sent', (await ad.locator('#ad-mails li span').allInnerTexts()).every((x) => x.startsWith('Sent')));
   await shot(ad, 'admin-delivered', true);
   const buyerMails = readOutbox().filter((m) => m.to === 'admin-flow@example.com');
-  check('outbox: paid, on the way, delivered, once each', buyerMails.map((m) => m.subject.replace(`[TEST] Flashcard order ${oa.id}: `, '')).join(', ') === 'payment received, on the way, delivered', buyerMails.map((m) => m.subject).join(' | '));
+  check('outbox: paid, on the way, delivered, once each', buyerMails.map((m) => m.subject.replace(`[TEST] eCash Card order ${oa.id}: `, '')).join(', ') === 'payment received, on the way, delivered', buyerMails.map((m) => m.subject).join(' | '));
   check('outbox: the shipped email carries carrier and tracking number', buyerMails[1]?.raw.includes(`Tracking number: ${tnA}`) && buyerMails[1]?.raw.includes('Carrier: USPS'));
   check('outbox: one link each, the order page', buyerMails.every((m) => { const links = [...m.html.matchAll(/href="([^"]+)"/g)].map((x) => x[1]); return links.length === 1 && links[0] === `${WEB}/cards/order/?id=${oa.id}`; }));
   check('outbox: no street address in buyer emails', buyerMails.every((m) => !m.raw.includes('12 Hope Road')));

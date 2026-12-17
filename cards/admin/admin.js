@@ -1,4 +1,4 @@
-// Flashcard admin: orders, packing, labels, drop-off and tracking. Not linked from the site.
+// eCash Card admin: orders, packing, labels, drop-off and tracking. Not linked from the site.
 // The admin token is typed once and kept in this tab's sessionStorage. Every value from the server is
 // set with textContent, never as HTML.
 (() => {
@@ -216,7 +216,7 @@
     // Pack
     parts.push(sec('Pack',
       h('div', { class: 'ad-pack' }, h('span', { class: 'ad-pack-n', id: 'ad-cards', text: String(o.cards) }),
-        h('p', { class: 'ad-pack-t' }, 'Flashcards', h('span', { text: `for ${o.buyer.organisation}` }))),
+        h('p', { class: 'ad-pack-t' }, 'eCash Cards', h('span', { text: `for ${o.buyer.organisation}` }))),
       paid ? h('div', { class: 'ad-btns' }, btn('Print packing slip', 'ad-btn-block', () => printSlip(o), { id: 'ad-slip-btn' })) : null));
 
     // Ship to
@@ -355,7 +355,7 @@
         h('div', {}, h('h3', { text: 'Order' }), h('p', { text: o.id }), h('h3', { text: 'Paid' }), h('p', { text: when(o.paidAt) }),
           h('h3', { text: 'From' }), h('p', { text: 'Flash · card@getflash.io' }))),
       h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Item' }), h('th', { text: 'Quantity' }))),
-        h('tbody', {}, h('tr', {}, h('td', { text: 'Flashcard' }), h('td', { id: 'sl-qty', text: String(o.cards) })))),
+        h('tbody', {}, h('tr', {}, h('td', { text: 'eCash Card' }), h('td', { id: 'sl-qty', text: String(o.cards) })))),
       h('p', { class: 'sl-foot', text: `Thank you, ${o.buyer.organisation}. Questions? Write to card@getflash.io with order ${o.id}.` }));
     window.print();
   }

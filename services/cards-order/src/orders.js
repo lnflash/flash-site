@@ -207,7 +207,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     const id = newOrderId();
     const invoice = await flash.createInvoice({
       amountCents: t.totalCents,
-      memo: `Flashcard order ${id}: ${c.cards} cards`,
+      memo: `eCash Card order ${id}: ${c.cards} cards`,
       expiresInMin: cfg.invoiceExpiryMin,
     });
     const now = new Date();
@@ -229,7 +229,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     const link = `${cfg.publicBaseUrl}/cards/order/?id=${o.id}`;
     return {
       to: cfg.mail.to,
-      subject: `${cfg.mode === 'test' ? '[TEST] ' : ''}Flashcard order ${o.id}: ${o.cards} cards to ${countryName(a.country)}`,
+      subject: `${cfg.mode === 'test' ? '[TEST] ' : ''}eCash Card order ${o.id}: ${o.cards} cards to ${countryName(a.country)}`,
       text: [
         `Paid ${o.paidAt}. Pack and ship this order.`, '',
         `Order: ${o.id}`, `Mode: ${o.mode}`,

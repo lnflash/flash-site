@@ -1,9 +1,13 @@
-/* Flashcard checkout and order status. Page-only rules, all prefixed fc-. Phone first. */
+/* eCash Card checkout and order status. Page-only rules, all prefixed fc-. Phone first. */
 .fc-hero .ks-insert-inner { padding-top: clamp(92px, 9vw, 132px); padding-bottom: 0; }
 #ks-hero.fc-hero { min-height: 0; padding-bottom: 0; }
 .fc-hero-short .ks-insert-inner { padding-bottom: clamp(20px, 3vw, 36px); }
 #ks-hero.fc-hero h1 { font-size: clamp(40px, 5vw, 80px); }
 .fc-hero .ks-sub { max-width: 32ch; }
+.fc-facts { list-style: none; margin: 18px 0 0; padding: 0; max-width: 42ch; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.fc-facts li { position: relative; padding-left: 18px; }
+.fc-facts li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.6; }
+.fc-made { margin-top: 10px; }
 .fc-art { margin: 0; }
 .fc-art img { display: block; width: 100%; max-width: 420px; height: auto; margin-left: auto; }
 @media (max-width: 719px) {

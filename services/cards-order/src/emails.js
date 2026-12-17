@@ -53,7 +53,7 @@ ${intro.map(p).join('')}${table}${paras.map(p).join('')}
 <p style="margin:6px 0 18px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:13px 20px;border-radius:12px;background:${ACCENT};color:#FFFFFF;font:600 15px/1 ${FONT};text-decoration:none">See your order</a></p>
 <p style="margin:0;font:400 13px/1.5 ${FONT};color:${INK_2}">Questions? Reply to this email or write to card@getflash.io.</p>
 </td></tr>
-<tr><td style="padding:14px 4px 0;font:400 12px/1.5 ${FONT};color:${INK_2}">Flash. You get this email because you ordered Flashcards on getflash.io.</td></tr>
+<tr><td style="padding:14px 4px 0;font:400 12px/1.5 ${FONT};color:${INK_2}">Flash. You get this email because you ordered eCash Cards on getflash.io.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -88,12 +88,12 @@ const shipLine = (o) => [o.address.city, countryName(o.address.country)].filter(
 export function paidEmail(o, cfg) {
   const t = o.totals;
   return build(o, cfg, {
-    subject: `Flashcard order ${o.id}: payment received`,
+    subject: `eCash Card order ${o.id}: payment received`,
     title: 'Thank you. We have your payment.',
-    intro: [`Your order for ${o.cards} Flashcards is paid.`],
+    intro: [`Your order for ${o.cards} eCash Cards is paid.`],
     rows: [
       ['Order', o.id],
-      [`${o.cards} Flashcards`, formatUsd(t.cardsCents)],
+      [`${o.cards} eCash Cards`, formatUsd(t.cardsCents)],
       ['Shipping', formatUsd(t.shippingCents)],
       ['Delivery', o.rate.service],
       ['Total paid', formatUsd(t.totalCents)],
@@ -113,9 +113,9 @@ export function shippedEmail(o, cfg) {
   ];
   if (o.rate.days) rows.push(['Usual time', o.rate.days]);
   return build(o, cfg, {
-    subject: `Flashcard order ${o.id}: on the way`,
-    title: 'Your Flashcards are on the way.',
-    intro: [`We handed your parcel of ${o.cards} Flashcards to ${carrierName(s.carrier)}.`],
+    subject: `eCash Card order ${o.id}: on the way`,
+    title: 'Your eCash Cards are on the way.',
+    intro: [`We handed your parcel of ${o.cards} eCash Cards to ${carrierName(s.carrier)}.`],
     rows,
     paras: [
       'Your order page shows each step as the carrier scans the parcel.',
@@ -128,8 +128,8 @@ export function deliveredEmail(o, cfg) {
   const s = buildSteps(o).steps.find((x) => x.key === 'delivered');
   const when = s?.date ? day(s.date) : '';
   return build(o, cfg, {
-    subject: `Flashcard order ${o.id}: delivered`,
-    title: 'Your Flashcards were delivered.',
+    subject: `eCash Card order ${o.id}: delivered`,
+    title: 'Your eCash Cards were delivered.',
     intro: [`The carrier says your parcel was delivered${when ? ` on ${when}` : ''}.`],
     rows: [['Order', o.id], ['Cards', String(o.cards)], ['Tracking number', o.shipment?.trackingNumber || '']],
     paras: ['If anything is missing or damaged, reply to this email and tell us.'],

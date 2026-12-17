@@ -1,4 +1,4 @@
-/* Flashcard checkout: country picker, card counter, live quote, Lightning invoice. Talks to /api/cards/. */
+/* eCash Card checkout: country picker, card counter, live quote, Lightning invoice. Talks to /api/cards/. */
 (function () {
   'use strict';
   var API = '/api/cards';
@@ -84,7 +84,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.fc-pick'), function (b) {
       b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-n')) === n));
     });
-    $('fc-l-cards').textContent = (isNaN(n) ? 0 : n) + (n === 1 ? ' Flashcard' : ' Flashcards');
+    $('fc-l-cards').textContent = (isNaN(n) ? 0 : n) + (n === 1 ? ' eCash Card' : ' eCash Cards');
   }
   function checkCards() {
     var n = cardsValue();

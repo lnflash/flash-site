@@ -1,4 +1,4 @@
-# Release runbook: Flashcard order service on the getflash.io droplet
+# Release runbook: eCash Card order service on the getflash.io droplet
 
 The order service runs next to the static site on the droplet that serves getflash.io. The site stays as it is: static files rsynced into `/opt/stack/getflash.io`, served by Caddy in Docker under `/opt/stack`. The service runs as one more container in that compose stack, and Caddy passes `/api/cards/*` to it.
 
@@ -122,10 +122,10 @@ Test mode writes every email to `data/outbox` and sends nothing. Live mode sends
 
 1. In SendGrid, make an API key with Mail Send access only. Check that getflash.io is an authenticated sender domain there (Flash's own mail uses it).
 2. On the droplet, put the key in a file the container user (uid 1000) can read and nobody else: `install -m 400 -o 1000 -g 1000 /dev/null /opt/stack/cards-order/sendgrid_key`, then open it in an editor and paste the key (not `echo`, which leaves it in the shell history). Mount it read-only into the container by adding `- /opt/stack/cards-order/sendgrid_key:/run/secrets/sendgrid_key:ro` under the service's `volumes`. Do the same for the Shippo live key (`shippo_live_key`). Keep both files out of `/opt/stack`'s git (the `cards-order/` exclude already covers them).
-3. In the env file: `MAIL_TRANSPORT=sendgrid`, `SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key`, `MAIL_FROM=Flashcard <noreply@getflash.io>`, `ORDER_EMAIL_REPLY_TO=card@getflash.io`. The service refuses to start with `sendgrid` and no readable key file, in either mode.
+3. In the env file: `MAIL_TRANSPORT=sendgrid`, `SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key`, `MAIL_FROM=eCash Card <noreply@getflash.io>`, `ORDER_EMAIL_REPLY_TO=card@getflash.io`. The service refuses to start with `sendgrid` and no readable key file, in either mode.
 4. Every message turns SendGrid's click, open and subscription tracking off, whatever the account defaults say, so links stay as written and no pixel is added.
 
-Mailgun stays as an alternative: `MAIL_TRANSPORT=mailgun`, `MAILGUN_DOMAIN=mg.getflash.io`, `MAILGUN_API_KEY_FILE=...`, and a `MAIL_FROM` on that domain (for example `Flashcard <orders@mg.getflash.io>`). Use `MAILGUN_API_URL=https://api.eu.mailgun.net` only if the domain is in Mailgun's EU region.
+Mailgun stays as an alternative: `MAIL_TRANSPORT=mailgun`, `MAILGUN_DOMAIN=mg.getflash.io`, `MAILGUN_API_KEY_FILE=...`, and a `MAIL_FROM` on that domain (for example `eCash Card <orders@mg.getflash.io>`). Use `MAILGUN_API_URL=https://api.eu.mailgun.net` only if the domain is in Mailgun's EU region.
 
 Emails that go out, all with Reply-To `card@getflash.io`: one to `ORDER_EMAIL_TO` (card@getflash.io) for each paid order, with the full address for packing; and three to the buyer: paid, on the way (when you press "Mark dropped off" or the carrier first scans the parcel, whichever is first), delivered. A failed email is kept on the order; the admin page shows it with a Retry button.
 
@@ -210,7 +210,7 @@ FLASH_PAYEE_USERNAME=<Flash username that takes payment>
 
 MAIL_TRANSPORT=sendgrid
 SENDGRID_API_KEY_FILE=/run/secrets/sendgrid_key
-MAIL_FROM=Flashcard <noreply@getflash.io>
+MAIL_FROM=eCash Card <noreply@getflash.io>
 ORDER_EMAIL_REPLY_TO=card@getflash.io
 ORDER_EMAIL_TO=card@getflash.io
 ```
