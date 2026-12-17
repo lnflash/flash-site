@@ -396,7 +396,7 @@ async function main() {
   check('admin: the three buyer emails show as sent', (await ad.locator('#ad-mails li span').allInnerTexts()).every((x) => x.startsWith('Sent')));
   await shot(ad, 'admin-delivered', true);
   const buyerMails = readOutbox().filter((m) => m.to === 'admin-flow@example.com');
-  check('outbox: paid, on the way, delivered, once each', buyerMails.map((m) => m.subject.replace(`[TEST] eCash Card order ${oa.id}: `, '')).join(', ') === 'payment received, on the way, delivered', buyerMails.map((m) => m.subject).join(' | '));
+  check('outbox: paid, shipped, delivered, once each', buyerMails.map((m) => m.subject.replace(`[TEST] eCash Card order ${oa.id}: `, '')).join(', ') === 'payment received, shipped, delivered', buyerMails.map((m) => m.subject).join(' | '));
   check('outbox: the shipped email carries carrier and tracking number', buyerMails[1]?.raw.includes(`Tracking number: ${tnA}`) && buyerMails[1]?.raw.includes('Carrier: USPS'));
   check('outbox: one link each, the order page', buyerMails.every((m) => { const links = [...m.html.matchAll(/href="([^"]+)"/g)].map((x) => x[1]); return links.length === 1 && links[0] === `${WEB}/cards/order/?id=${oa.id}`; }));
   check('outbox: no street address in buyer emails', buyerMails.every((m) => !m.raw.includes('12 Hope Road')));

@@ -95,11 +95,11 @@ export function paidEmail(o, cfg) {
       ['Order', o.id],
       [`${o.cards} eCash Cards`, formatUsd(t.cardsCents)],
       ['Shipping', formatUsd(t.shippingCents)],
-      ['Delivery', o.rate.service],
-      ['Total paid', formatUsd(t.totalCents)],
-      ['Ships to', shipLine(o)],
+      ['Shipping method', o.rate.service],
+      ['Total', formatUsd(t.totalCents)],
+      ['Ship to', shipLine(o)],
     ],
-    paras: ['Next, we pack your cards. When the parcel leaves, we email you the tracking number.'],
+    paras: ['Made to order. Ships within 2 business days. When it ships, we email you the tracking number.'],
   });
 }
 
@@ -111,14 +111,14 @@ export function shippedEmail(o, cfg) {
     ['Service', s.service || o.rate.service],
     ['Tracking number', s.trackingNumber],
   ];
-  if (o.rate.days) rows.push(['Usual time', o.rate.days]);
+  if (o.rate.days) rows.push(['Estimated delivery', `${o.rate.days} after it ships`]);
   return build(o, cfg, {
-    subject: `eCash Card order ${o.id}: on the way`,
-    title: 'Your eCash Cards are on the way.',
-    intro: [`We handed your parcel of ${o.cards} eCash Cards to ${carrierName(s.carrier)}.`],
+    subject: `eCash Card order ${o.id}: shipped`,
+    title: 'Your eCash Cards have shipped.',
+    intro: [`Your order of ${o.cards} eCash Cards shipped with ${carrierName(s.carrier)}.`],
     rows,
     paras: [
-      'Your order page shows each step as the carrier scans the parcel.',
+      'Track your order on your order page. It shows each step as the carrier scans the parcel.',
       ...(intl(o) ? ['Import taxes, if your country charges any, are paid on delivery.'] : []),
     ],
   });

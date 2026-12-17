@@ -3,9 +3,9 @@
 // Substatus codes used here: package_accepted, out_for_delivery (docs: tracking event definitions).
 
 export const STEPS = [
-  { key: 'paid', label: 'Paid' },
+  { key: 'paid', label: 'Order placed' },
   { key: 'label', label: 'Label created' },
-  { key: 'dropped_off', label: 'Dropped off' },
+  { key: 'dropped_off', label: 'Shipped' },
   { key: 'in_transit', label: 'In transit' },
   { key: 'out_for_delivery', label: 'Out for delivery' },
   { key: 'delivered', label: 'Delivered' },

@@ -98,7 +98,7 @@ test('paid, label, dropped off, delivered: each buyer email goes once', async ()
     assert.ok(drop.shipment.droppedOffAt);
     assert.ok(drop.steps.find((s) => s.key === 'dropped_off').done);
     assert.equal(t.sent.length, 3);
-    assert.match(t.sent[2].subject, /on the way$/);
+    assert.match(t.sent[2].subject, /shipped$/);
     assert.ok(t.sent[2].text.includes('9400TEST01'));
     await t.call('POST', `/admin/orders/${t.id}/dropped-off`);
     assert.equal(t.sent.length, 3); // marking twice sends nothing more
@@ -129,7 +129,7 @@ test('a carrier scan sends the shipped email when the owner did not mark it', as
     t.track.tracking_status = t.track.tracking_history[0];
     const o = (await t.call('POST', `/admin/orders/${t.id}/refresh-tracking`)).body;
     assert.equal(o.status, 'dropped_off');
-    assert.deepEqual(t.sent.map((m) => m.subject.split(': ')[1]), ['25 cards to Jamaica', 'payment received', 'on the way']);
+    assert.deepEqual(t.sent.map((m) => m.subject.split(': ')[1]), ['25 cards to Jamaica', 'payment received', 'shipped']);
   } finally { t.close(); }
 });
 

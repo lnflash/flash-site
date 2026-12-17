@@ -471,11 +471,11 @@
     box.querySelectorAll('label').forEach(function (l) { l.remove(); });
     notice.hidden = true;
     if (error) { wait.textContent = error; wait.hidden = false; box.hidden = true; return; }
-    if (!country) { wait.textContent = 'Choose a country to see delivery options.'; wait.hidden = false; box.hidden = true; return; }
+    if (!country) { wait.textContent = 'Choose a country to see shipping options.'; wait.hidden = false; box.hidden = true; return; }
     if (!quote) { wait.hidden = false; box.hidden = true; return; }
     if (!quote.complete) {
       var est = quote.rates[0];
-      wait.textContent = est ? 'Add your address to see delivery options. Standard shipping to ' + nameOf(country) + ' is ' + money(est.shippingCents) + '.' : 'Add your address to see delivery options.';
+      wait.textContent = est ? 'Add your address to see shipping options. Standard shipping to ' + nameOf(country) + ' is ' + money(est.shippingCents) + '.' : 'Add your address to see shipping options.';
       wait.hidden = false; box.hidden = true; return;
     }
     if (!quote.rates.length) { wait.textContent = quote.notice || 'We cannot price shipping there right now.'; wait.hidden = false; box.hidden = true; return; }
@@ -486,7 +486,7 @@
       input.setAttribute('data-service', r.service);
       input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
       var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = r.service;
-      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = (r.days ? r.days : 'No estimate') + (quote.rates.length > 1 ? (i === 0 ? ' · Cheapest' : ' · Fastest') : '');
+      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = (r.days ? 'Estimated delivery: ' + r.days + ' after it ships' : 'No estimate') + (quote.rates.length > 1 ? (i === 0 ? ' · Cheapest' : ' · Fastest') : '');
       var price = document.createElement('span'); price.className = 'fc-r-price'; price.textContent = money(r.shippingCents);
       label.appendChild(input); label.appendChild(name); label.appendChild(price); label.appendChild(days);
       box.appendChild(label);
@@ -558,7 +558,7 @@
         $('fc-alert').focus();
         return;
       }
-      if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a delivery option.'); return; }
+      if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a shipping method.'); return; }
       if (seen !== null && selectedRate().totalCents !== seen) {
         busy(false);
         alertMsg('Your total changed to ' + money(selectedRate().totalCents) + '. Check it, then press Pay again.');
@@ -653,6 +653,9 @@
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) { sumVisible = es[0].isIntersecting; updateBar(); }).observe($('fc-sum'));
   }
+
+  /* ---------- for steps.js: per-step checks on Next, the count on the card ---------- */
+  window.fcCheckout = { checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue };
 
   /* ---------- start ---------- */
   syncCounter();

@@ -26,9 +26,9 @@
   var HEAD = {
     pending: ['Waiting for payment', 'Pay the Lightning invoice on the order page to start.'],
     expired: ['Invoice expired', 'Nothing was paid. Start a new order when you are ready.'],
-    paid: ['Paid', 'We are making and packing your eCash Cards.'],
+    paid: ['Order placed', 'We are making and packing your eCash Cards. Made to order. Ships within 2 business days.'],
     label: ['Label created', 'Your parcel is packed and waiting for the carrier.'],
-    dropped_off: ['With the carrier', 'Your parcel is on its way.'],
+    dropped_off: ['Shipped', 'Your order has shipped.'],
     in_transit: ['In transit', 'Your parcel is moving.'],
     out_for_delivery: ['Out for delivery', 'Your parcel arrives today.'],
     delivered: ['Delivered', 'Your eCash Cards have arrived.']
@@ -68,7 +68,7 @@
     }
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
-    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Delivery', o.delivery.service], ['Total', money(o.totals.totalCents)]];
+    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', o.delivery.service], ['Total', money(o.totals.totalCents)]];
     if (o.shipment) rows.push(['Tracking', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');
