@@ -86,6 +86,7 @@ async function main() {
     FLASH_API_URL: REAL_FLASH || `http://127.0.0.1:${P.flash}/graphql`,
     FLASH_API_KEY: REAL_FLASH ? (process.env.FLASH_API_KEY || '') : 'e2e-mock-key',
     FLASH_WALLET_ID: REAL_FLASH ? process.env.FLASH_WALLET_ID : 'mock-usd-wallet',
+    ADDRESS_SUGGEST_URL: 'mock',
   });
   start(['scripts/dev-static.js'], { STATIC_PORT: P.web, API_PORT: P.api });
   if (!(await until(async () => (await fetch(`${API}/health`)).ok, 10000))) throw new Error('stack did not start:\n' + procs.map((p) => p.log).join('\n'));
@@ -541,6 +542,44 @@ async function main() {
     await j('POST', `http://127.0.0.1:${P.shippo}/__mock/advance`, { trackingNumber: l2, status: 'TRANSIT', substatus: 'package_accepted', city: 'San Francisco', state: 'CA', country: 'US', date: '2026-12-03T17:20:00Z' });
     await d.goto(`${WEB}/cards/order/?id=${id2}`, { waitUntil: 'networkidle' });
     await shot(d, 'status-1440');
+  }
+
+  // Address suggestions while typing the street (canned answers: ADDRESS_SUGGEST_URL=mock).
+  {
+    const sp390 = await newPage(390);
+    await sp390.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await sp390.click('#fc-country'); await sp390.keyboard.type('Jamaica'); await sp390.keyboard.press('Enter');
+    await sp390.click('#fc-street1'); await wait(300);
+    await sp390.keyboard.type('12 Hop', { delay: 40 });
+    const shown = await until(async () => (await sp390.locator('#fc-street1-list [role="option"]').count()) >= 1 && sp390.locator('#fc-asug').isVisible(), 5000);
+    const opts = await sp390.locator('#fc-street1-list [role="option"]').allInnerTexts();
+    check('suggestions: list under the street field after typing', Boolean(shown) && opts[0] === '12 Hope Road, Kingston, St. Andrew' && opts.length <= 4, opts.join(' | '));
+    check('suggestions: OpenStreetMap credit shown', (await sp390.locator('#fc-asug .fc-credit').innerText()).includes('OpenStreetMap contributors'));
+    check('suggestions: combobox says it is open', (await sp390.getAttribute('#fc-street1', 'aria-expanded')) === 'true');
+    const fitS = await sp390.evaluate(() => ({ w: document.documentElement.scrollWidth <= innerWidth, h: document.documentElement.scrollHeight <= innerHeight, list: document.getElementById('fc-suggest').getBoundingClientRect().bottom <= innerHeight }));
+    check('suggestions: open list fits one screen at 390x844', fitS.w && fitS.h && fitS.list, JSON.stringify(fitS));
+    if (process.env.SUGGEST_SHOTS) await sp390.screenshot({ path: path.join(process.env.SUGGEST_SHOTS, 's6-suggest-390.png') });
+    await sp390.keyboard.press('Escape');
+    check('suggestions: Escape closes the list', !(await sp390.locator('#fc-asug').isVisible()) && (await stepOf(sp390)) === 2);
+    await sp390.keyboard.type('e', { delay: 40 });
+    await until(async () => sp390.locator('#fc-asug').isVisible(), 5000);
+    await sp390.keyboard.press('ArrowDown');
+    check('suggestions: arrow key marks an option', (await sp390.getAttribute('#fc-street1', 'aria-activedescendant')) === 'fc-sug-0');
+    await sp390.keyboard.press('Enter');
+    await until(async () => (await stepOf(sp390)) === 3, 3000);
+    await wait(800);
+    const filled = { street: await sp390.inputValue('#fc-street1'), city: await sp390.inputValue('#fc-city'), state: await sp390.inputValue('#fc-state') };
+    check('suggestions: Enter picks, fills street (house number kept), town and parish, and moves to the town step', (await stepOf(sp390)) === 3 && filled.street === '12 Hope Road' && filled.city === 'Kingston' && filled.state === 'St. Andrew', JSON.stringify(filled));
+    if (process.env.SUGGEST_SHOTS) await sp390.screenshot({ path: path.join(process.env.SUGGEST_SHOTS, 's6-filled-390.png') });
+    // Enter with the list closed is still Next.
+    await sp390.click('#fc-street1'); await wait(700);
+    await sp390.fill('#fc-street1', '12 Hope Road');
+    await wait(100);
+    await sp390.keyboard.press('Enter');
+    check('suggestions: Enter with the list closed is Next', Boolean(await until(async () => (await stepOf(sp390)) === 3, 3000)));
+    const bad = await j('GET', `${API}/address-suggest?country=KP&q=Main%20Street`);
+    check('suggestions: unknown country refused', bad.status === 400);
+    await sp390.context().close();
   }
 
   const own = errors.filter((e) => !/btc|coingecko|price|ERR_NAME_NOT_RESOLVED/i.test(e));

@@ -3,6 +3,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { createAddressSuggest } from './address-suggest.js';
 import { loadConfig } from './config.js';
 import { countryTable, POPULAR } from './countries.js';
 import { createFlash } from './flash.js';
@@ -64,6 +65,7 @@ export function createApp(cfg, deps = {}) {
   const flash = deps.flash || createFlash(cfg);
   const mailer = deps.mailer || createMailer(cfg);
   const orders = createOrders({ cfg, store, shippo, flash, mailer, log });
+  const suggester = deps.suggest || createAddressSuggest({ cfg, log });
   const quoteLimit = limiter(40, 60_000);
   const orderLimit = limiter(10, 10 * 60_000);
   const statusLimit = limiter(120, 60_000);
@@ -128,6 +130,12 @@ export function createApp(cfg, deps = {}) {
     if (m === 'POST' && p === '/api/cards/address-check') {
       if (!checkLimit(ip)) return send(res, 429, { error: 'Too many requests. Wait a minute and try again.' });
       return send(res, 200, await orders.checkAddress(parseJson(await readBody(req)), { ip }));
+    }
+
+    // Suggestions while typing the street. Never logs the query; any failure is an empty list.
+    if (m === 'GET' && p === '/api/cards/address-suggest') {
+      const suggestions = await suggester.suggest(url.searchParams.get('country'), url.searchParams.get('q'), ip);
+      return send(res, 200, { suggestions });
     }
 
     if (m === 'POST' && p === '/api/cards/orders') {

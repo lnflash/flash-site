@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
-  <link rel="stylesheet" href="/cards/checkout.css?v=c9">
+  <link rel="stylesheet" href="/cards/checkout.css?v=c10">
 </head>
 
 <body class="home-page ks-redesign fc-app" data-step="0">
@@ -141,7 +141,12 @@
             <div class="fc-grid">
               <div class="fc-field">
                 <label for="fc-street1">Street address</label>
-                <input id="fc-street1" class="fc-input" name="street1" type="text" autocomplete="shipping address-line1" maxlength="100" aria-describedby="fc-street1-err">
+                <p class="fc-hint" id="fc-street1-hint">Start typing and pick your address.</p>
+                <input id="fc-street1" class="fc-input" name="street1" type="text" autocomplete="shipping address-line1" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fc-street1-list" aria-describedby="fc-street1-hint fc-street1-err">
+                <div class="fc-asug" id="fc-asug" hidden>
+                  <ul class="fc-list" id="fc-street1-list" role="listbox" aria-label="Address suggestions"></ul>
+                  <p class="fc-credit">Suggestions © OpenStreetMap contributors</p>
+                </div>
                 <p class="fc-err" id="fc-street1-err"></p>
               </div>
               <div class="fc-field">
@@ -280,7 +285,7 @@
   <div id="svg-icons-placeholder"></div>
   <script src="/js/core/component-loader.js"></script>
   <script src="/cards/vendor/qrcode.js?v=1.4.4-2"></script>
-  <script src="/cards/checkout.js?v=c14"></script>
+  <script src="/cards/checkout.js?v=c15"></script>
   <script src="/cards/steps.js?v=s4" onerror="window.fcLongForm && window.fcLongForm()"></script>
 
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"

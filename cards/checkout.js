@@ -342,6 +342,82 @@
     return errs;
   }
 
+  /* ---------- address suggestions while typing the street ---------- */
+  // Our own service asks OpenStreetMap's search (Photon) and answers with the page's fields for the country.
+  // Nothing is forced: the buyer can ignore the list and type on. Enter with the list closed is still Next.
+  var stInput = $('fc-street1'), sugBox = $('fc-asug'), sugList = $('fc-street1-list');
+  var sugItems = [], sugActive = -1, sugTimer = 0, sugSeq = 0;
+  function sugClose() {
+    sugBox.hidden = true; sugItems = []; sugActive = -1;
+    stInput.setAttribute('aria-expanded', 'false'); stInput.removeAttribute('aria-activedescendant');
+    document.body.classList.remove('fc-sugopen');
+  }
+  function sugSetActive(i) {
+    var n = sugItems.length;
+    if (!n) return;
+    sugActive = (i + n) % n;
+    [].forEach.call(sugList.children, function (li, k) {
+      li.classList.toggle('fc-active', k === sugActive);
+      li.setAttribute('aria-selected', String(k === sugActive));
+    });
+    stInput.setAttribute('aria-activedescendant', 'fc-sug-' + sugActive);
+  }
+  function sugRender(list) {
+    sugList.textContent = '';
+    sugItems = list.slice(0, 4);
+    if (!sugItems.length || document.activeElement !== stInput) { sugClose(); return; }
+    sugItems.forEach(function (s, i) {
+      var li = document.createElement('li');
+      li.id = 'fc-sug-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+      li.setAttribute('data-i', String(i));
+      li.textContent = String(s.label || '');
+      sugList.appendChild(li);
+    });
+    sugActive = -1;
+    sugBox.hidden = false; stInput.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('fc-sugopen');
+  }
+  function sugFetch() {
+    var q = stInput.value.trim(), seq = ++sugSeq;
+    if (!country || q.length < 3 || q.length > 120) { sugClose(); return; }
+    api('GET', '/address-suggest?country=' + encodeURIComponent(country) + '&q=' + encodeURIComponent(q)).then(function (j) {
+      if (seq === sugSeq) sugRender(j._status === 200 && Array.isArray(j.suggestions) ? j.suggestions : []);
+    }, function () { if (seq === sugSeq) sugClose(); });
+  }
+  function sugPick(i) {
+    var s = sugItems[i];
+    if (!s) return;
+    sugSeq++; clearTimeout(sugTimer); sugClose();
+    var r = rulesFor(country);
+    if (s.street1) stInput.value = String(s.street1);
+    if (r.city !== 'hidden' && s.city) $('fc-city').value = String(s.city);
+    if (r.region !== 'hidden' && s.state) {
+      if (r.regions) {
+        var hit = r.regions.filter(function (x) { return x.value === s.state; })[0];
+        if (hit) { region = hit.value; sInput.value = hit.label; }
+      } else sInput.value = String(s.state);
+    }
+    if (r.postcode !== 'hidden' && s.zip) $('fc-zip').value = String(s.zip);
+    ['fc-street1', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) { if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, ''); });
+    addressOk = ''; scheduleQuote(0);
+    // On to the town step, so the buyer sees what was filled in and can correct it.
+    if (window.fcSteps) $('fc-next').click(); else $('fc-city').focus();
+  }
+  stInput.addEventListener('input', function () { clearTimeout(sugTimer); sugTimer = setTimeout(sugFetch, 300); });
+  stInput.addEventListener('keydown', function (e) {
+    if (sugBox.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sugSetActive(sugActive + 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sugSetActive(sugActive < 0 ? -1 : sugActive - 1); }
+    else if (e.key === 'Enter') { if (sugActive >= 0) { e.preventDefault(); sugPick(sugActive); } else sugClose(); }
+    else if (e.key === 'Escape') { e.preventDefault(); sugSeq++; sugClose(); }
+  });
+  sugList.addEventListener('mousedown', function (e) { e.preventDefault(); });
+  sugList.addEventListener('click', function (e) {
+    var li = e.target.closest('[role="option"]');
+    if (li) sugPick(Number(li.getAttribute('data-i')));
+  });
+  stInput.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== stInput) { sugSeq++; sugClose(); } }, 0); });
+
   /* ---------- address check with Shippo, when the buyer presses Pay ---------- */
   var addressOk = '';       // the address the buyer confirmed or Shippo accepted (JSON), so we ask once
   function addressKey() { return JSON.stringify(quoteBody().address); }
