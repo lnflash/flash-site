@@ -100,6 +100,15 @@ async function main() {
     page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text()))) errors.push(`${width}: console ${m.text()}`); });
     page.on('requestfailed', (r) => { if (r.url().startsWith(WEB)) errors.push(`${width}: requestfailed ${r.url()}`); });
+    // Steps not on screen are inert. A field there is reached as a buyer reaches it: its step comes forward first.
+    for (const m of ['fill', 'click', 'focus', 'check']) {
+      const orig = page[m].bind(page);
+      page[m] = async (sel, ...a) => {
+        const moved = await page.evaluate((s) => { const el = document.querySelector(s); return Boolean(el && window.fcSteps && el.closest('.fc-pane[inert]') && window.fcSteps.reveal(el) !== -1); }, sel).catch(() => false);
+        if (moved) await wait(700);
+        return orig(sel, ...a);
+      };
+    }
     return page;
   }
   async function shot(page, name, full = false) {
@@ -112,7 +121,7 @@ async function main() {
   const total = (page) => page.locator('#fc-v-total').innerText();
   const stepOf = (p) => p.evaluate(() => Number(document.body.dataset.step));
   // A control on another step: focus brings its step forward; wait for the slide, then press it.
-  async function tap(p, sel) { const loc = p.locator(sel); await loc.focus(); await wait(700); await loc.click(); }
+  async function tap(p, sel) { await p.focus(sel); await wait(700); await p.locator(sel).click(); }
   // Pay sits on the last step: a field there brings its step forward, then Pay.
   async function pay(p) {
     await p.focus('#fc-email');
@@ -166,6 +175,20 @@ async function main() {
   check('Next on an empty step stays there and says why', (await stepOf(page)) === 1 && (await page.locator('#fc-country-err').innerText()).length > 0);
   await page.click('#fc-prev');
   check('Back returns to the first step with the count kept', Boolean(await until(async () => (await stepOf(page)) === 0)) && (await page.inputValue('#fc-cards')) === '25');
+  check('Back puts focus on the step title', await page.evaluate(() => document.activeElement && document.activeElement.id === 'fc-step-title'));
+  // Enter in a field is Next on steps 1 to 5: it never runs the Pay check early
+  await page.focus('#fc-cards');
+  await page.keyboard.press('Enter');
+  check('Enter in the card count acts as Next', Boolean(await until(async () => (await stepOf(page)) === 1, 3000)) && (await page.locator('#fc-alert-wrap').isHidden()) && (await page.locator('#fc-invoice').isHidden()));
+  check('the new step takes focus', await page.evaluate(() => { const a = document.activeElement; return Boolean(a && (a.id === 'fc-step-title' || (a.closest('.fc-pane') || {}).classList?.contains('fc-cur'))); }));
+  check('steps not on screen are inert', await page.evaluate(() => [...document.querySelectorAll('.fc-pane')].every((p) => p.inert === !p.classList.contains('fc-cur'))));
+  const tabbed = [];
+  for (let i = 0; i < 10; i++) { await page.keyboard.press('Tab'); tabbed.push(await page.evaluate(() => { const p = document.activeElement && document.activeElement.closest('.fc-pane'); return p ? p.classList.contains('fc-cur') : true; })); }
+  check('Tab never reaches a step that is not on screen', tabbed.every(Boolean) && (await stepOf(page)) === 1, JSON.stringify(tabbed));
+  await page.keyboard.press('Escape');
+  await page.click('#fc-prev');
+  await until(async () => (await stepOf(page)) === 0, 3000);
+  await wait(700);
 
   // Country picker by keyboard
   await page.click('#fc-country');
@@ -179,7 +202,7 @@ async function main() {
   await page.click('#fc-opt-JM');
   check('mouse picks Jamaica', (await page.inputValue('#fc-country-code')) === 'JM');
   check('Jamaica asks for a parish and hides the postal code', (await page.locator('#fc-state-label').innerText()) === 'Parish' && !(await page.locator('#fc-zip-wrap').isVisible()));
-  check('import tax line shows for Jamaica', (await page.locator('#fc-duty').innerText()).includes('Postage only. Import taxes are paid by you on delivery.'));
+  check('import tax line shows for Jamaica', (await page.locator('#fc-duty').innerText()).includes('Shipping only. Import duties and taxes may be due on delivery.'));
   await page.keyboard.press('Escape');
 
   // Estimate before the address, then live rates
@@ -203,10 +226,10 @@ async function main() {
   await tap(page, '#fc-plus');
   const after = await until(async () => { const t = await total(page); return t !== before && !(await page.locator('#fc-sum').getAttribute('class')).includes('fc-updating') ? t : null; });
   check('total updates when the count changes', Boolean(after), `${before} -> ${after}`);
-  await page.locator('#fc-rates .fc-rate').nth(1).click();
+  await page.click('#fc-rates label.fc-rate:nth-of-type(2)');
   const fastTotal = await total(page);
   check('choosing the fast option changes the total', fastTotal !== after, `${after} -> ${fastTotal}`);
-  await page.locator('#fc-rates .fc-rate').nth(0).click();
+  await page.click('#fc-rates label.fc-rate:nth-of-type(1)');
 
   // Fallback table when Shippo fails
   await j('POST', `http://127.0.0.1:${P.shippo}/__mock/fail`, { on: true });
@@ -261,6 +284,10 @@ async function main() {
   await page.fill('#fc-org', 'Kingston Bitcoin Club');
   await page.fill('#fc-email', 'club@example.com');
   await until(async () => (await page.locator('#fc-rates .fc-rate').count()) === 2);
+  const estW = await page.locator("#fc-rates .fc-r-days").allInnerTexts();
+  check('each estimate is the carrier day count, without "business"', estW.length === 2 && estW.every((t) => /^Estimated delivery: \d+( to \d+)? (days?|weeks)$/.test(t) && !/business/i.test(t)), JSON.stringify(estW));
+  const rnames = await page.locator('#fc-rates .fc-r-name').allInnerTexts();
+  check('no shipping choice says a word twice in a row', rnames.every((t) => !/\b(\w+) \1\b/.test(t)), JSON.stringify(rnames));
   await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
   await shot(page, 'form-390');
   // Walk every step from the first with Next: the dock keeps the total in view and each step fits one screen
@@ -315,6 +342,15 @@ async function main() {
   check('no second label for the same order', again.status === 409);
 
   // Status page and tracking webhooks
+  // If steps.js does not run, the page is one long form: every field and Pay shown, no dead Next
+  const lf = await newPage(390);
+  await lf.route('**/cards/steps.js*', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await lf.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+  const lfs = await lf.evaluate(() => ({ long: document.body.classList.contains('fc-nosteps'), next: document.getElementById('fc-next').hidden, fields: ['fc-cards', 'fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-email'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && getComputedStyle(document.getElementById(id).closest('.fc-pane')).opacity === '1'; }), wide: document.documentElement.scrollWidth <= innerWidth }));
+  check('without steps.js: one long form, every field shown, no Next', lfs.long && lfs.next && lfs.fields && lfs.wide, JSON.stringify(lfs));
+  check('without steps.js: Pay shows at the end of the form', await lf.locator('#fc-pay').isVisible());
+  await lf.context().close();
+
   const sp = await newPage(390);
   await sp.goto(`${WEB}/cards/order/?id=${orderId}`, { waitUntil: 'networkidle' });
   check('status page: label created', (await sp.locator('#fc-s-title').innerText()) === 'Label created');

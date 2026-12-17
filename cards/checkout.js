@@ -386,14 +386,27 @@
         $('fc-sg-use').hidden = true; $('fc-sg-edit').hidden = false;
         $('fc-sg-keep').textContent = 'Use it anyway';
       }
-      window.scrollTo({ top: box.getBoundingClientRect().top + window.scrollY - 110, behavior: 'instant' });
+      // Bring the address step forward, scroll its pane to the box, say it aloud and move focus there.
+      reveal(box);
+      var pane = box.closest('.fc-pane');
+      if (document.body.classList.contains('fc-nosteps')) box.scrollIntoView({ block: 'center' });
+      else if (pane) pane.scrollTop += box.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+      $('fc-sg-live').textContent = $('fc-sg-title').textContent + ' ' + $('fc-sg-text').textContent;
       box.focus({ preventScroll: true });
       return false;
     }, function () { addressOk = addressKey(); return true; });
   }
-  function hideSuggest() { $('fc-suggest').hidden = true; }
-  // The address check answers on the address step: Pay is named as the submitter so steps.js reads it as Pay, not Next.
-  function resubmit() { if (form.requestSubmit) form.requestSubmit($('fc-pay')); else form.dispatchEvent(new Event('submit', { cancelable: true })); }
+  function hideSuggest() { $('fc-suggest').hidden = true; $('fc-sg-live').textContent = ''; }
+  // The address check answers on the address step. The flag tells steps.js this submit is Pay, not Next.
+  var resubmitting = false;
+  function resubmit() {
+    resubmitting = true;
+    try { if (form.requestSubmit) form.requestSubmit($('fc-pay')); else form.dispatchEvent(new Event('submit', { cancelable: true })); }
+    finally { resubmitting = false; }
+  }
+  // A field on a step that is not on screen is inert: its step comes forward before it takes focus.
+  function reveal(el) { if (el && window.fcSteps) window.fcSteps.reveal(el); }
+  function focusOn(el) { reveal(el); if (el) el.focus(); }
   $('fc-sg-use').addEventListener('click', function () {
     fillAddress($('fc-suggest')._suggestion);
     hideSuggest();
@@ -406,7 +419,7 @@
     addressOk = addressKey();
     resubmit();
   });
-  $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); $('fc-street1').focus(); });
+  $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); focusOn($('fc-street1')); });
 
   /* ---------- live quote ---------- */
   function quoteBody() {
@@ -468,12 +481,14 @@
     if (!quote) return null;
     return quote.rates.filter(function (r) { return r.id === rateId; })[0] || null;
   }
-  // "4 days" or "2 to 5 days" from the carrier reads as business days; week ranges stay as they are.
+  // The carrier's own count, "4 days" or "2 to 5 days". It does not say business days, so neither do we.
   function deliveryWords(d) {
     var m = /^(\d+)( to (\d+))? days?$/.exec(d);
     if (!m) return d;
-    return (m[2] ? m[1] + ' to ' + m[3] : m[1]) + (m[1] === '1' && !m[2] ? ' business day' : ' business days');
+    return m[2] ? m[1] + ' to ' + m[3] + ' days' : m[1] + (m[1] === '1' ? ' day' : ' days');
   }
+  // "DHL Express" + "Express Worldwide" reads "DHL Express Worldwide": words said twice in a row are said once.
+  function oneName(s) { return String(s || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1'); }
   function renderRates(error) {
     var wait = $('fc-rates-wait'), box = $('fc-rates'), notice = $('fc-notice');
     box.querySelectorAll('label').forEach(function (l) { l.remove(); });
@@ -493,7 +508,7 @@
       var input = document.createElement('input'); input.type = 'radio'; input.name = 'fc-rate'; input.value = r.id; input.checked = r.id === rateId;
       input.setAttribute('data-service', r.service);
       input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
-      var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = r.service;
+      var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = oneName(r.service);
       var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = r.days ? 'Estimated delivery: ' + deliveryWords(r.days) : 'No estimate';
       if (quote.rates.length > 1) { var tag = document.createElement('em'); tag.className = 'fc-r-tag'; tag.textContent = i === 0 ? 'Cheapest' : 'Fastest'; name.appendChild(tag); }
       var price = document.createElement('span'); price.className = 'fc-r-price'; price.textContent = money(r.shippingCents);
@@ -511,7 +526,7 @@
     var shipLabel = 'Choose a country';
     var shipCents = null, total = null, totalSats = null, approx = false;
     if (r && quote.complete) {
-      shipLabel = r.service + (r.days ? ' · ' + r.days : '');
+      shipLabel = oneName(r.service) + (r.days ? ' · ' + r.days : '');
       shipCents = r.shippingCents; total = r.totalCents; totalSats = r.totalSats;
     } else if (estimate) {
       shipLabel = 'Standard, before your address'; shipCents = estimate.shippingCents; total = estimate.totalCents; totalSats = estimate.totalSats; approx = true;
@@ -523,7 +538,6 @@
     $('fc-v-ship').textContent = shipCents == null ? '–' : money(shipCents);
     $('fc-v-total').textContent = total == null ? '–' : (approx ? 'about ' : '') + money(total);
     $('fc-v-sats').textContent = totalSats ? '≈ ' + sats(totalSats) : '';
-    $('fc-bar-total').textContent = total == null ? '–' : money(total);
   }
 
   /* ---------- pay ---------- */
@@ -543,7 +557,7 @@
     var keys = Object.keys(errs);
     if (keys.length) {
       alertMsg(keys.length === 1 ? 'One field needs a fix.' : keys.length + ' fields need a fix.');
-      $(keys[0]).focus();
+      focusOn($(keys[0]));
       return;
     }
     busy(true);
@@ -567,7 +581,7 @@
         $('fc-alert').focus();
         return;
       }
-      if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a shipping method.'); return; }
+      if (!selectedRate()) { busy(false); setErr('fc-rate', 'Choose a shipping method.'); reveal($('fc-rate-err')); return; }
       if (seen !== null && selectedRate().totalCents !== seen) {
         busy(false);
         alertMsg('Your total changed to ' + money(selectedRate().totalCents) + '. Check it, then press Pay again.');
@@ -588,7 +602,7 @@
         var first = null;
         Object.keys(o.fields || {}).forEach(function (k) { if (map[k]) { setErr(map[k], o.fields[k]); first = first || map[k]; } });
         alertMsg(o.error || 'Something went wrong. Try again, or email card@getflash.io.');
-        ($(first) || $('fc-alert')).focus();
+        focusOn($(first) || $('fc-alert'));
       });
     }).catch(function () {
       busy(false);
@@ -603,8 +617,8 @@
     var tl = $('fc-tilt');
     if (which === 'paid' && tl && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { tl.classList.remove('fc-celebrate'); void tl.offsetWidth; tl.classList.add('fc-celebrate'); }
     ['invoice', 'paid', 'expired'].forEach(function (k) { $('fc-' + k).hidden = k !== which; });
-    updateBar();
-    if (which !== 'form') { var el = $('fc-' + which); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); el.focus({ preventScroll: true }); }
+    if (which !== 'form') $('fc-' + which).focus({ preventScroll: true });
+    else $('fc-step-title').focus({ preventScroll: true });
   }
   function showInvoice(o) {
     order = o;
@@ -653,21 +667,20 @@
     if (navigator.clipboard) navigator.clipboard.writeText(order.payment.paymentRequest).then(done, function () {});
   });
   $('fc-back').addEventListener('click', function () { stopPolling(); order = null; show('form'); });
-  $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); window.scrollTo({ top: $('fc-sum').getBoundingClientRect().top + window.scrollY - 96, behavior: 'instant' }); });
+  $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
-  /* ---------- phone bar ---------- */
-  var sumVisible = true;
-  function updateBar() {
-    var bar = $('fc-bar');
-    var on = !$('fc-checkout').hidden && !sumVisible;
-    bar.classList.toggle('fc-show', on);
+  /* ---------- if steps.js does not run: one long form, every field and Pay in view ---------- */
+  function longForm() {
+    if (document.body.classList.contains('fc-stepped')) return;
+    document.body.classList.add('fc-nosteps');
+    $('fc-next').hidden = true;
+    payBtn.hidden = false;
   }
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (es) { sumVisible = es[0].isIntersecting; updateBar(); }).observe($('fc-sum'));
-  }
+  window.fcLongForm = longForm;
+  window.addEventListener('load', longForm);
 
   /* ---------- for steps.js: per-step checks on Next, the count on the card ---------- */
-  window.fcCheckout = { checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue };
+  window.fcCheckout = { checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
 
   /* ---------- start ---------- */
   syncCounter();

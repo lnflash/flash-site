@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
-  <link rel="stylesheet" href="/cards/checkout.css?v=c7">
+  <link rel="stylesheet" href="/cards/checkout.css?v=c8">
 </head>
 
 <body class="home-page ks-redesign fc-app" data-step="0">
@@ -85,10 +85,11 @@
       <form id="fc-form" class="fc-panel fc-form" novalidate aria-describedby="fc-alert">
         <div class="fc-head">
           <button type="button" class="fc-iconbtn" id="fc-prev" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <h2 class="fc-step-title" id="fc-step-title" aria-live="polite">How many cards</h2>
+          <h2 class="fc-step-title" id="fc-step-title" aria-live="polite" tabindex="-1">How many cards</h2>
           <ol class="fc-dots" id="fc-dots" aria-label="Steps"></ol>
         </div>
         <div class="fc-sec" id="fc-alert-wrap" hidden><p class="fc-alert" id="fc-alert" role="alert" tabindex="-1"></p></div>
+        <p class="fc-hp" id="fc-sg-live" role="status" aria-live="polite"></p>
 
         <div class="fc-track" id="fc-track">
           <!-- 1. Cards -->
@@ -198,7 +199,7 @@
             <p class="fc-err" id="fc-rate-err"></p>
             <p class="fc-notice" id="fc-notice" hidden></p>
             <p class="fc-made" id="fc-made"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg><span>Made to order. Ships within 2 business days.</span></p>
-            <p class="fc-duty" id="fc-duty" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg><span>Postage only. Import taxes are paid by you on delivery.</span></p>
+            <p class="fc-duty" id="fc-duty" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.8v.1"/></svg><span>Shipping only. Import duties and taxes may be due on delivery.</span></p>
           </div>
 
           <!-- 6. You, the order summary and Pay -->
@@ -237,7 +238,7 @@
         <div class="fc-sum fc-dock" id="fc-sum">
           <div class="fc-total"><span id="fc-dock-lbl">Total</span><strong id="fc-v-total" aria-live="polite">&ndash;</strong><strong id="fc-dock-sub" hidden></strong><small class="fc-sats" id="fc-v-sats"></small></div>
           <button type="button" class="fc-next" id="fc-next"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-          <button type="submit" form="fc-form" class="fc-pay" id="fc-pay"><span>Pay with Lightning</span><span class="fc-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span></button>
+          <button type="submit" form="fc-form" class="fc-pay" id="fc-pay" hidden><span>Pay with Lightning</span><span class="fc-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z"/></svg></span></button>
         </div>
       </aside>
     </div>
@@ -275,17 +276,12 @@
     <noscript><p class="fc-alert">The checkout needs JavaScript. Or email <a href="mailto:card@getflash.io">card@getflash.io</a>.</p></noscript>
   </main>
 
-  <!-- Kept for checkout.js; the dock above always shows the total, so this bar stays hidden -->
-  <div class="fc-bar" id="fc-bar" aria-hidden="true" hidden>
-    <div class="fc-bar-total"><small>Total</small><strong id="fc-bar-total">&ndash;</strong></div>
-  </div>
-
   <div id="footer-placeholder"></div>
   <div id="svg-icons-placeholder"></div>
   <script src="/js/core/component-loader.js"></script>
   <script src="/cards/vendor/qrcode.js?v=1.4.4"></script>
-  <script src="/cards/checkout.js?v=c10"></script>
-  <script src="/cards/steps.js?v=s2"></script>
+  <script src="/cards/checkout.js?v=c11"></script>
+  <script src="/cards/steps.js?v=s3" onerror="window.fcLongForm && window.fcLongForm()"></script>
 
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"
     integrity="sha256-2Pmvv0kuTBOenSvLm6bvfBSSHrUJ+3A7x6P5Ebd07/g=" crossorigin="anonymous"></script>

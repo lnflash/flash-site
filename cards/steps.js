@@ -13,6 +13,9 @@
   var cur = 0;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var tilt = $('fc-tilt');
+  var head = $('fc-step-title');
+  var desk = window.matchMedia ? matchMedia('(min-width: 900px)') : { matches: false };
+  body.classList.add('fc-stepped');
 
   /* ---------- step dots ---------- */
   var dots = $('fc-dots');
@@ -24,7 +27,8 @@
 
   function render() {
     body.setAttribute('data-step', String(cur));
-    panes.forEach(function (p, i) { p.classList.toggle('fc-cur', i === cur); });
+    // Only the step on screen can take focus or be read; typed values stay in the inert ones.
+    panes.forEach(function (p, i) { p.classList.toggle('fc-cur', i === cur); p.inert = i !== cur; });
     [].forEach.call(dots.children, function (li, i) {
       li.className = i < cur ? 'fc-done' : i === cur ? 'fc-cur' : '';
       if (i === cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
@@ -34,6 +38,7 @@
     $('fc-next').hidden = cur === last;
     $('fc-pay').hidden = cur !== last;
     facts(cur === 0);
+    size();
   }
   function place(smooth) {
     track.scrollTo({ left: panes[cur].offsetLeft - panes[0].offsetLeft, behavior: smooth && !reduce ? 'smooth' : 'auto' });
@@ -57,8 +62,14 @@
     place(true);
     swing(dir);
     try { history[o.push ? 'pushState' : 'replaceState']({ fcStep: n }, ''); } catch (e) {}
-    if (o.focus) { var f = firstField(panes[n]); if (f) f.focus({ preventScroll: true }); }
+    if (o.focus) focusStep(n, o.focus);
   }
+  // Focus follows the step: its first empty field, or the step title (on a phone, where a field would pop the keyboard).
+  function focusStep(n, how) {
+    var f = how === 'field' ? firstField(panes[n]) : null;
+    (f || head).focus({ preventScroll: true });
+  }
+  function coarse() { return Boolean(window.matchMedia && matchMedia('(pointer: coarse)').matches); }
 
   /* ---------- checks per step (the full check still runs on Pay) ---------- */
   function errorsFor(i) {
@@ -82,19 +93,20 @@
       if (!reduce) { form.classList.remove('fc-shake'); void form.offsetWidth; form.classList.add('fc-shake'); }
       return;
     }
-    go(cur + 1, { push: true, focus: !window.matchMedia('(pointer: coarse)').matches || cur + 1 <= 3 });
+    go(cur + 1, { push: true, focus: !coarse() || cur + 1 <= 3 ? 'field' : 'head' });
   }
   $('fc-next').addEventListener('click', next);
   $('fc-prev').addEventListener('click', function () {
-    if (history.state && history.state.fcStep > 0) history.back(); else go(cur - 1);
+    if (history.state && history.state.fcStep > 0) history.back(); else go(cur - 1, { focus: 'head' });
   });
   window.addEventListener('popstate', function (e) {
-    if (e.state && typeof e.state.fcStep === 'number' && !$('fc-checkout').hidden) go(e.state.fcStep);
+    if (e.state && typeof e.state.fcStep === 'number' && !$('fc-checkout').hidden) go(e.state.fcStep, { focus: 'head' });
   });
-  // Enter in a field moves on a step; only the Pay button on the last step pays.
+  // Enter in a field is Next on every step but the last; there it is Pay. The address check's own answer
+  // ("Use this address", "Keep mine") is the one Pay that may start from another step.
   document.addEventListener('submit', function (e) {
     if (e.target !== form || cur === last) return;
-    if (e.submitter && e.submitter.id === 'fc-pay') return;
+    if (C.resubmitting && C.resubmitting()) return;
     e.preventDefault(); e.stopImmediatePropagation();
     next();
   }, true);
@@ -108,7 +120,19 @@
     // Browsers scroll a focused field into view; keep the track on a whole step.
     clearTimeout(track._t); track._t = setTimeout(function () { if (Math.abs(track.scrollLeft - (panes[cur].offsetLeft - panes[0].offsetLeft)) > 2) place(false); }, 120);
   });
-  window.addEventListener('resize', function () { place(false); });
+  window.addEventListener('resize', function () { place(false); size(); });
+  // For checkout.js: a field it must focus (a Pay error, the address check) brings its step forward first.
+  window.fcSteps = {
+    go: function (n) { go(n); },
+    reveal: function (el) { var i = panes.indexOf(el && el.closest ? el.closest('.fc-pane') : null); if (i !== -1 && i !== cur) go(i); return i; }
+  };
+
+  /* ---------- desktop: the sheet is as tall as the step on screen ---------- */
+  function size() {
+    if (!desk.matches) { track.style.height = ''; return; }
+    track.style.height = panes[cur].scrollHeight + 'px';
+  }
+  if ('ResizeObserver' in window) { var ro = new ResizeObserver(function () { size(); }); panes.forEach(function (p) { ro.observe(p); }); }
 
   /* ---------- the card: count, flag, tilt ---------- */
   function syncBadge() {

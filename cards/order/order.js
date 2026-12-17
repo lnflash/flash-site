@@ -70,7 +70,7 @@
     }
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
-    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', o.delivery.service], ['Total', money(o.totals.totalCents)]];
+    var rows = [['For', o.organisation], ['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]];
     if (o.shipment) rows.push(['Tracking number', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');
