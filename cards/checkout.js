@@ -684,7 +684,7 @@
 
   /* ---------- start ---------- */
   syncCounter();
-  var dataLoad = fetch('/cards/address-data.json?v=a1').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
+  var dataLoad = fetch('/cards/address-data.json?v=a2').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
   api('GET', '/config').then(function (c) {
     if (c._status !== 200) throw new Error('config');
     cfg = c;
@@ -696,6 +696,7 @@
     $('fc-each').appendChild(document.createTextNode(money(c.cardPriceCents) + ' per card. Up to ' + c.maxCards + ' cards per order.'));
     if (c.priceIsPlaceholder) { var t = document.createElement('span'); t.className = 'fc-tag'; t.textContent = 'Placeholder price'; $('fc-each').appendChild(t); }
     $('fc-testbar').hidden = c.mode !== 'test';
+    $('fc-testbar-price').hidden = !c.priceIsPlaceholder;
     syncCounter();
     renderSummary();
   }).catch(function () {

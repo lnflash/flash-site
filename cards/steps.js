@@ -132,7 +132,9 @@
     if (!desk.matches) { track.style.height = ''; return; }
     track.style.height = panes[cur].scrollHeight + 'px';
   }
-  if ('ResizeObserver' in window) { var ro = new ResizeObserver(function () { size(); }); panes.forEach(function (p) { ro.observe(p); }); }
+  // Watch each pane's children too: a pane is capped at the track's height, so text filled in later
+  // (the price line arrives with the config) grows the content without resizing the pane itself.
+  if ('ResizeObserver' in window) { var ro = new ResizeObserver(function () { size(); }); panes.forEach(function (p) { ro.observe(p); Array.prototype.forEach.call(p.children, function (c) { ro.observe(c); }); }); }
 
   /* ---------- the card: count, flag, tilt ---------- */
   function syncBadge() {
