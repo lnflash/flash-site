@@ -208,14 +208,55 @@
   });
   showFact(0);
 
-  /* ---------- keyboard up on a phone: the card steps aside ---------- */
+  /* ---------- keyboard up on a phone: the card steps aside, a list gets the room ----------
+     The keyboard is read from the visual viewport against the tallest one seen at this width, not against
+     innerHeight: a WebView that resizes with the keyboard (Android, and the Flash app on iPhone going by a
+     screenshot where the card stayed) shrinks innerHeight too, so the old test never fired. Shorter screens
+     without a keyboard are handled in CSS by the height on screen. */
   var vv = window.visualViewport;
-  function fit() {
-    var h = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty('--fc-vh', h + 'px');
-    body.classList.toggle('fc-kb', h < window.innerHeight * 0.78 && !$('fc-checkout').hidden);
+  var tallest = 0, tallW = 0;
+  function typing() {
+    var a = document.activeElement;
+    return Boolean(a && a.matches && a.matches('input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), textarea'));
   }
-  if (vv) vv.addEventListener('resize', fit);
+  function fit() {
+    var h = Math.round(vv ? vv.height : window.innerHeight);
+    if (window.innerWidth !== tallW) { tallW = window.innerWidth; tallest = 0; }
+    tallest = Math.max(tallest, h);
+    var root = document.documentElement.style;
+    root.setProperty('--fc-vh', h + 'px');
+    // iOS can shift the visual viewport inside the layout viewport while a field is focused; the shell follows it.
+    var vt = vv && !desk.matches ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    $('fc-order').style.transform = vt ? 'translateY(' + vt + 'px)' : '';
+    body.classList.toggle('fc-kb', !desk.matches && typing() && h < tallest * 0.8 && !$('fc-checkout').hidden);
+    fitList();
+  }
+  // An open list (country, region) sits right under its field at the top of the step and ends above the dock.
+  function fitList() {
+    var inp = track.querySelector('.fc-pane.fc-cur [role="combobox"][aria-expanded="true"]');
+    body.classList.toggle('fc-picking', Boolean(inp) && !desk.matches);
+    [].forEach.call(track.querySelectorAll('.fc-combo .fc-list'), function (l) { if (!inp || l.id !== inp.getAttribute('aria-controls')) l.style.maxHeight = ''; });
+    if (!inp || desk.matches) { keepInView(); return; }
+    var pane = panes[cur], list = $(inp.getAttribute('aria-controls'));
+    var pr = pane.getBoundingClientRect(), ir = inp.getBoundingClientRect();
+    if (list && list.closest('.fc-combo')) list.style.maxHeight = Math.max(132, Math.floor(pr.height - ir.height - 16)) + 'px';
+    pane.scrollTop += ir.top - pr.top - 4;
+  }
+  // A focused field stays inside its step when the room shrinks (the keyboard opening after the focus).
+  function keepInView() {
+    var a = document.activeElement, pane = panes[cur];
+    if (desk.matches || !typing() || !pane.contains(a)) return;
+    var pr = pane.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (r.bottom > pr.bottom - 6) pane.scrollTop += Math.min(r.bottom - pr.bottom + 6, r.top - pr.top - 4);
+    else if (r.top < pr.top + 4) pane.scrollTop -= pr.top + 4 - r.top;
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  window.addEventListener('resize', fit);
+  document.addEventListener('focusin', fit);
+  document.addEventListener('focusout', function () { setTimeout(fit, 0); });
+  if ('MutationObserver' in window) {
+    new MutationObserver(function () { fitList(); }).observe(track, { attributes: true, subtree: true, attributeFilter: ['aria-expanded'] });
+  }
   fit();
 
   try { history.replaceState({ fcStep: 0 }, ''); } catch (e) {}
