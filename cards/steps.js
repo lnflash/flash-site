@@ -214,33 +214,41 @@
      screenshot where the card stayed) shrinks innerHeight too, so the old test never fired. Shorter screens
      without a keyboard are handled in CSS by the height on screen. */
   var vv = window.visualViewport;
-  var tallest = 0, tallW = 0;
+  var tallest = {};   // the tallest visual viewport seen per width, so a rotation with the keyboard up keeps working
+  var touch = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
   function typing() {
     var a = document.activeElement;
     return Boolean(a && a.matches && a.matches('input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), textarea'));
   }
   function fit() {
     var h = Math.round(vv ? vv.height : window.innerHeight);
-    if (window.innerWidth !== tallW) { tallW = window.innerWidth; tallest = 0; }
-    tallest = Math.max(tallest, h);
-    var root = document.documentElement.style;
-    root.setProperty('--fc-vh', h + 'px');
-    // iOS can shift the visual viewport inside the layout viewport while a field is focused; the shell follows it.
-    var vt = vv && !desk.matches ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    var w = window.innerWidth;
+    tallest[w] = Math.max(tallest[w] || 0, h);
+    document.documentElement.style.setProperty('--fc-vh', h + 'px');
+    // Only on a touch screen, with a field focused and the view much shorter than it was: a desktop window
+    // made shorter, or a pinch-zoom with nothing focused, is not a keyboard.
+    var kb = !desk.matches && touch.matches && typing() && h < tallest[w] * 0.8 && !$('fc-checkout').hidden;
+    body.classList.toggle('fc-kb', kb);
+    // iOS can shift the visual viewport inside the layout viewport while typing; the shell follows it then, and only then.
+    var vt = kb && vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
     $('fc-order').style.transform = vt ? 'translateY(' + vt + 'px)' : '';
-    body.classList.toggle('fc-kb', !desk.matches && typing() && h < tallest * 0.8 && !$('fc-checkout').hidden);
     fitList();
   }
-  // An open list (country, region) sits right under its field at the top of the step and ends above the dock.
+  // With the keyboard up or on a very short screen (under 480 px, as in the CSS), an open list (country, region)
+  // sits under its field, label and all, at the top of the step and ends above the dock. Elsewhere (a tablet,
+  // a desktop window) the list keeps its own 220 px height.
   function fitList() {
-    var inp = track.querySelector('.fc-pane.fc-cur [role="combobox"][aria-expanded="true"]');
-    body.classList.toggle('fc-picking', Boolean(inp) && !desk.matches);
+    var open = track.querySelector('.fc-pane.fc-cur [role="combobox"][aria-expanded="true"]');
+    var h = vv ? vv.height : window.innerHeight;
+    var inp = open && !desk.matches && (body.classList.contains('fc-kb') || h < 480) ? open : null;
+    body.classList.toggle('fc-picking', Boolean(inp));
     [].forEach.call(track.querySelectorAll('.fc-combo .fc-list'), function (l) { if (!inp || l.id !== inp.getAttribute('aria-controls')) l.style.maxHeight = ''; });
-    if (!inp || desk.matches) { keepInView(); return; }
+    if (!inp) { keepInView(); return; }
     var pane = panes[cur], list = $(inp.getAttribute('aria-controls'));
+    var field = inp.closest('.fc-field') || inp;
+    pane.scrollTop += field.getBoundingClientRect().top - pane.getBoundingClientRect().top - 2;
     var pr = pane.getBoundingClientRect(), ir = inp.getBoundingClientRect();
-    if (list && list.closest('.fc-combo')) list.style.maxHeight = Math.max(132, Math.floor(pr.height - ir.height - 16)) + 'px';
-    pane.scrollTop += ir.top - pr.top - 4;
+    if (list && list.closest('.fc-combo')) list.style.maxHeight = Math.max(132, Math.floor(pr.bottom - ir.bottom - 8)) + 'px';
   }
   // A focused field stays inside its step when the room shrinks (the keyboard opening after the focus).
   function keepInView() {

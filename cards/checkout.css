@@ -277,7 +277,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 @keyframes fc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes fc-sheen { 0% { transform: translateX(-55%); } 26%, 100% { transform: translateX(55%); } }
 @keyframes fc-glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 80% { opacity: 1; transform: scale(1) rotate(45deg); } }
-@keyframes fc-pop { 0% { transform: translateZ(40px) scale(1); } 40% { transform: translateZ(40px) scale(1.22); } 100% { transform: translateZ(40px) scale(1); } }
+@keyframes fc-pop { 0% { transform: translateZ(40px) scale(var(--fc-bs, 1)); } 40% { transform: translateZ(40px) scale(calc(var(--fc-bs, 1) * 1.22)); } 100% { transform: translateZ(40px) scale(var(--fc-bs, 1)); } }
 @keyframes fc-swing-f { 0% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } 45% { transform: rotateX(4deg) rotateY(calc(var(--ry) + 34deg)) translateZ(24px); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } }
 @keyframes fc-swing-b { 0% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } 45% { transform: rotateX(4deg) rotateY(calc(var(--ry) - 30deg)) translateZ(24px); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } }
 
@@ -392,7 +392,6 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app #fc-sum .fc-next:focus-visible, .fc-app #fc-sum .fc-pay:focus-visible { outline: 3px solid var(--fc-accent); outline-offset: 3px; }
 
 /* Keyboard up on a phone: the card steps aside so the fields keep the room */
-.fc-app.fc-kb .fc-stage { display: none; }
 .fc-app.fc-kb .fc-checkout { border-radius: 0; margin-top: 0; }
 
 /* Desktop: the card on the left, the steps in a centred sheet on the right */
@@ -616,7 +615,9 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 @media (max-width: 899px) {
   /* Keyboard up: the card and the test banner step aside, the sheet and the dock get tighter.
      The keyboard covers the home bar, so the safe-area padding at the bottom goes too. */
-  .fc-app.fc-kb .fc-stage, .fc-app.fc-kb .fc-testbar { display: none; }
+  .fc-app.fc-kb .fc-testbar { display: none; }
+  /* The card steps aside visually; the step 1 heading stays for screen readers */
+  .fc-app.fc-kb .fc-stage { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fc-app.fc-kb .fc-checkout { border-radius: 0; padding-top: 6px; padding-bottom: 8px; box-shadow: none; }
   .fc-app.fc-kb .fc-pane { padding-top: 6px; padding-bottom: 6px; }
   .fc-app.fc-kb .fc-dock { padding-top: 8px; gap: 12px; }
@@ -627,6 +628,17 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   /* Picking from a list with the keyboard up: the list fills the step under its field (steps.js sets its height),
      and the step head gives way while it is open; the field's own label says what is being picked. */
   .fc-app.fc-picking.fc-kb .fc-head { display: none; }
+  .fc-app.fc-picking { --fc-top: 0px; }
+  .fc-app.fc-picking .fc-checkout { padding-top: 0; }
+  .fc-app.fc-picking .fc-pane { padding-top: 2px; }
+  .fc-app.fc-picking .fc-pane .fc-field:has([aria-expanded="true"]) { gap: 4px; }
+  .fc-app.fc-picking .fc-pane .fc-field > label { font-size: 13px; line-height: 1.2; }
+  .fc-app.fc-picking .fc-pane .fc-combo .fc-input, .fc-app.fc-picking #fc-street1 { min-height: 48px; }
+  .fc-app.fc-picking .fc-pane .fc-combo .fc-list { padding: 2px 4px; }
+  .fc-app.fc-picking .fc-pane .fc-list .fc-group { padding: 3px 10px 1px; font-size: 10px; }
+  .fc-app.fc-picking .fc-asug .fc-list [role="option"] { padding-top: 6px; padding-bottom: 6px; line-height: 1.2; }
+  .fc-app.fc-picking .fc-asug .fc-credit { margin-top: 2px; }
+  .fc-app.fc-picking #fc-sum .fc-next { min-height: 44px; }
   /* In a phone browser the site header steps aside too while typing */
   .fc-app.fc-kb { --fc-top: 8px; }
   .fc-app.fc-kb #header-placeholder { display: none; }
@@ -655,25 +667,26 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   .fc-status-app .fc-stage { gap: 4px; }
   /* Shipping and About you carry the most: there the card steps aside, and the shipping tiles get tighter */
   .fc-app[data-step="4"] .fc-stage,
-  .fc-app[data-step="5"]:not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage,
-  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-stage,
-  .fc-app:not(.fc-embed .fc-app)[data-view="invoice"] .fc-stage { display: none; }
+  .fc-app[data-step="5"]:not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { display: none; }
+  html:not(.fc-embed) .fc-app[data-view="invoice"] .fc-stage { display: none; }
+  /* Kept apart: an older WebView without :has() drops only this rule */
+  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-stage { display: none; }
   .fc-app .fc-rate { padding: 10px 14px; }
   .fc-app .fc-rates { gap: 8px; }
   .fc-app .fc-made { margin-top: 10px; }
 }
 @media (max-width: 899px) and (max-height: 579px) {
-  .fc-app[data-step="0"] .fc-intro { display: none; }
+  .fc-app[data-step="0"] .fc-intro { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fc-app[data-step="0"] .fc-card3d { --fc-cw: 112px; margin: 22px 0 6px; }
   .fc-app:not([data-step="0"]):not([data-view="paid"]) .fc-card3d { --fc-cw: 104px; margin: 20px 0 4px; }
   .fc-app[data-view="paid"] .fc-card3d { --fc-cw: 104px; margin: 20px 0 6px; }
   .fc-app.fc-app[data-view="invoice"] .fc-card3d, .fc-app.fc-app[data-view="expired"] .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
   .fc-app.fc-app.fc-status-app .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
-  .fc-app .fc-badge { transform: scale(.85); transform-origin: 100% 0; }
+  .fc-app .fc-badge { --fc-bs: .85; transform: translateZ(40px) scale(.85); transform-origin: 100% 0; }
 }
 /* Very short (an Android keyboard shrinks the whole window): the card steps aside on the steps */
 @media (max-width: 899px) and (max-height: 479px) {
-  .fc-app:not(.fc-status-app):not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { display: none; }
+  .fc-app:not(.fc-status-app):not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .fc-app.fc-picking .fc-head { display: none; }
 }
 
