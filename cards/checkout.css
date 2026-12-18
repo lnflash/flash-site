@@ -277,7 +277,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 @keyframes fc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes fc-sheen { 0% { transform: translateX(-55%); } 26%, 100% { transform: translateX(55%); } }
 @keyframes fc-glint { 0%, 70%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 80% { opacity: 1; transform: scale(1) rotate(45deg); } }
-@keyframes fc-pop { 0% { transform: translateZ(40px) scale(1); } 40% { transform: translateZ(40px) scale(1.22); } 100% { transform: translateZ(40px) scale(1); } }
+@keyframes fc-pop { 0% { transform: translateZ(40px) scale(var(--fc-bs, 1)); } 40% { transform: translateZ(40px) scale(calc(var(--fc-bs, 1) * 1.22)); } 100% { transform: translateZ(40px) scale(var(--fc-bs, 1)); } }
 @keyframes fc-swing-f { 0% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } 45% { transform: rotateX(4deg) rotateY(calc(var(--ry) + 34deg)) translateZ(24px); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } }
 @keyframes fc-swing-b { 0% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } 45% { transform: rotateX(4deg) rotateY(calc(var(--ry) - 30deg)) translateZ(24px); } 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)); } }
 
@@ -392,7 +392,6 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app #fc-sum .fc-next:focus-visible, .fc-app #fc-sum .fc-pay:focus-visible { outline: 3px solid var(--fc-accent); outline-offset: 3px; }
 
 /* Keyboard up on a phone: the card steps aside so the fields keep the room */
-.fc-app.fc-kb .fc-stage { display: none; }
 .fc-app.fc-kb .fc-checkout { border-radius: 0; margin-top: 0; }
 
 /* Desktop: the card on the left, the steps in a centred sheet on the right */
@@ -587,7 +586,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   --fc-btn-glow: 0 1px 2px rgba(0,0,0,.10), 0 8px 18px rgba(0,120,86,.28);
   --fc-chip-a: #FFFFFF; --fc-chip-b: #DDE2E8; --fc-floor: rgba(10,14,20,.30); --fc-err: #B42318;
   --fc-ease: cubic-bezier(.18,.83,.22,1); --fc-t-step: 520ms; --fc-t-ui: 180ms;
-  --fc-top: 50px;
+  --fc-top: 8px;
 }
 .fc-embed[data-fc-theme="dark"],
 .fc-embed[data-fc-theme="dark"] .fc-app {
@@ -604,3 +603,100 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 /* The app shows the invoice and its copy action itself, unless it did not take the payment (.fc-fallback) */
 .fc-embed #fc-invoice:not(.fc-fallback) #fc-qr, .fc-embed #fc-invoice:not(.fc-fallback) #fc-copy { display: none; }
 .fc-embed-help { margin: 0; max-width: 32ch; text-align: center; color: var(--fc-ink, inherit); font: 500 14px/1.35 var(--font-body); }
+
+/* ================================================================
+   Mobile first (2026-12-17). The base case is a 360 to 430 px phone with the keyboard open:
+   the fields and lists get the room, the card shrinks with the height on screen and steps aside
+   while typing (body.fc-kb from steps.js), and comes back when the keyboard closes.
+   ================================================================ */
+/* In the Flash app the app's own header sits above the page and handles the safe area: no room for the site header */
+.fc-embed .fc-app { --fc-top: 8px; }
+
+@media (max-width: 899px) {
+  /* Keyboard up: the card and the test banner step aside, the sheet and the dock get tighter.
+     The keyboard covers the home bar, so the safe-area padding at the bottom goes too. */
+  .fc-app.fc-kb .fc-testbar { display: none; }
+  /* The card steps aside visually; the step 1 heading stays for screen readers */
+  .fc-app.fc-kb .fc-stage { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fc-app.fc-kb .fc-checkout { border-radius: 0; padding-top: 6px; padding-bottom: 8px; box-shadow: none; }
+  .fc-app.fc-kb .fc-pane { padding-top: 6px; padding-bottom: 6px; }
+  .fc-app.fc-kb .fc-dock { padding-top: 8px; gap: 12px; }
+  .fc-app.fc-kb .fc-dock .fc-total strong { font-size: 22px; }
+  .fc-app.fc-kb .fc-dock .fc-sats { display: none; }
+  .fc-app.fc-kb #fc-sum .fc-next, .fc-app.fc-kb #fc-sum .fc-pay { min-height: 48px; }
+  .fc-app.fc-kb #fc-sum .fc-pay .fc-bolt { width: 34px; height: 34px; }
+  /* Picking from a list with the keyboard up: the list fills the step under its field (steps.js sets its height),
+     and the step head gives way while it is open; the field's own label says what is being picked. */
+  .fc-app.fc-picking.fc-kb .fc-head { display: none; }
+  .fc-app.fc-picking { --fc-top: 0px; }
+  .fc-app.fc-picking .fc-checkout { padding-top: 0; }
+  .fc-app.fc-picking .fc-pane { padding-top: 2px; }
+  .fc-app.fc-picking .fc-pane .fc-field:has([aria-expanded="true"]) { gap: 4px; }
+  .fc-app.fc-picking .fc-pane .fc-field > label { font-size: 13px; line-height: 1.2; }
+  .fc-app.fc-picking .fc-pane .fc-combo .fc-input, .fc-app.fc-picking #fc-street1 { min-height: 48px; }
+  .fc-app.fc-picking .fc-pane .fc-combo .fc-list { padding: 2px 4px; }
+  .fc-app.fc-picking .fc-pane .fc-list .fc-group { padding: 3px 10px 1px; font-size: 10px; }
+  .fc-app.fc-picking .fc-asug .fc-list [role="option"] { padding-top: 6px; padding-bottom: 6px; line-height: 1.2; }
+  .fc-app.fc-picking .fc-asug .fc-credit { margin-top: 2px; }
+  .fc-app.fc-picking #fc-sum .fc-next { min-height: 44px; }
+  /* In a phone browser the site header steps aside too while typing */
+  .fc-app.fc-kb { --fc-top: 8px; }
+  .fc-app.fc-kb #header-placeholder { display: none; }
+}
+
+/* Less height on screen: a smaller card; on step 1 the subtitle, then the kicker, then the heading give way */
+@media (max-width: 899px) and (max-height: 779px) {
+  .fc-app[data-step="0"] .fc-sub { display: none; }
+  .fc-app[data-step="0"] .fc-card3d { --fc-cw: min(184px, 50vw); margin: 28px 0 12px; }
+  .fc-app[data-view="paid"] .fc-card3d { --fc-cw: 168px; margin: 26px 0 14px; }
+  .fc-app[data-step="5"]:not([data-view="paid"]) .fc-card3d { --fc-cw: 120px; margin: 26px 0 6px; }
+  .fc-app.fc-app.fc-status-app .fc-card3d { --fc-cw: 120px; margin: 22px 0 8px; }
+  /* In the app, when it did not take the payment, the QR and Copy come back: the card makes room for them */
+  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
+}
+@media (max-width: 899px) and (max-height: 679px) {
+  .fc-app[data-step="0"] .fc-kicker { display: none; }
+  .fc-app[data-step="0"] .fc-intro h1 { font-size: 24px; }
+  .fc-app[data-step="0"] .fc-card3d { --fc-cw: 132px; margin: 24px 0 8px; }
+  .fc-app[data-step="0"] .fc-facts { height: 58px; }
+  .fc-app[data-step="0"] .fc-facts li { padding: 8px 12px; }
+  .fc-app:not([data-step="0"]):not([data-view="paid"]) .fc-card3d { --fc-cw: 132px; margin: 24px 0 6px; }
+  .fc-app.fc-app[data-view="invoice"] .fc-card3d, .fc-app.fc-app[data-view="expired"] .fc-card3d { --fc-cw: 104px; margin: 20px 0 6px; }
+  .fc-app[data-view="paid"] .fc-card3d { --fc-cw: 128px; margin: 22px 0 10px; }
+  .fc-app.fc-app.fc-status-app .fc-card3d { --fc-cw: 104px; margin: 20px 0 6px; }
+  .fc-status-app .fc-stage { gap: 4px; }
+  /* Shipping and About you carry the most: there the card steps aside, and the shipping tiles get tighter */
+  .fc-app[data-step="4"] .fc-stage,
+  .fc-app[data-step="5"]:not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { display: none; }
+  html:not(.fc-embed) .fc-app[data-view="invoice"] .fc-stage { display: none; }
+  /* Kept apart: an older WebView without :has() drops only this rule */
+  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-stage { display: none; }
+  .fc-app .fc-rate { padding: 10px 14px; }
+  .fc-app .fc-rates { gap: 8px; }
+  .fc-app .fc-made { margin-top: 10px; }
+}
+@media (max-width: 899px) and (max-height: 579px) {
+  .fc-app[data-step="0"] .fc-intro { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fc-app[data-step="0"] .fc-card3d { --fc-cw: 112px; margin: 22px 0 6px; }
+  .fc-app:not([data-step="0"]):not([data-view="paid"]) .fc-card3d { --fc-cw: 104px; margin: 20px 0 4px; }
+  .fc-app[data-view="paid"] .fc-card3d { --fc-cw: 104px; margin: 20px 0 6px; }
+  .fc-app.fc-app[data-view="invoice"] .fc-card3d, .fc-app.fc-app[data-view="expired"] .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
+  .fc-app.fc-app.fc-status-app .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
+  .fc-app .fc-badge { --fc-bs: .85; transform: translateZ(40px) scale(.85); transform-origin: 100% 0; }
+}
+/* Very short (an Android keyboard shrinks the whole window): the card steps aside on the steps */
+@media (max-width: 899px) and (max-height: 479px) {
+  .fc-app:not(.fc-status-app):not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fc-app.fc-picking .fc-head { display: none; }
+}
+
+/* Order details on the status page wrap instead of being cut off */
+.fc-status-app .fc-meta dd { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; text-align: right; }
+
+/* Tap targets: 44 px at least */
+.fc-app .fc-fdots button { width: 44px; height: 44px; margin: -11px -7px; }
+.fc-app #fc-order .fc-linkbtn { min-height: 44px; padding: 0 12px; }
+.fc-app header #open-nav { min-height: 44px; }
+
+/* In the app the Copy button is hidden until a fallback: Pay then takes the whole row */
+.fc-embed #fc-invoice:not(.fc-fallback) .fc-actions { grid-template-columns: 1fr; }

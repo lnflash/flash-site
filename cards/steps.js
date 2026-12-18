@@ -208,14 +208,63 @@
   });
   showFact(0);
 
-  /* ---------- keyboard up on a phone: the card steps aside ---------- */
+  /* ---------- keyboard up on a phone: the card steps aside, a list gets the room ----------
+     The keyboard is read from the visual viewport against the tallest one seen at this width, not against
+     innerHeight: a WebView that resizes with the keyboard (Android, and the Flash app on iPhone going by a
+     screenshot where the card stayed) shrinks innerHeight too, so the old test never fired. Shorter screens
+     without a keyboard are handled in CSS by the height on screen. */
   var vv = window.visualViewport;
-  function fit() {
-    var h = vv ? vv.height : window.innerHeight;
-    document.documentElement.style.setProperty('--fc-vh', h + 'px');
-    body.classList.toggle('fc-kb', h < window.innerHeight * 0.78 && !$('fc-checkout').hidden);
+  var tallest = {};   // the tallest visual viewport seen per width, so a rotation with the keyboard up keeps working
+  var touch = window.matchMedia ? matchMedia('(pointer: coarse)') : { matches: false };
+  function typing() {
+    var a = document.activeElement;
+    return Boolean(a && a.matches && a.matches('input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), textarea'));
   }
-  if (vv) vv.addEventListener('resize', fit);
+  function fit() {
+    var h = Math.round(vv ? vv.height : window.innerHeight);
+    var w = window.innerWidth;
+    tallest[w] = Math.max(tallest[w] || 0, h);
+    document.documentElement.style.setProperty('--fc-vh', h + 'px');
+    // Only on a touch screen, with a field focused and the view much shorter than it was: a desktop window
+    // made shorter, or a pinch-zoom with nothing focused, is not a keyboard.
+    var kb = !desk.matches && touch.matches && typing() && h < tallest[w] * 0.8 && !$('fc-checkout').hidden;
+    body.classList.toggle('fc-kb', kb);
+    // iOS can shift the visual viewport inside the layout viewport while typing; the shell follows it then, and only then.
+    var vt = kb && vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+    $('fc-order').style.transform = vt ? 'translateY(' + vt + 'px)' : '';
+    fitList();
+  }
+  // With the keyboard up or on a very short screen (under 480 px, as in the CSS), an open list (country, region)
+  // sits under its field, label and all, at the top of the step and ends above the dock. Elsewhere (a tablet,
+  // a desktop window) the list keeps its own 220 px height.
+  function fitList() {
+    var open = track.querySelector('.fc-pane.fc-cur [role="combobox"][aria-expanded="true"]');
+    var h = vv ? vv.height : window.innerHeight;
+    var inp = open && !desk.matches && (body.classList.contains('fc-kb') || h < 480) ? open : null;
+    body.classList.toggle('fc-picking', Boolean(inp));
+    [].forEach.call(track.querySelectorAll('.fc-combo .fc-list'), function (l) { if (!inp || l.id !== inp.getAttribute('aria-controls')) l.style.maxHeight = ''; });
+    if (!inp) { keepInView(); return; }
+    var pane = panes[cur], list = $(inp.getAttribute('aria-controls'));
+    var field = inp.closest('.fc-field') || inp;
+    pane.scrollTop += field.getBoundingClientRect().top - pane.getBoundingClientRect().top - 2;
+    var pr = pane.getBoundingClientRect(), ir = inp.getBoundingClientRect();
+    if (list && list.closest('.fc-combo')) list.style.maxHeight = Math.max(132, Math.floor(pr.bottom - ir.bottom - 8)) + 'px';
+  }
+  // A focused field stays inside its step when the room shrinks (the keyboard opening after the focus).
+  function keepInView() {
+    var a = document.activeElement, pane = panes[cur];
+    if (desk.matches || !typing() || !pane.contains(a)) return;
+    var pr = pane.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (r.bottom > pr.bottom - 6) pane.scrollTop += Math.min(r.bottom - pr.bottom + 6, r.top - pr.top - 4);
+    else if (r.top < pr.top + 4) pane.scrollTop -= pr.top + 4 - r.top;
+  }
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  window.addEventListener('resize', fit);
+  document.addEventListener('focusin', fit);
+  document.addEventListener('focusout', function () { setTimeout(fit, 0); });
+  if ('MutationObserver' in window) {
+    new MutationObserver(function () { fitList(); }).observe(track, { attributes: true, subtree: true, attributeFilter: ['aria-expanded'] });
+  }
   fit();
 
   try { history.replaceState({ fcStep: 0 }, ''); } catch (e) {}
