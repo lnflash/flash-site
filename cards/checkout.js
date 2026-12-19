@@ -33,6 +33,8 @@
   var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
   /* ---------- helpers ---------- */
+  var appSavesOrders = false; // the app keeps each order on the phone (My card orders)
+  function cardsWord(n) { return n === 1 ? 'eCash Card' : 'eCash Cards'; }
   function money(cents) {
     if (cents == null) return '–';
     var whole = cents % 100 === 0;
@@ -125,7 +127,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.fc-pick'), function (b) {
       b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-n')) === n));
     });
-    $('fc-l-cards').textContent = (isNaN(n) ? 0 : n) + (n === 1 ? ' eCash Card' : ' eCash Cards');
+    $('fc-l-cards').textContent = (isNaN(n) ? 0 : n) + ' ' + cardsWord(n);
   }
   function checkCards() {
     var n = cardsValue();
@@ -690,8 +692,16 @@
   function busy(on) {
     document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); b.setAttribute('aria-busy', String(on)); $('fc-pay-t').textContent = on ? 'One moment' : payLabel(); });
   }
+  // Only the Pay button places an order. Enter in a field does not submit the form (the address sheet
+  // answers Enter itself with "Use this address"), and a submit from anything else is ignored.
+  form.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && t.matches && t.matches('input:not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio])')) e.preventDefault();
+  });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (e.submitter !== undefined && e.submitter !== payBtn && !resubmitting) return;
     if (payBtn.getAttribute('aria-busy') === 'true') return;
     alertMsg('');
     var errs = {};
@@ -908,6 +918,7 @@
     var pr = o.payment.paymentRequest;
     $('fc-inv-usd').textContent = money(o.totals.totalCents);
     $('fc-inv-sats').textContent = o.payment.satoshis ? sats(o.payment.satoshis) : '';
+    $('fc-inv-order').textContent = 'Order ' + o.id.toUpperCase();
     var ow = $('fc-open-wallet');
     walletInvoice = checkedInvoice(pr);
     // Plain href for accessibility and long-press copy only; the click handler never reads it.
@@ -969,6 +980,11 @@
   function showPaid(o) {
     var link = '/cards/order/?id=' + encodeURIComponent(o.id);
     $('fc-follow').href = link;
+    var one = o.cards === 1;
+    $('fc-paid-lede').textContent = 'We make your ' + cardsWord(o.cards) + ', pack ' + (one ? 'it' : 'them') + ' and buy the label. Follow each step on your order page.';
+    // In the app the buyer cannot keep a link: an app that saves its orders on the phone says so (prefill),
+    // and the hint points there. Anywhere else, the paid email carries the same link.
+    $('fc-follow-hint').textContent = embedOn() && appSavesOrders ? 'Saved in Flash. Open it any time from My card orders on Get a card.' : 'We emailed you this link too.';
     if (embedOn()) {
       if (!doneAdded) {
         var done = document.createElement('button');
@@ -1038,11 +1054,34 @@
     if (!d || typeof d !== 'object') return;
     if (typeof d.email === 'string' && d.email.length <= 160 && EMAIL_RE.test(d.email) && !val('fc-email')) $('fc-email').value = d.email;
     if (typeof d.country === 'string' && /^[A-Z]{2}$/.test(d.country)) { guessCountry = d.country; pickGuess(); }
+    if (d.savesOrders === true) appSavesOrders = true;
     syncPay();
   }
 
   /* ---------- for steps.js: per-step checks on Next, the count on the card ---------- */
   window.fcCheckout = { confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
+
+  /* ---------- a page left open across a deploy ---------- */
+  // The app keeps this page alive in the background, so a buyer can come back to an old copy after a deploy.
+  // When the page comes back to the front after a while, and nobody is in the middle of an order, it asks for
+  // the current page and reloads if its scripts or styles changed (each carries a ?v= that a deploy bumps).
+  function assetsOf(doc) {
+    return [].map.call(doc.querySelectorAll('script[src^="/cards/"], link[rel=stylesheet][href^="/cards/"]'), function (el) { return el.getAttribute('src') || el.getAttribute('href'); }).sort().join('|');
+  }
+  var hiddenAt = 0, mine = assetsOf(document), checkingDeploy = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    var away = hiddenAt ? Date.now() - hiddenAt : 0;
+    hiddenAt = 0;
+    if (away < 60000 || checkingDeploy || view !== 'form' || order || (window.fcSheet && window.fcSheet.isOpen()) || !window.fetch || !window.DOMParser) return;
+    checkingDeploy = true;
+    fetch(location.pathname + location.search, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+      checkingDeploy = false;
+      if (!html || view !== 'form' || order || (window.fcSheet && window.fcSheet.isOpen())) return;
+      var theirs = assetsOf(new DOMParser().parseFromString(html, 'text/html'));
+      if (theirs && theirs !== mine) location.reload();
+    }, function () { checkingDeploy = false; });
+  });
 
   /* ---------- start ---------- */
   syncCounter();
@@ -1056,9 +1095,12 @@
       fcEmbed.post({ type: 'close' });
     };
     fcEmbed.onPoll = poll;
+    postNav();
+  }
+  // fcEmbed.prefill itself answers only inside the app (embed.js).
+  if (window.fcEmbed) {
     fcEmbed.onPrefill = applyPrefill;
     if (fcEmbed.prefillData) applyPrefill(fcEmbed.prefillData);
-    postNav();
   }
   var dataLoad = fetch('/cards/address-data.json?v=a2').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
   api('GET', '/config').then(function (c) {

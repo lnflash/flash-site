@@ -238,7 +238,7 @@
       <h2 id="fc-inv-h">Pay with Lightning</h2>
       <p id="fc-inv-lede">Scan with any Lightning wallet, or open it on this phone.</p>
       <div class="fc-qr" id="fc-qr" role="img" aria-label="QR code of the Lightning invoice"></div>
-      <div class="fc-amount"><strong id="fc-inv-usd"></strong><span id="fc-inv-sats"></span></div>
+      <div class="fc-amount"><strong id="fc-inv-usd"></strong><span id="fc-inv-sats"></span><span class="fc-inv-order" id="fc-inv-order"></span></div>
       <div class="fc-actions">
         <a class="fc-btn fc-btn-dark no-style" id="fc-open-wallet" href="#">Open wallet</a>
         <button type="button" class="fc-btn" id="fc-copy">Copy invoice</button>
@@ -251,10 +251,10 @@
     <div class="fc-panel fc-pay-panel" id="fc-paid" hidden tabindex="-1" aria-labelledby="fc-paid-h">
       <span class="fc-ok" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
       <h2 id="fc-paid-h">Paid. Thank you.</h2>
-      <p>We make your eCash Cards, pack them and buy the label. Follow each step on your order page.</p>
+      <p id="fc-paid-lede">We make your eCash Cards, pack them and buy the label. Follow each step on your order page.</p>
       <dl class="fc-meta" id="fc-paid-meta"></dl>
       <a class="fc-btn fc-btn-dark no-style" id="fc-follow" href="#">Track your order</a>
-      <p class="fc-hint">Keep this link. It is the only way to see your order.</p>
+      <p class="fc-hint" id="fc-follow-hint">We emailed you this link too.</p>
     </div>
 
     <div class="fc-panel fc-pay-panel" id="fc-expired" hidden tabindex="-1" aria-labelledby="fc-exp-h">

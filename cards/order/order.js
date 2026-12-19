@@ -44,7 +44,8 @@
     var badge = $('fc-badge');
     if (badge) { badge.textContent = '\u00d7' + o.cards; badge.hidden = false; document.body.setAttribute('data-many', o.cards < 2 ? '0' : o.cards < 3 ? '1' : '2'); }
     var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status;
-    var h = HEAD[cur] || HEAD.paid;
+    var h = (HEAD[cur] || HEAD.paid).slice();
+    if (o.cards === 1) h[1] = h[1].replace('your eCash Cards', 'your eCash Card').replace('eCash Cards have arrived', 'eCash Card has arrived');
     text($('fc-s-kicker'), 'Order ' + o.id.toUpperCase());
     text($('fc-s-title'), h[0]);
     text($('fc-s-sub'), h[1] + (o.eta && cur !== 'delivered' ? ' Expected ' + day(o.eta) + '.' : ''));

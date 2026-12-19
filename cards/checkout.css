@@ -825,3 +825,9 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app.fc-nosheet .fc-form, .fc-app.fc-nosheet .fc-scroll { overflow: visible; }
 .fc-app.fc-one #fc-order .fc-dtile { height: auto; }
 .fc-app.fc-nosheet #fc-order #fc-addr-x { display: none; }
+
+/* Paid panel: labels stay on one line at large text sizes; a long city wraps inside its value. */
+.fc-app #fc-paid .fc-meta div { min-width: 0; }
+.fc-app #fc-paid .fc-meta dt { white-space: nowrap; flex: none; }
+.fc-app #fc-paid .fc-meta dd { min-width: 0; overflow-wrap: anywhere; }
+.fc-app .fc-inv-order { font-size: 13px; letter-spacing: .02em; color: var(--fc-muted); font-variant-numeric: tabular-nums; }

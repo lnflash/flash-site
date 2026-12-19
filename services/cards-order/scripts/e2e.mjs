@@ -28,6 +28,15 @@ const REAL_FLASH = process.env.FLASH_API_URL || '';
 const WEB = `http://127.0.0.1:${P.web}`;
 const API = `${WEB}/api/cards`;
 
+// Two designs for the run: the shipped catalog plus a second one, so the picker shows and a design's own
+// price is used. The default stays the shipped one.
+const DESIGNS_FILE = path.join(DATA, 'designs.json');
+{
+  const shipped = JSON.parse(fs.readFileSync(path.join(SVC, 'designs.json'), 'utf8'));
+  const base = shipped.designs.find((d) => d.id === shipped.defaultDesign);
+  fs.writeFileSync(DESIGNS_FILE, JSON.stringify({ ...shipped, designs: [...shipped.designs, { ...base, id: 'e2e-midnight', name: 'Midnight', priceCents: base.priceCents + 500 }] }));
+}
+
 const procs = [];
 function start(args, env) {
   const p = spawn(process.execPath, args, { cwd: SVC, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -86,7 +95,7 @@ async function main() {
     FLASH_API_URL: REAL_FLASH || `http://127.0.0.1:${P.flash}/graphql`,
     FLASH_API_KEY: REAL_FLASH ? (process.env.FLASH_API_KEY || '') : 'e2e-mock-key',
     FLASH_WALLET_ID: REAL_FLASH ? process.env.FLASH_WALLET_ID : 'mock-usd-wallet',
-    ADDRESS_SUGGEST_URL: 'mock',
+    ADDRESS_SUGGEST_URL: 'mock', DESIGNS_FILE,
   });
   start(['scripts/dev-static.js'], { STATIC_PORT: P.web, API_PORT: P.api });
   if (!(await until(async () => (await fetch(`${API}/health`)).ok, 10000))) throw new Error('stack did not start:\n' + procs.map((p) => p.log).join('\n'));
@@ -98,15 +107,22 @@ async function main() {
   async function newPage(width) {
     const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, deviceScaleFactor: width < 600 ? 2 : 1, isMobile: width < 600, hasTouch: width < 600 });
     const page = await ctx.newPage();
-    page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message}`));
-    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text()))) errors.push(`${width}: console ${m.text()}`); });
+    page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message} ${String(e.stack || '').split('\n').slice(1, 3).join(' ')}`));
+    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text()))) errors.push(`${width}: console ${m.text()} @${(m.location() || {}).url || ''}`); });
     page.on('requestfailed', (r) => { if (r.url().startsWith(WEB)) errors.push(`${width}: requestfailed ${r.url()}`); });
-    // Steps not on screen are inert. A field there is reached as a buyer reaches it: its step comes forward first.
+    // The address fields live in the address sheet. A field there is reached as a buyer reaches it: the sheet
+    // opens on it first (town and postcode by hand). A control outside the sheet closes it first.
     for (const m of ['fill', 'click', 'focus', 'check']) {
       const orig = page[m].bind(page);
       page[m] = async (sel, ...a) => {
-        const moved = await page.evaluate((s) => { const el = document.querySelector(s); return Boolean(el && window.fcSteps && el.closest('.fc-pane[inert]') && window.fcSteps.reveal(el) !== -1); }, sel).catch(() => false);
-        if (moved) await wait(700);
+        const moved = await page.evaluate((s) => {
+          const el = document.querySelector(s), S = window.fcSheet, dlg = document.getElementById('fc-addr');
+          if (!el || !S || !dlg) return false;
+          if (dlg.contains(el)) { if (!S.isOpen() || el.closest('[hidden]')) { S.reveal(el); return true; } return false; }
+          if (S.isOpen()) { S.close(); return true; }
+          return false;
+        }, sel).catch(() => false);
+        if (moved) await wait(350);
         return orig(sel, ...a);
       };
     }
@@ -120,79 +136,87 @@ async function main() {
     await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: full });
   }
   const total = (page) => page.locator('#fc-v-total').innerText();
-  const stepOf = (p) => p.evaluate(() => Number(document.body.dataset.step));
-  // A control on another step: focus brings its step forward; wait for the slide, then press it.
-  async function tap(p, sel) { await p.focus(sel); await wait(700); await p.locator(sel).click(); }
-  // Pay sits on the last step: a field there brings its step forward, then Pay.
-  async function pay(p) {
-    await p.focus('#fc-email');
-    await until(async () => (await stepOf(p)) === 5 && (await p.locator('#fc-pay').isVisible()), 3000);
-    await wait(700);
-    await p.click('#fc-pay');
-  }
-  // One screen: no page scroll either way, and every visible control at least 12 px inside the screen edges.
+  const sheetOpen = (p) => p.evaluate(() => Boolean(window.fcSheet && window.fcSheet.isOpen()));
+  async function tap(p, sel) { await p.focus(sel); await p.locator(sel).click(); }
+  // Pay sits in the dock, always in view (the wrapper closes the address sheet first).
+  async function pay(p) { await p.click('#fc-pay'); }
+  // One screen: no sideways scroll, every visible control at least 12 px inside the screen edges, and the
+  // dock's Pay fully in view.
   const fits = (p) => p.evaluate(() => {
     const w = innerWidth, h = innerHeight, de = document.documentElement;
     const bad = [...document.querySelectorAll('#fc-order input:not([type=hidden]), #fc-order button, #fc-badge, #fc-sum, #fc-order a.fc-btn')].filter((el) => {
       const r = el.getBoundingClientRect();
       if (!r.width || el.closest('[hidden]') || el.closest('.fc-hp') || getComputedStyle(el).visibility === 'hidden') return false;
-      const pane = el.closest('.fc-pane');
-      if (pane && !pane.classList.contains('fc-cur')) return false;
+      if (el.closest('.fc-dtiles')) return false; // the design tiles scroll sideways by design
       return r.left < 12 || r.right > w - 12;
     }).map((el) => el.id || el.className);
-    return de.scrollWidth <= w && de.scrollHeight <= h && !bad.length ? true : JSON.stringify({ sw: de.scrollWidth, sh: de.scrollHeight, bad });
+    const pay = document.getElementById('fc-pay').getBoundingClientRect();
+    const payIn = document.getElementById('fc-invoice').hidden ? pay.bottom <= h && pay.top >= 0 : true;
+    return de.scrollWidth <= w && payIn && !bad.length ? true : JSON.stringify({ sw: de.scrollWidth, pay: [pay.top, pay.bottom, h], bad });
   });
 
   // ---------------- phone, 390 ----------------
+  const conf0 = (await j('GET', `${API}/config`)).body;
+  const unit = (conf0.designs.find((d) => d.id === conf0.defaultDesign) || {}).priceCents;
+  const usd = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+  const orderPosts = [];
   const page = await newPage(390);
+  page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/cards\/orders$/.test(r.url())) orderPosts.push(r.url()); });
   await page.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
   check('config loads and test bar shows', await page.locator('#fc-testbar').isVisible());
   check('placeholder price is marked', Boolean(await until(async () => (await page.locator('#fc-each').textContent()).includes('Placeholder price'))));
+  check('one sheet: no steps, no Next, the page opens on one card', (await page.locator('#fc-next').count()) === 0 && (await page.locator('.fc-pane').count()) === 0 && (await page.inputValue('#fc-cards')) === '1');
 
   // Counter by mouse and keyboard
   await page.click('#fc-plus');
-  check('plus adds a card', (await page.inputValue('#fc-cards')) === '11');
+  check('plus adds a card', (await page.inputValue('#fc-cards')) === '2');
   await page.click('#fc-minus');
-  check('minus removes a card', (await page.inputValue('#fc-cards')) === '10');
-  await page.click('.fc-pick[data-n="50"]');
-  check('quick pick sets 50', (await page.inputValue('#fc-cards')) === '50' && (await page.getAttribute('.fc-pick[data-n="50"]', 'aria-pressed')) === 'true');
+  check('minus removes a card', (await page.inputValue('#fc-cards')) === '1');
+  check('minus is off at one card', (await page.inputValue('#fc-cards')) === '1' && (await page.locator('#fc-minus').isDisabled()));
   await page.focus('#fc-cards');
   await page.keyboard.press('ArrowUp');
-  check('arrow up on the counter', (await page.inputValue('#fc-cards')) === '51');
+  check('arrow up on the counter', (await page.inputValue('#fc-cards')) === '2');
   await page.fill('#fc-cards', '250');
   check('over the maximum shows an error', (await page.locator('#fc-cards-err').innerText()).includes('200'));
   await page.fill('#fc-cards', '25');
   check('error clears at 25', (await page.locator('#fc-cards-err').innerText()) === '');
 
-  // One step per screen: Next checks only the step on screen, Back keeps what was typed
-  await wait(700);
-  check('first step: the dock shows the subtotal and Next, not Pay', (await page.locator('#fc-dock-lbl').innerText()) === 'Subtotal' && (await page.locator('#fc-next').isVisible()) && !(await page.locator('#fc-pay').isVisible()));
+  // The dock: the card subtotal and "Add address" until the price is complete
+  const sub = await until(async () => ((await total(page)) === usd(25 * unit) ? await total(page) : null));
+  check('before the address the dock shows the cards, priced from the catalog', (await page.locator('#fc-dock-lbl').innerText()) === 'Cards' && sub === usd(25 * unit), `${await page.locator('#fc-dock-lbl').innerText()} ${await total(page)}`);
+  check('the button says "Add address"', (await page.locator('#fc-pay-t').innerText()) === 'Add address');
+  check('no line items before the price is complete', await page.locator('#fc-lines').isHidden());
   const fit0 = await fits(page);
-  check('first step fits the screen', fit0 === true, String(fit0));
-  await page.click('#fc-next');
-  check('Next moves to Ship to', Boolean(await until(async () => (await stepOf(page)) === 1)) && (await page.locator('#fc-step-title').innerText()) === 'Ship to');
-  await page.click('#fc-next');
-  await wait(300);
-  check('Next on an empty step stays there and says why', (await stepOf(page)) === 1 && (await page.locator('#fc-country-err').innerText()).length > 0);
-  await page.click('#fc-prev');
-  check('Back returns to the first step with the count kept', Boolean(await until(async () => (await stepOf(page)) === 0)) && (await page.inputValue('#fc-cards')) === '25');
-  check('Back puts focus on the step title', await page.evaluate(() => document.activeElement && document.activeElement.id === 'fc-step-title'));
-  // Enter in a field is Next on steps 1 to 5: it never runs the Pay check early
+  check('the sheet fits the screen, Pay in view', fit0 === true, String(fit0));
+  await shot(page, 'sheet-390');
+
+  // Only Pay places an order: Enter in a field submits nothing
   await page.focus('#fc-cards');
   await page.keyboard.press('Enter');
-  check('Enter in the card count acts as Next', Boolean(await until(async () => (await stepOf(page)) === 1, 3000)) && (await page.locator('#fc-alert-wrap').isHidden()) && (await page.locator('#fc-invoice').isHidden()));
-  check('the new step takes focus', await page.evaluate(() => { const a = document.activeElement; return Boolean(a && (a.id === 'fc-step-title' || (a.closest('.fc-pane') || {}).classList?.contains('fc-cur'))); }));
-  check('steps not on screen are inert', await page.evaluate(() => [...document.querySelectorAll('.fc-pane')].every((p) => p.inert === !p.classList.contains('fc-cur'))));
+  await page.focus('#fc-email');
+  await page.keyboard.press('Enter');
+  await wait(500);
+  check('Enter in a field places no order and opens nothing', orderPosts.length === 0 && !(await sheetOpen(page)) && (await page.locator('#fc-invoice').isHidden()) && (await page.locator('#fc-alert-wrap').isHidden()));
+
+  // Pay with no address opens the address sheet, with no error message
+  await page.click('#fc-pay');
+  check('Pay with no address opens the address sheet', Boolean(await until(() => sheetOpen(page), 3000)) && (await page.locator('#fc-alert-wrap').isHidden()) && orderPosts.length === 0);
+  const inSheet = await until(() => page.evaluate(() => document.getElementById('fc-addr').contains(document.activeElement)), 2000);
+  check('the sheet is a dialog and takes focus', (await page.getAttribute('#fc-addr', 'role')) === 'dialog' && Boolean(inSheet), await page.evaluate(() => document.activeElement.id));
+  check('behind the sheet is inert', await page.evaluate(() => document.getElementById('fc-scroll').inert && document.getElementById('fc-sum').inert));
   const tabbed = [];
-  for (let i = 0; i < 10; i++) { await page.keyboard.press('Tab'); tabbed.push(await page.evaluate(() => { const p = document.activeElement && document.activeElement.closest('.fc-pane'); return p ? p.classList.contains('fc-cur') : true; })); }
-  check('Tab never reaches a step that is not on screen', tabbed.every(Boolean) && (await stepOf(page)) === 1, JSON.stringify(tabbed));
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); tabbed.push(await page.evaluate(() => document.getElementById('fc-addr').contains(document.activeElement) || (document.activeElement.id || document.activeElement.tagName))); }
+  check('Tab stays inside the sheet', tabbed.every((x) => x === true), JSON.stringify(tabbed));
+  check('town and postcode wait until there is a street', await page.locator('#fc-loc').isHidden());
+  const fitA = await fits(page);
+  check('the open sheet fits the screen', fitA === true, String(fitA));
+  await shot(page, 'addr-sheet-390');
   await page.keyboard.press('Escape');
-  await page.click('#fc-prev');
-  await until(async () => (await stepOf(page)) === 0, 3000);
-  await wait(700);
+  if (await sheetOpen(page)) await page.keyboard.press('Escape'); // the first Escape may close an open pick list
+  check('Escape closes the sheet', Boolean(await until(async () => !(await sheetOpen(page)), 2000)));
 
   // Country picker by keyboard
-  await page.click('#fc-country');
+  await page.fill('#fc-country', '');
   check('picker opens with popular countries', (await page.locator('#fc-country-list .fc-group').first().innerText()).toLowerCase().includes('popular'));
   await page.keyboard.type('el sal');
   await page.keyboard.press('Enter');
@@ -202,13 +226,10 @@ async function main() {
   await page.fill('#fc-country', 'jam');
   await page.click('#fc-opt-JM');
   check('mouse picks Jamaica', (await page.inputValue('#fc-country-code')) === 'JM');
-  check('Jamaica asks for a parish and hides the postal code', (await page.locator('#fc-state-label').innerText()) === 'Parish' && !(await page.locator('#fc-zip-wrap').isVisible()));
+  check('Jamaica asks for a parish and hides the postal code', (await page.locator('#fc-state-label').innerText()) === 'Parish' && (await page.locator('#fc-zip-wrap').isHidden()));
   check('import tax line shows for Jamaica', (await page.locator('#fc-duty').innerText()).includes('Shipping only. Import duties and taxes may be due on delivery.'));
-  await page.keyboard.press('Escape');
+  check('until the address, delivery waits for it', /after your address/i.test(await page.locator('#fc-rates-wait').innerText()), await page.locator('#fc-rates-wait').innerText());
 
-  // Estimate before the address, then live rates
-  const est = await until(async () => { const t = await total(page); return t.startsWith('about') ? t : null; });
-  check('estimate before the address', est === 'about $288', est || 'none'); // 25 x $10 + $38 table
   await page.fill('#fc-name', 'Keisha Brown');
   await page.fill('#fc-street1', '12 Hope Road');
   await page.fill('#fc-city', 'Kingston');
@@ -217,14 +238,18 @@ async function main() {
   await page.keyboard.type('st and');
   await page.keyboard.press('Enter');
   check('parish picked by keyboard', (await page.inputValue('#fc-state')) === 'St. Andrew');
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
   await shot(page, 'addr-jm-390');
-  const live = await until(async () => (await page.locator('#fc-rates .fc-rate').count()) >= 1 && !(await total(page)).startsWith('about') ? await total(page) : null);
-  check('live rates replace the estimate', Boolean(live), live || 'none');
+  await page.click('#fc-addr-done');
+  check('"Use this address" closes the sheet', Boolean(await until(async () => !(await sheetOpen(page)), 5000)));
+  check('the ship-to row shows the address', /Hope Road/.test(await page.locator('#fc-ship-val').innerText()) && /Kingston/.test(await page.locator('#fc-ship-val').innerText()), await page.locator('#fc-ship-val').innerText());
+  const live = await until(async () => (await page.locator('#fc-rates .fc-rate').count()) >= 1 && (await page.locator('#fc-dock-lbl').innerText()) === 'Total' ? await total(page) : null);
+  check('live rates and the full total', Boolean(live), live || 'none');
   const ratesCount = await page.locator('#fc-rates .fc-rate').count();
   check('cheapest and fastest offered', ratesCount === 2, String(ratesCount));
+  check('the button says "Pay" and the total', (await page.locator('#fc-pay-t').innerText()) === `Pay ${live}`, await page.locator('#fc-pay-t').innerText());
+  check('the line items show once the price is complete', await page.locator('#fc-lines').isVisible());
   const before = await total(page);
-  await tap(page, '#fc-plus');
+  await page.click('#fc-plus');
   const after = await until(async () => { const t = await total(page); return t !== before && !(await page.locator('#fc-sum').getAttribute('class')).includes('fc-updating') ? t : null; });
   check('total updates when the count changes', Boolean(after), `${before} -> ${after}`);
   await page.click('#fc-rates label.fc-rate:nth-of-type(2)');
@@ -237,7 +262,6 @@ async function main() {
   await page.fill('#fc-cards', '50');
   const fb = await until(async () => (await page.locator('#fc-notice').isVisible()) ? await page.locator('#fc-notice').innerText() : null);
   check('fallback table used when Shippo fails', Boolean(fb) && (await page.locator('#fc-rates .fc-r-price').first().innerText()) === '$38', fb || 'no notice');
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-del').getBoundingClientRect().top + window.scrollY - 96));
   await shot(page, 'fallback-390');
   await j('POST', `http://127.0.0.1:${P.shippo}/__mock/fail`, { on: false });
   await page.fill('#fc-cards', '25');
@@ -249,11 +273,13 @@ async function main() {
   const alert = await until(async () => (await page.locator('#fc-alert').isVisible()) ? await page.locator('#fc-alert').innerText() : null);
   check('bad input: summary of fixes', alert === 'One field needs a fix.', alert || 'none');
   check('bad input: field errors and focus; an empty organisation name is fine', (await page.locator('#fc-org-err').innerText()) === '' && (await page.locator('#fc-email-err').innerText()).includes('name@example.com') && (await page.evaluate(() => document.activeElement.id)) === 'fc-email');
-  check('organisation name is marked optional', (await page.locator('label[for="fc-org"]').innerText()) === 'Community or organisation name (optional)');
+  check('organisation name is marked optional', (await page.locator('label[for="fc-org"]').innerText()) === 'Community or organisation (optional)');
   check('bad input: aria-invalid set', (await page.getAttribute('#fc-email', 'aria-invalid')) === 'true');
+  check('bad input places no order', orderPosts.length === 0);
   await shot(page, 'errors-390');
   // US: state pick list and a ZIP code in the right shape
   await page.click('#fc-country'); await page.fill('#fc-country', 'United States'); await page.keyboard.press('Enter');
+  await page.evaluate(() => window.fcSheet.reveal(document.getElementById('fc-city')));
   check('US: State list and ZIP code label', (await page.locator('#fc-state-label').innerText()) === 'State' && (await page.locator('#fc-zip-label').innerText()) === 'ZIP code');
   await page.click('#fc-state'); await page.keyboard.type('calif');
   check('US: state list filters', (await page.locator('#fc-state-list [role="option"]').count()) === 1);
@@ -261,10 +287,10 @@ async function main() {
   check('US: state picked by mouse', (await page.inputValue('#fc-state')) === 'California');
   await page.fill('#fc-city', 'San Francisco');
   await page.fill('#fc-zip', '12');
+  await page.fill('#fc-email', 'club@example.com');
   await pay(page);
-  check('US: ZIP code checked', String(await until(async () => page.locator('#fc-zip-err').innerText())).startsWith('Check the zip code'));
+  check('US: ZIP code checked, and the sheet opens on it', String(await until(async () => page.locator('#fc-zip-err').innerText())).startsWith('Check the zip code') && (await sheetOpen(page)));
   await page.fill('#fc-zip', '94117');
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
   await shot(page, 'addr-us-390');
   // Nigeria and Indonesia
   await page.click('#fc-country'); await page.fill('#fc-country', 'Nigeria'); await page.keyboard.press('Enter');
@@ -276,7 +302,6 @@ async function main() {
   await page.click('#fc-state'); await page.keyboard.type('jakarta'); await page.keyboard.press('Enter');
   await page.fill('#fc-zip', '10220');
   check('Indonesia: province list', (await page.locator('#fc-state-label').innerText()) === 'Province' && (await page.inputValue('#fc-state')) === 'Jakarta');
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
   await shot(page, 'addr-id-390');
   await page.click('#fc-country'); await page.fill('#fc-country', 'Jamaica'); await page.keyboard.press('Tab');
   check('typing a full name and Tab picks it', (await page.inputValue('#fc-country-code')) === 'JM');
@@ -284,32 +309,19 @@ async function main() {
   await page.click('#fc-state'); await page.keyboard.type('St Andrew'); await page.keyboard.press('Enter');
 
   await page.fill('#fc-org', 'Kingston Bitcoin Club');
+  await page.click('#fc-addr-done');
+  await until(async () => !(await sheetOpen(page)), 5000);
   await page.fill('#fc-email', 'club@example.com');
   await until(async () => (await page.locator('#fc-rates .fc-rate').count()) === 2);
   const estW = await page.locator("#fc-rates .fc-r-days").allInnerTexts();
-  check('each estimate is the carrier day count, without "business"', estW.length === 2 && estW.every((t) => /^Estimated delivery: \d+( to \d+)? (days?|weeks)$/.test(t) && !/business/i.test(t)), JSON.stringify(estW));
+  check('each estimate is the carrier day count, without "business"', estW.length === 2 && estW.every((t) => /^\d+( to \d+)? (days?|weeks)$/.test(t) && !/business/i.test(t)), JSON.stringify(estW));
   const rnames = await page.locator('#fc-rates .fc-r-name').allInnerTexts();
   check('no shipping choice says a word twice in a row', rnames.every((t) => !/\b(\w+) \1\b/.test(t)), JSON.stringify(rnames));
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#fc-h-ship').getBoundingClientRect().top + window.scrollY - 80));
-  await shot(page, 'form-390');
-  // Walk every step from the first with Next: the dock keeps the total in view and each step fits one screen
-  await page.focus('#fc-cards');
-  await until(async () => (await stepOf(page)) === 0);
-  await wait(700);
-  const dockTotal = await total(page);
-  for (let s = 0; s < 5; s++) {
-    check(`step ${s + 1}: the dock shows the total`, (await page.locator('#fc-sum').isVisible()) && (await total(page)) === dockTotal, await total(page));
-    const f = await fits(page);
-    check(`step ${s + 1}: fits the screen, nothing off the edge`, f === true, String(f));
-    await page.click('#fc-next');
-    await until(async () => (await stepOf(page)) === s + 1, 3000);
-    await wait(700);
-  }
-  check('Next walks to the last step, which shows Pay and the same total', (await stepOf(page)) === 5 && (await page.locator('#fc-pay').isVisible()) && (await page.locator('#fc-v-total2').innerText()) === dockTotal);
+  check('ready to pay: Pay shows the total in the dock', (await page.locator('#fc-pay-t').innerText()) === `Pay ${await total(page)}`);
   const fit5 = await fits(page);
-  check('step 6: fits the screen, nothing off the edge', fit5 === true, String(fit5));
-  await shot(page, 'summary-390');
-
+  check('ready to pay: fits the screen, nothing off the edge', fit5 === true, String(fit5));
+  check('nothing placed an order before Pay', orderPosts.length === 0);
+  await shot(page, 'form-390');
   // Order and invoice
   const expected = await total(page);
   await pay(page);
@@ -317,6 +329,9 @@ async function main() {
   check('order makes an invoice', Boolean(inv), REAL_FLASH ? 'Flash TEST' : 'Flash mock');
   check('invoice shows the same total', (await page.locator('#fc-inv-usd').innerText()) === expected, `${expected} vs ${await page.locator('#fc-inv-usd').innerText()}`);
   check('QR code drawn', (await page.locator('#fc-qr svg').count()) === 1);
+  const firstId = (await admin('GET', '/orders')).body[0].id;
+  check('the pay screen shows the order number', (await page.locator('#fc-inv-order').innerText()) === `Order ${firstId.toUpperCase()}`, await page.locator('#fc-inv-order').innerText());
+  check('exactly one order placed, by Pay', orderPosts.length === 1, String(orderPosts.length));
   const fitInv = await fits(page);
   check('invoice fits the screen', fitInv === true, String(fitInv));
   const owHref = await page.getAttribute('#fc-open-wallet', 'href');
@@ -379,7 +394,8 @@ async function main() {
   });
   const emb3 = await embView();
   check('embed: Pay sends again and the QR and Copy stay for this invoice', embAgain.n === 3 && embAgain.type === 'pay' && embAgain.lines === 1 && emb3.qr && emb3.copy, JSON.stringify(embAgain));
-  await page.evaluate(() => { window.fcEmbed.on = false; document.documentElement.classList.remove('fc-embed'); delete window.ReactNativeWebView; });
+  // The app says it keeps orders on the phone; the paid screen then says where to find this one.
+  await page.evaluate(() => window.fcEmbed.prefill({ savesOrders: true }));
   await shot(page, 'invoice-390');
 
   // Simulated payment
@@ -389,6 +405,13 @@ async function main() {
   else await j('POST', `http://127.0.0.1:${P.flash}/__mock/pay`, { paymentRequest: pr });
   const paid = await until(async () => (await page.locator('#fc-paid').isVisible()) ? true : null, 12000);
   check('simulated payment moves the page to paid', Boolean(paid));
+  check('paid in the app: the hint points to My card orders, not "keep this link"', (await page.locator('#fc-follow-hint').innerText()).includes('My card orders') && !/keep this link/i.test(await page.locator('#fc-paid').innerText()));
+  const paidText = await page.locator('#fc-paid').innerText();
+  check('paid: 25 cards read as eCash Cards', paidText.includes('your eCash Cards, pack them'));
+  const shipTo = await page.evaluate(() => { const d = [...document.querySelectorAll('#fc-paid-meta dt')].find((x) => x.textContent === 'Ship to'); return d ? d.getBoundingClientRect().height : 0; });
+  const oneLine = await page.evaluate(() => { const d = document.querySelector('#fc-paid-meta dt'); return d ? d.getBoundingClientRect().height : 0; });
+  check('paid: "Ship to" stays on one line', shipTo > 0 && shipTo <= oneLine + 1, `${shipTo} vs ${oneLine}`);
+  await page.evaluate(() => { window.fcEmbed.on = false; document.documentElement.classList.remove('fc-embed'); delete window.ReactNativeWebView; });
   await shot(page, 'paid-390');
   const mails1 = readOutbox().filter((m) => m.raw.includes(orderId));
   const mail = mails1.find((m) => m.to === 'card@getflash.io')?.raw || '';
@@ -403,13 +426,13 @@ async function main() {
   check('no second label for the same order', again.status === 409);
 
   // Status page and tracking webhooks
-  // If steps.js does not run, the page is one long form: every field and Pay shown, no dead Next
+  // If sheet.js does not run, the page is one long form: every field and Pay shown, no dead sheet button
   const lf = await newPage(390);
-  await lf.route('**/cards/steps.js*', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+  await lf.route('**/cards/sheet.js*', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   await lf.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
-  const lfs = await lf.evaluate(() => ({ long: document.body.classList.contains('fc-nosteps'), next: document.getElementById('fc-next').hidden, fields: ['fc-cards', 'fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-email'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && getComputedStyle(document.getElementById(id).closest('.fc-pane')).opacity === '1'; }), wide: document.documentElement.scrollWidth <= innerWidth }));
-  check('without steps.js: one long form, every field shown, no Next', lfs.long && lfs.next && lfs.fields && lfs.wide, JSON.stringify(lfs));
-  check('without steps.js: Pay shows at the end of the form', await lf.locator('#fc-pay').isVisible());
+  const lfs = await lf.evaluate(() => ({ long: document.body.classList.contains('fc-nosheet'), fields: ['fc-cards', 'fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-email'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; }), wide: document.documentElement.scrollWidth <= innerWidth }));
+  check('without sheet.js: one long form, every field shown', lfs.long && lfs.fields && lfs.wide, JSON.stringify(lfs));
+  check('without sheet.js: Pay shows and says Pay', (await lf.locator('#fc-pay').isVisible()) && (await lf.locator('#fc-pay-t').innerText()).startsWith('Pay'));
   await lf.context().close();
 
   const sp = await newPage(390);
@@ -482,7 +505,7 @@ async function main() {
   // Address check: the mock corrects "San Fransisco" and does not know "Nowhere"
   const sg = await newPage(390);
   await sg.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
-  await sg.click('#fc-country'); await sg.keyboard.type('United States'); await sg.keyboard.press('Enter');
+  await sg.fill('#fc-country', ''); await sg.keyboard.type('United States'); await sg.keyboard.press('Enter');
   await sg.fill('#fc-name', 'Ana Ruiz'); await sg.fill('#fc-street1', '215 Clayton'); await sg.fill('#fc-city', 'San Fransisco');
   await sg.click('#fc-state'); await sg.keyboard.type('CA'); await sg.keyboard.press('Enter');
   await sg.fill('#fc-zip', '94117'); await sg.fill('#fc-org', 'Bay Builders'); await sg.fill('#fc-email', 'ana@example.com');
@@ -580,10 +603,11 @@ async function main() {
   if (SHOTS) {
     const d = await newPage(1440);
     await d.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
-    await d.click('.fc-pick[data-n="25"]');
-    await d.click('#fc-country'); await d.keyboard.type('Jamaica'); await d.keyboard.press('Enter');
+    await d.fill('#fc-cards', '25');
+    await d.fill('#fc-country', ''); await d.keyboard.type('Jamaica'); await d.keyboard.press('Enter');
     await d.fill('#fc-name', 'Keisha Brown'); await d.fill('#fc-street1', '12 Hope Road'); await d.fill('#fc-city', 'Kingston'); await d.click('#fc-state'); await d.keyboard.type('St Andrew'); await d.keyboard.press('Enter');
-    await d.fill('#fc-org', 'Kingston Bitcoin Club'); await d.fill('#fc-email', 'club@example.com');
+    await d.fill('#fc-org', 'Kingston Bitcoin Club'); await d.click('#fc-addr-done'); await until(async () => !(await sheetOpen(d)), 5000);
+    await d.fill('#fc-email', 'club@example.com');
     await until(async () => (await d.locator('#fc-rates .fc-rate').count()) === 2);
     await d.evaluate(() => window.scrollTo(0, 380));
     await shot(d, 'form-1440');
@@ -593,10 +617,11 @@ async function main() {
     await pay(d);
     await until(async () => d.locator('#fc-invoice').isVisible(), 15000);
     await shot(d, 'invoice-1440');
-    const pr2 = (await d.getAttribute('#fc-open-wallet', 'href')).replace(/^lightning:/, '');
-    const id2 = (await admin('GET', '/orders')).body.find((o) => o.status === 'awaiting_payment').id;
+    const pr2 = (await d.getAttribute('#fc-open-wallet', 'href')).replace(/^(flash:\/\/|lightning:)/, '');
+    const id2 = (await d.locator('#fc-inv-order').innerText()).replace(/^Order /, '').toLowerCase();
     if (REAL_FLASH) await admin('POST', `/orders/${id2}/simulate-paid`); else await j('POST', `http://127.0.0.1:${P.flash}/__mock/pay`, { paymentRequest: pr2 });
-    await until(async () => d.locator('#fc-paid').isVisible(), 12000);
+    check('desktop: the public site pays and shows Paid', Boolean(await until(async () => d.locator('#fc-paid').isVisible(), 12000)));
+    check('desktop: outside the app the hint points to the email', (await d.locator('#fc-follow-hint').innerText()) === 'We emailed you this link too.');
     await shot(d, 'paid-1440');
     await d.goto(`${WEB}/cards/order/?id=${orderId}`, { waitUntil: 'networkidle' });
     await shot(d, 'status-delivered-1440');
@@ -610,7 +635,8 @@ async function main() {
   {
     const sp390 = await newPage(390);
     await sp390.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
-    await sp390.click('#fc-country'); await sp390.keyboard.type('Jamaica'); await sp390.keyboard.press('Enter');
+    await sp390.fill('#fc-country', ''); await sp390.keyboard.type('Jamaica'); await sp390.keyboard.press('Enter');
+    await sp390.fill('#fc-name', 'Keisha Brown');
     await sp390.click('#fc-street1'); await wait(300);
     await sp390.keyboard.type('12 Hop', { delay: 40 });
     const shown = await until(async () => (await sp390.locator('#fc-street1-list [role="option"]').count()) >= 1 && sp390.locator('#fc-asug').isVisible(), 5000);
@@ -618,27 +644,28 @@ async function main() {
     check('suggestions: list under the street field after typing', Boolean(shown) && opts[0] === '12 Hope Road, Kingston, St. Andrew' && opts.length <= 4, opts.join(' | '));
     check('suggestions: OpenStreetMap credit shown', (await sp390.locator('#fc-asug .fc-credit').innerText()).includes('OpenStreetMap contributors'));
     check('suggestions: combobox says it is open', (await sp390.getAttribute('#fc-street1', 'aria-expanded')) === 'true');
-    const fitS = await sp390.evaluate(() => ({ w: document.documentElement.scrollWidth <= innerWidth, h: document.documentElement.scrollHeight <= innerHeight, list: document.getElementById('fc-suggest').getBoundingClientRect().bottom <= innerHeight }));
-    check('suggestions: open list fits one screen at 390x844', fitS.w && fitS.h && fitS.list, JSON.stringify(fitS));
+    const fitS = await sp390.evaluate(() => ({ w: document.documentElement.scrollWidth <= innerWidth, list: document.getElementById('fc-street1-list').getBoundingClientRect().bottom <= innerHeight }));
+    check('suggestions: open list fits one screen at 390x844', fitS.w && fitS.list, JSON.stringify(fitS));
     if (process.env.SUGGEST_SHOTS) await sp390.screenshot({ path: path.join(process.env.SUGGEST_SHOTS, 's6-suggest-390.png') });
     await sp390.keyboard.press('Escape');
-    check('suggestions: Escape closes the list', !(await sp390.locator('#fc-asug').isVisible()) && (await stepOf(sp390)) === 2);
+    check('suggestions: Escape closes the list', !(await sp390.locator('#fc-asug').isVisible()) && (await sheetOpen(sp390)));
     await sp390.keyboard.type('e', { delay: 40 });
     await until(async () => sp390.locator('#fc-asug').isVisible(), 5000);
     await sp390.keyboard.press('ArrowDown');
     check('suggestions: arrow key marks an option', (await sp390.getAttribute('#fc-street1', 'aria-activedescendant')) === 'fc-sug-0');
     await sp390.keyboard.press('Enter');
-    await until(async () => (await stepOf(sp390)) === 3, 3000);
-    await wait(800);
+    await until(async () => sp390.evaluate(() => document.activeElement.id === 'fc-street2'), 3000);
     const filled = { street: await sp390.inputValue('#fc-street1'), city: await sp390.inputValue('#fc-city'), state: await sp390.inputValue('#fc-state') };
-    check('suggestions: Enter picks, fills street (house number kept), town and parish, and moves to the town step', (await stepOf(sp390)) === 3 && filled.street === '12 Hope Road' && filled.city === 'Kingston' && filled.state === 'St. Andrew', JSON.stringify(filled));
+    const lands = await sp390.evaluate(() => ({ focus: document.activeElement.id, open: window.fcSheet.isOpen(), sum: document.getElementById('fc-locsum-t').textContent, loc: document.getElementById('fc-loc').hidden }));
+    check('suggestions: a complete pick lands on the apartment field, sheet still open, town as one line', lands.focus === 'fc-street2' && lands.open && lands.loc && lands.sum.includes('Kingston'), JSON.stringify(lands));
+    check('suggestions: Enter picks, fills street (house number kept), town and parish', filled.street === '12 Hope Road' && filled.city === 'Kingston' && filled.state === 'St. Andrew', JSON.stringify(filled));
     if (process.env.SUGGEST_SHOTS) await sp390.screenshot({ path: path.join(process.env.SUGGEST_SHOTS, 's6-filled-390.png') });
-    // Enter with the list closed is still Next.
-    await sp390.click('#fc-street1'); await wait(700);
-    await sp390.fill('#fc-street1', '12 Hope Road');
-    await wait(100);
+    // Enter with the list closed is "Use this address": the sheet closes, and nothing is ordered.
+    const sgPosts = [];
+    sp390.on('request', (r) => { if (r.method() === 'POST' && /\/api\/cards\/orders$/.test(r.url())) sgPosts.push(r.url()); });
+    await sp390.focus('#fc-street2');
     await sp390.keyboard.press('Enter');
-    check('suggestions: Enter with the list closed is Next', Boolean(await until(async () => (await stepOf(sp390)) === 3, 3000)));
+    check('suggestions: Enter with the list closed is "Use this address", not Pay', Boolean(await until(async () => !(await sheetOpen(sp390)), 5000)) && sgPosts.length === 0 && (await sp390.locator('#fc-invoice').isHidden()));
     const bad = await j('GET', `${API}/address-suggest?country=KP&q=Main%20Street`);
     check('suggestions: unknown country refused', bad.status === 400);
     await sp390.context().close();
@@ -679,10 +706,58 @@ async function main() {
     await until(async () => sent.length > 0, 3000).catch(() => {});
     const types = sent.map((m) => { try { return JSON.parse(m).type; } catch (e) { return 'bad'; } });
     check('embed: the page sends only known messages', types.length > 0 && types.every((t) => ['nav', 'order', 'pay', 'close'].includes(t)), types.join(','));
+    // Prefill from the app: only empty fields, only the app's region; a buyer's own typing is never replaced.
+    const pre0 = await ea.evaluate(() => ({ country: document.getElementById('fc-country-code').value, email: document.getElementById('fc-email').value }));
+    check('embed: no country guessed before the app hands its region', pre0.country === '' && pre0.email === '', JSON.stringify(pre0));
+    await ea.evaluate(() => window.fcEmbed.prefill({ email: 'buyer@example.com', country: 'JM', savesOrders: true }));
+    const pre1 = await ea.evaluate(() => ({ country: document.getElementById('fc-country-code').value, email: document.getElementById('fc-email').value }));
+    check('embed: prefill fills the email and the country', pre1.country === 'JM' && pre1.email === 'buyer@example.com', JSON.stringify(pre1));
+    await ea.fill('#fc-email', 'other@example.com');
+    await ea.evaluate(() => window.fcEmbed.prefill({ email: 'buyer@example.com', country: 'US', bogus: '<b>' }));
+    const pre2 = await ea.evaluate(() => document.getElementById('fc-email').value);
+    check('embed: a later prefill never replaces what the buyer typed', pre2 === 'other@example.com', pre2);
     await ea.context().close();
+
+    // The public site: a country guessed from the browser language, and the prefill does nothing.
+    const pub = await newPage(390);
+    await pub.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    check('public site: a country guessed from the browser language', (await pub.inputValue('#fc-country-code')) === 'US', await pub.inputValue('#fc-country-code'));
+    check('public site: prefill is ignored outside the app', await pub.evaluate(() => { if (window.fcEmbed && window.fcEmbed.prefill) window.fcEmbed.prefill({ email: 'x@example.com' }); return document.getElementById('fc-email').value === ''; }));
+    await pub.context().close();
   }
 
-  const own = errors.filter((e) => !/btc|coingecko|price|ERR_NAME_NOT_RESOLVED/i.test(e));
+  // Two designs: the picker shows both, the price is the chosen design's, and the quote names it.
+  {
+    const dp = await newPage(390);
+    const quotes = [];
+    dp.on('request', (r) => { if (r.method() === 'POST' && /\/api\/cards\/quote$/.test(r.url())) { try { quotes.push(JSON.parse(r.postData() || '{}')); } catch {} } });
+    await dp.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    const tiles = await dp.locator('#fc-dtiles .fc-dtile').count();
+    check('designs: two tiles in the picker', tiles === 2 && (await dp.locator('#fc-designs').isVisible()), String(tiles));
+    await dp.fill('#fc-cards', '3');
+    const before = await until(async () => ((await total(dp)) === usd(3 * unit) ? await total(dp) : null), 4000);
+    await dp.click('#fc-dtiles .fc-dtile[data-id="e2e-midnight"]');
+    const dsub = await until(async () => ((await total(dp)) !== before ? await total(dp) : null), 4000);
+    check('designs: choosing the other design uses its price', dsub === usd(3 * (unit + 500)), `${before} -> ${dsub}`);
+    check('designs: the per-card price follows the design', (await dp.locator('#fc-each').innerText()).includes(usd(unit + 500)), await dp.locator('#fc-each').innerText());
+    await dp.click('#fc-ship-row');
+    await dp.fill('#fc-country', ''); await dp.keyboard.type('United States'); await dp.keyboard.press('Enter');
+    await dp.fill('#fc-name', 'Ana Ruiz'); await dp.fill('#fc-street1', '500 Market St'); await dp.fill('#fc-city', 'Oakland');
+    await dp.click('#fc-state'); await dp.keyboard.type('CA'); await dp.keyboard.press('Enter');
+    await dp.fill('#fc-zip', '94607');
+    await dp.click('#fc-addr-done');
+    await until(async () => (await dp.locator('#fc-dock-lbl').innerText()) === 'Total', 8000);
+    check('designs: the quote names the chosen design', quotes.length > 0 && quotes[quotes.length - 1].design === 'e2e-midnight', JSON.stringify(quotes.map((q) => q.design)));
+    await shot(dp, 'designs-390');
+    await dp.context().close();
+  }
+
+  // Third-party hosts the site chrome loads (jQuery, GSAP, price feeds) can be unreachable where this runs;
+  // a failed load there, and the site chrome's own error when jQuery is missing, are not the checkout's.
+  const thirdPartyDown = errors.some((e) => /ERR_(TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED)/.test(e) && /@https:\/\/code\.jquery\.com\//.test(e));
+  const own = errors.filter((e) => !/btc|coingecko|price|ERR_NAME_NOT_RESOLVED/i.test(e)
+    && !(/ERR_TUNNEL_CONNECTION_FAILED/.test(e) && !e.includes('@' + WEB))
+    && !(thirdPartyDown && /pageerror \$ is not defined .*\/js\/core\//.test(e)));
   check('no page errors', own.length === 0, own.slice(0, 5).join(' | '));
   if (errors.length !== own.length) console.log('ignored third-party errors:', errors.filter((e) => !own.includes(e)).slice(0, 5));
   await browser.close();

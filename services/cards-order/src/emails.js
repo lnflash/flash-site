@@ -83,6 +83,8 @@ function build(o, cfg, { subject, title, intro, rows, paras }) {
   };
 }
 
+// One card, or many: "1 eCash Card", "3 eCash Cards".
+const cardsWord = (n) => (n === 1 ? 'eCash Card' : 'eCash Cards');
 const intl = (o) => o.address.country !== 'US';
 const shipLine = (o) => [o.address.city, countryName(o.address.country)].filter(Boolean).join(', ');
 
@@ -91,11 +93,11 @@ export function paidEmail(o, cfg) {
   return build(o, cfg, {
     subject: `eCash Card order ${o.id}: payment received`,
     title: 'Thank you. We have your payment.',
-    intro: [`Your order for ${o.cards} eCash Cards is paid.`],
+    intro: [`Your order for ${o.cards} ${cardsWord(o.cards)} is paid.`],
     rows: [
       ['Order', o.id],
       ['Design', orderDesign(o, cfg).name],
-      [`${o.cards} eCash Cards`, formatUsd(t.cardsCents)],
+      [`${o.cards} ${cardsWord(o.cards)}`, formatUsd(t.cardsCents)],
       ['Shipping', formatUsd(t.shippingCents)],
       ['Shipping method', o.rate.service],
       ['Total', formatUsd(t.totalCents)],
@@ -116,8 +118,8 @@ export function shippedEmail(o, cfg) {
   if (o.rate.days) rows.push(['Estimated delivery', `${o.rate.days} after it ships`]);
   return build(o, cfg, {
     subject: `eCash Card order ${o.id}: shipped`,
-    title: 'Your eCash Cards have shipped.',
-    intro: [`Your order of ${o.cards} eCash Cards shipped with ${carrierName(s.carrier)}.`],
+    title: o.cards === 1 ? 'Your eCash Card has shipped.' : 'Your eCash Cards have shipped.',
+    intro: [`Your order of ${o.cards} ${cardsWord(o.cards)} shipped with ${carrierName(s.carrier)}.`],
     rows,
     paras: [
       'Track your order on your order page. It shows each step as the carrier scans the parcel.',
@@ -131,7 +133,7 @@ export function deliveredEmail(o, cfg) {
   const when = s?.date ? day(s.date) : '';
   return build(o, cfg, {
     subject: `eCash Card order ${o.id}: delivered`,
-    title: 'Your eCash Cards were delivered.',
+    title: o.cards === 1 ? 'Your eCash Card was delivered.' : 'Your eCash Cards were delivered.',
     intro: [`The carrier says your parcel was delivered${when ? ` on ${when}` : ''}.`],
     rows: [['Order', o.id], ['Cards', String(o.cards)], ['Tracking number', o.shipment?.trackingNumber || '']],
     paras: ['If anything is missing or damaged, reply to this email and tell us.'],
