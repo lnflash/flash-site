@@ -283,8 +283,8 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 
 /* The five facts, one at a time */
 .fc-app .fc-facts-wrap { width: 100%; max-width: 420px; display: grid; gap: 6px; }
-.fc-app .fc-facts { position: relative; height: 64px; margin: 0; padding: 0; list-style: none; max-width: none; touch-action: pan-y; cursor: pointer; }
-.fc-app .fc-facts li { position: absolute; inset: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box;
+.fc-app .fc-facts { position: relative; display: grid; min-height: 64px; margin: 0; padding: 0; list-style: none; max-width: none; touch-action: pan-y; cursor: pointer; }
+.fc-app .fc-facts li { grid-area: 1 / 1; display: flex; align-items: center; gap: 12px; padding: 10px 14px; box-sizing: border-box;
   border-radius: 20px; background: linear-gradient(180deg, var(--fc-surf-a), var(--fc-surf-b)); box-shadow: var(--fc-inset), var(--fc-shadow);
   opacity: 0; transform: translateX(24px) scale(.98); transition: opacity .45s var(--fc-ease), transform .45s var(--fc-ease); pointer-events: none;
   font-size: 14px; line-height: 1.35; color: var(--fc-ink); }
@@ -600,8 +600,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-embed[data-fc-theme="dark"] body { background: var(--fc-page); }
 /* 16px keeps iOS from zooming a focused field */
 .fc-embed input, .fc-embed select, .fc-embed textarea { font-size: 16px !important; }
-/* The app shows the invoice and its copy action itself, unless it did not take the payment (.fc-fallback) */
-.fc-embed #fc-invoice:not(.fc-fallback) #fc-qr, .fc-embed #fc-invoice:not(.fc-fallback) #fc-copy { display: none; }
+/* In the app the QR and Copy stay beside Pay, so the order can be paid in Flash or from any other wallet or phone */
 .fc-embed-help { margin: 0; max-width: 32ch; text-align: center; color: var(--fc-ink, inherit); font: 500 14px/1.35 var(--font-body); }
 
 /* ================================================================
@@ -651,14 +650,14 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   .fc-app[data-view="paid"] .fc-card3d { --fc-cw: 168px; margin: 26px 0 14px; }
   .fc-app[data-step="5"]:not([data-view="paid"]) .fc-card3d { --fc-cw: 120px; margin: 26px 0 6px; }
   .fc-app.fc-app.fc-status-app .fc-card3d { --fc-cw: 120px; margin: 22px 0 8px; }
-  /* In the app, when it did not take the payment, the QR and Copy come back: the card makes room for them */
-  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
+  /* In the app the invoice shows the QR and Copy too: the card makes room for them */
+  .fc-embed .fc-app[data-view="invoice"] .fc-card3d { --fc-cw: 84px; margin: 18px 0 4px; }
 }
 @media (max-width: 899px) and (max-height: 679px) {
   .fc-app[data-step="0"] .fc-kicker { display: none; }
   .fc-app[data-step="0"] .fc-intro h1 { font-size: 24px; }
   .fc-app[data-step="0"] .fc-card3d { --fc-cw: 132px; margin: 24px 0 8px; }
-  .fc-app[data-step="0"] .fc-facts { height: 58px; }
+  .fc-app[data-step="0"] .fc-facts { min-height: 58px; }
   .fc-app[data-step="0"] .fc-facts li { padding: 8px 12px; }
   .fc-app:not([data-step="0"]):not([data-view="paid"]) .fc-card3d { --fc-cw: 132px; margin: 24px 0 6px; }
   .fc-app.fc-app[data-view="invoice"] .fc-card3d, .fc-app.fc-app[data-view="expired"] .fc-card3d { --fc-cw: 104px; margin: 20px 0 6px; }
@@ -668,9 +667,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
   /* Shipping and About you carry the most: there the card steps aside, and the shipping tiles get tighter */
   .fc-app[data-step="4"] .fc-stage,
   .fc-app[data-step="5"]:not([data-view="invoice"]):not([data-view="paid"]):not([data-view="expired"]) .fc-stage { display: none; }
-  html:not(.fc-embed) .fc-app[data-view="invoice"] .fc-stage { display: none; }
-  /* Kept apart: an older WebView without :has() drops only this rule */
-  .fc-app:has(#fc-invoice.fc-fallback:not([hidden])) .fc-stage { display: none; }
+  .fc-app[data-view="invoice"] .fc-stage { display: none; }
   .fc-app .fc-rate { padding: 10px 14px; }
   .fc-app .fc-rates { gap: 8px; }
   .fc-app .fc-made { margin-top: 10px; }
@@ -698,5 +695,13 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app #fc-order .fc-linkbtn { min-height: 44px; padding: 0 12px; }
 .fc-app header #open-nav { min-height: 44px; }
 
-/* In the app the Copy button is hidden until a fallback: Pay then takes the whole row */
-.fc-embed #fc-invoice:not(.fc-fallback) .fc-actions { grid-template-columns: 1fr; }
+/* Between two invoices of one order: the old QR steps back until the fresh one is in */
+#fc-invoice.fc-stale #fc-qr { opacity: .18; }
+#fc-invoice #fc-qr { transition: opacity .2s; }
+#fc-invoice #fc-open-wallet[aria-disabled="true"], #fc-invoice #fc-copy:disabled { opacity: .55; }
+/* The Pay button at large text sizes: the words wrap inside the button and the bolt keeps its place */
+.fc-app #fc-sum .fc-pay span:first-child { min-width: 0; white-space: normal; line-height: 1.15; }
+.fc-app #fc-sum .fc-pay .fc-bolt { flex: none; }
+/* While the address check asks its question, its own buttons are the way on: Next steps aside.
+   Only on the step that shows the question. Kept apart: an older WebView without :has() drops only this rule */
+.fc-app:has(.fc-pane.fc-cur #fc-suggest:not([hidden])) #fc-sum .fc-next { visibility: hidden; }

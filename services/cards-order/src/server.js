@@ -69,6 +69,10 @@ export function createApp(cfg, deps = {}) {
   const quoteLimit = limiter(40, 60_000);
   const orderLimit = limiter(10, 10 * 60_000);
   const statusLimit = limiter(120, 60_000);
+  // A fresh invoice for an order whose invoice ran out: about one a minute is all a page needs.
+  // Fresh invoices: per address (buyers can share one behind a mobile carrier) and per order.
+  const renewLimit = limiter(40, 60_000);
+  const renewOrderLimit = limiter(8, 60_000);
   // The address check is a paid Shippo call in live, so it gets its own, tighter limit.
   const checkLimit = limiter(20, 60_000);
   // Wrong admin tokens: 20 per IP per 15 minutes, then every admin call from that IP waits out the window.
@@ -151,6 +155,15 @@ export function createApp(cfg, deps = {}) {
       if (!statusLimit(ip)) return send(res, 429, { error: 'Too many requests.' });
       if (!isOrderId(mm[1])) return send(res, 404, { error: 'Order not found.' });
       await orders.refreshPayment(mm[1]);
+      const o = store.get(mm[1]);
+      return o ? send(res, 200, orders.publicView(o)) : send(res, 404, { error: 'Order not found.' });
+    }
+
+    if (m === 'POST' && (mm = p.match(/^\/api\/cards\/orders\/([^/]+)\/invoice$/))) {
+      if (!renewLimit(ip)) return send(res, 429, { error: 'Too many requests.' });
+      if (!isOrderId(mm[1]) || !store.get(mm[1])) return send(res, 404, { error: 'Order not found.' });
+      if (!renewOrderLimit(mm[1])) return send(res, 429, { error: 'Too many requests.' });
+      await orders.renewInvoice(mm[1]);
       const o = store.get(mm[1]);
       return o ? send(res, 200, orders.publicView(o)) : send(res, 404, { error: 'Order not found.' });
     }

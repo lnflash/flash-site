@@ -336,7 +336,8 @@ async function main() {
   check('Open wallet: Flash link first, lightning: after about 1.5 s, one press at a time', nav.seen.length === 2 && nav.seen[0][0] === 'flash' && nav.seen[0][1] < 300 && nav.seen[1][0] === 'lightning' && nav.seen[1][1] >= 1400 && nav.seen[1][1] < 2100 && nav.busy === 'true' && nav.after === null, JSON.stringify(nav));
   check('QR and Copy invoice stay after Open wallet', (await page.locator('#fc-qr svg').count()) === 1 && (await page.locator('#fc-copy').isVisible()) && (await page.locator('#fc-invoice').isVisible()) && !(await page.locator('#fc-alert').isVisible()));
   // In the app, Pay hands the invoice to the app (fake bridge). First the app takes over (the page goes hidden),
-  // then an app that swallows the message: after about 3 s the QR and Copy come back with one line.
+  // then an app that swallows the message: after about 3 s one line of help joins the QR and Copy.
+  // The QR and Copy show in the app from the start, so the order can be paid from another wallet or phone.
   await page.evaluate(() => {
     window.__fcSent = [];
     window.ReactNativeWebView = { postMessage: (m) => window.__fcSent.push(m) };
@@ -349,7 +350,7 @@ async function main() {
     help: (document.getElementById('fc-embed-help') || {}).textContent || '',
   }));
   const emb0 = await embView();
-  check('embed: QR and Copy hidden on the invoice in the app', !emb0.qr && !emb0.copy && !emb0.help, JSON.stringify(emb0));
+  check('embed: QR and Copy show beside Pay on the invoice in the app', emb0.qr && emb0.copy && !emb0.help, JSON.stringify(emb0));
   const embTook = await page.evaluate(async () => {
     document.getElementById('fc-open-wallet').click();
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
@@ -359,18 +360,18 @@ async function main() {
     return window.__fcSent.length;
   });
   const emb1 = await embView();
-  check('embed: when the app takes the payment, QR and Copy stay hidden', embTook === 1 && !emb1.qr && !emb1.copy && !emb1.help, JSON.stringify({ embTook, ...emb1 }));
+  check('embed: when the app takes the payment, no help line is added', embTook === 1 && emb1.qr && emb1.copy && !emb1.help, JSON.stringify({ embTook, ...emb1 }));
   const embSwallow = await page.evaluate(async () => {
     const b = document.getElementById('fc-open-wallet');
     b.click(); b.click();
     const n = window.__fcSent.length;
     await new Promise((r) => setTimeout(r, 1500));
-    const early = getComputedStyle(document.getElementById('fc-qr')).display !== 'none';
+    const early = Boolean(document.getElementById('fc-embed-help'));
     await new Promise((r) => setTimeout(r, 2000));
     return { n, early };
   });
   const emb2 = await embView();
-  check('embed: if the app does not take the payment, QR and Copy come back after about 3 s with one line', embSwallow.n === 2 && !embSwallow.early && emb2.qr && emb2.copy && emb2.help === 'If Flash did not open the payment, scan or copy this invoice.', JSON.stringify({ ...embSwallow, ...emb2 }));
+  check('embed: if the app does not take the payment, one line of help comes after about 3 s', embSwallow.n === 2 && !embSwallow.early && emb2.qr && emb2.copy && emb2.help === 'If Flash did not open the payment, scan or copy this invoice.', JSON.stringify({ ...embSwallow, ...emb2 }));
   const embAgain = await page.evaluate(() => {
     document.getElementById('fc-open-wallet').click();
     const last = JSON.parse(window.__fcSent[window.__fcSent.length - 1]);
@@ -628,7 +629,7 @@ async function main() {
 
   // Embed mode (?embed=flash) needs the app's WebView bridge. In a normal
   // browser a stranger's flag is ignored: no embedded look, nothing stored,
-  // QR and Copy not hidden.
+  // QR and Copy shown as on the web.
   {
     const eb = await newPage(390);
     await eb.goto(`${WEB}/cards/?embed=flash&theme=dark`, { waitUntil: 'networkidle' });

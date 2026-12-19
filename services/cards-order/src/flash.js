@@ -14,6 +14,40 @@ export function bolt11Sats(pr) {
   return Number.isFinite(sats) ? Math.ceil(Math.round(sats * 1000) / 1000) : null;
 }
 
+// When a BOLT11 invoice really stops being payable: its own timestamp plus its expiry field (tag x; 3600
+// seconds when absent). Flash's IBEX USD invoices live 60 seconds whatever expiry is asked for, so the
+// order page must count down to this and not to the time we asked for. Null when the string cannot be read.
+const BECH32 = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+export function bolt11ExpiresAt(pr) {
+  const s = String(pr || '').toLowerCase();
+  const sep = s.lastIndexOf('1');
+  if (!/^ln(?:bc|tb|bcrt|tbs)/.test(s) || sep < 4) return null;
+  const words = [];
+  for (const ch of s.slice(sep + 1)) {
+    const v = BECH32.indexOf(ch);
+    if (v < 0) return null;
+    words.push(v);
+  }
+  // 7 words of timestamp, then tagged fields, then 104 words of signature and 6 of checksum.
+  const end = words.length - 110;
+  if (end < 7) return null;
+  const num = (from, to) => words.slice(from, to).reduce((n, w) => n * 32 + w, 0);
+  const timestamp = num(0, 7);
+  let expiry = 3600;
+  for (let i = 7; i + 3 <= end;) {
+    const tag = words[i];
+    const len = words[i + 1] * 32 + words[i + 2];
+    if (i + 3 + len > end) return null;
+    if (tag === 6) {
+      if (len > 10) return null; // more than 50 bits is not a real expiry
+      expiry = num(i + 3, i + 3 + len);
+    }
+    i += 3 + len;
+  }
+  const ms = (timestamp + expiry) * 1000;
+  return Number.isSafeInteger(ms) && timestamp > 0 ? new Date(ms) : null;
+}
+
 export function createFlash(cfg) {
   const { apiUrl, apiKey, payeeUsername, timeoutMs } = cfg.flash;
   let walletId = cfg.flash.walletId;
@@ -66,7 +100,7 @@ export function createFlash(cfg) {
       if (payload?.errors?.length) throw new FlashError(`Flash: ${payload.errors[0].message}`);
       if (!payload?.invoice?.paymentRequest) throw new FlashError('Flash returned no invoice');
       const inv = payload.invoice;
-      return { ...inv, satoshis: inv.satoshis ?? bolt11Sats(inv.paymentRequest) };
+      return { ...inv, satoshis: inv.satoshis ?? bolt11Sats(inv.paymentRequest), expiresAt: bolt11ExpiresAt(inv.paymentRequest) };
     },
 
     // PENDING, PAID or EXPIRED.
