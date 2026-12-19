@@ -1,0 +1,13 @@
+{
+  "defaultDesign": "hummingbird",
+  "designs": [
+    {
+      "id": "hummingbird",
+      "name": "Hummingbird",
+      "image": "/assets/merchants/flash-pos-v1/cards/flash-card.jpg",
+      "imageWebp": "/assets/merchants/flash-pos-v1/cards/flash-card.webp",
+      "priceCents": 1000,
+      "available": true
+    }
+  ]
+}

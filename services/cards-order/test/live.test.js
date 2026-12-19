@@ -159,7 +159,7 @@ test('SendGrid transport: posts to v3 mail/send with the key, reply-to from conf
 
 function runConfig(env) {
   const keep = { ...process.env };
-  for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL|ORDER_|SENDGRID_|MAILGUN_|CUSTOMS_|ADDRESS_)/.test(k)) delete process.env[k];
+  for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|DESIGNS_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL|ORDER_|SENDGRID_|MAILGUN_|CUSTOMS_|ADDRESS_)/.test(k)) delete process.env[k];
   Object.assign(process.env, env);
   try { return loadConfig(); } finally { process.env = { ...keep }; }
 }
@@ -207,11 +207,13 @@ test('live: refuses the Flash TEST API and anything that is not Flash PROD', () 
   assert.throws(() => runConfig(noPayee), /FLASH_PAYEE_USERNAME/);
 });
 
-test('live: refuses a placeholder, unset or zero price', () => {
-  assert.throws(() => runConfig({ ...LIVE, CARD_PRICE_IS_PLACEHOLDER: '1' }), /CARD_PRICE_USD/);
+test('live: refuses a placeholder price, and a CARD_PRICE_USD that disagrees with the catalog', () => {
+  assert.throws(() => runConfig({ ...LIVE, CARD_PRICE_IS_PLACEHOLDER: '1' }), /CARD_PRICE_IS_PLACEHOLDER=0/);
+  // The price comes from designs.json now, so CARD_PRICE_USD may be left out.
   const { CARD_PRICE_USD, ...noPrice } = LIVE;
-  assert.throws(() => runConfig(noPrice), /CARD_PRICE_USD/);
-  assert.throws(() => runConfig({ ...LIVE, CARD_PRICE_USD: '0' }), /more than 0/);
+  assert.equal(runConfig(noPrice).cardPriceCents, 1000);
+  assert.throws(() => runConfig({ ...LIVE, CARD_PRICE_USD: '0' }), /CARD_PRICE_USD \(0\) is not the default design's price/);
+  assert.throws(() => runConfig({ ...LIVE, CARD_PRICE_USD: '9' }), /remove CARD_PRICE_USD or make the two agree/);
 });
 
 test("live: refuses Shippo's example ship-from address and unset ship-from fields", () => {

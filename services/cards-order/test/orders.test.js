@@ -189,23 +189,23 @@ test('labels: never for another mode, never twice after an unclear answer, never
 test('config refuses settings that would undercharge or mix test and real money', () => {
   const keep = { ...process.env };
   const run = (env) => {
-    for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL)/.test(k)) delete process.env[k];
+    for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|DESIGNS_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL)/.test(k)) delete process.env[k];
     Object.assign(process.env, env);
     try { return loadConfig(); } finally { process.env = { ...keep }; }
   };
-  assert.throws(() => run({ CARD_PRICE_USD: '0' }), /more than 0/);
+  assert.throws(() => run({ CARD_PRICE_USD: '0' }), /is not the default design's price/);
   assert.throws(() => run({ MAX_CARDS: '500' }), /MAX_CARDS/);
   assert.throws(() => run({ MAX_CARDS: '10.5' }), /MAX_CARDS/);
   assert.throws(() => run({ SHIPPING_BUFFER_PCT: '-20' }), /SHIPPING_BUFFER_PCT/);
   assert.throws(() => run({ MODE: 'test', FLASH_API_URL: 'https://api.flashapp.me/graphql' }), /production Flash/);
   assert.equal(run({ MODE: 'test', FLASH_API_URL: 'https://api.test.flashapp.me/graphql' }).mode, 'test');
-  assert.throws(() => run({ MODE: 'live', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', ADMIN_TOKEN: 'a', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', MAIL_TRANSPORT: 'mailgun', PUBLIC_BASE_URL: 'https://getflash.io' }), /DATA_DIR.*MAILGUN/);
+  assert.throws(() => run({ MODE: 'live', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', ADMIN_TOKEN: 'a', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '10', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', MAIL_TRANSPORT: 'mailgun', PUBLIC_BASE_URL: 'https://getflash.io' }), /DATA_DIR.*MAILGUN/);
 });
 
 test('config: export exemption, and a long admin token in live', () => {
   const keep = { ...process.env };
   const run = (env) => {
-    for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL|CUSTOMS_)/.test(k)) delete process.env[k];
+    for (const k of Object.keys(process.env)) if (/^(MODE|CARD_|DESIGNS_|MIN_|MAX_|SHIPPING_|FLASH_|SHIPPO_|DATA_DIR|PUBLIC_|ADMIN_|SHIP_FROM|MAIL|CUSTOMS_)/.test(k)) delete process.env[k];
     Object.assign(process.env, env);
     try { return loadConfig(); } finally { process.env = { ...keep }; }
   };
@@ -213,7 +213,7 @@ test('config: export exemption, and a long admin token in live', () => {
   assert.throws(() => run({ CUSTOMS_VALUE_PER_CARD_USD: '12.51' }), /\$2,500/); // 200 cards x $12.51
   assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '12.50' }).customs.eelPfc, 'NOEEI_30_37_a'); // exactly $2,500 is covered
   assert.equal(run({ CUSTOMS_VALUE_PER_CARD_USD: '20', MAX_CARDS: '100' }).maxCards, 100);
-  const live = { MODE: 'live', DATA_DIR: '/tmp/x', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '9', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', SHIP_FROM_STREET1: '1 Test Way', SHIP_FROM_CITY: 'Sacramento', SHIP_FROM_STATE: 'CA', SHIP_FROM_ZIP: '95814', SHIP_FROM_PHONE: '+1 916 000 0000', MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k', PUBLIC_BASE_URL: 'https://getflash.io' };
+  const live = { MODE: 'live', DATA_DIR: '/tmp/x', FLASH_API_URL: 'https://api.flashapp.me/graphql', FLASH_WALLET_ID: 'w', SHIPPO_API_KEY: 'shippo_live_x', SHIPPO_WEBHOOK_TOKEN: 't', CARD_PRICE_USD: '10', CARD_PRICE_IS_PLACEHOLDER: '0', SHIP_FROM_IS_PLACEHOLDER: '0', SHIP_FROM_STREET1: '1 Test Way', SHIP_FROM_CITY: 'Sacramento', SHIP_FROM_STATE: 'CA', SHIP_FROM_ZIP: '95814', SHIP_FROM_PHONE: '+1 916 000 0000', MAIL_TRANSPORT: 'mailgun', MAILGUN_DOMAIN: 'mg.example', MAILGUN_API_KEY: 'k', PUBLIC_BASE_URL: 'https://getflash.io' };
   assert.throws(() => run({ ...live, ADMIN_TOKEN: 'short-token' }), /ADMIN_TOKEN \(32/);
   assert.equal(run({ ...live, ADMIN_TOKEN: 'x'.repeat(32) }).mode, 'live');
 });

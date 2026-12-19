@@ -208,7 +208,7 @@ async function main() {
 
   // Estimate before the address, then live rates
   const est = await until(async () => { const t = await total(page); return t.startsWith('about') ? t : null; });
-  check('estimate before the address', est === 'about $163', est || 'none'); // 25 x $5 + $38 table
+  check('estimate before the address', est === 'about $288', est || 'none'); // 25 x $10 + $38 table
   await page.fill('#fc-name', 'Keisha Brown');
   await page.fill('#fc-street1', '12 Hope Road');
   await page.fill('#fc-city', 'Kingston');
@@ -438,7 +438,24 @@ async function main() {
   // A second order through the API: label by hand
   const q2 = (await j('POST', `${API}/quote`, { cards: 10, address: { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' } })).body;
   const o2 = await j('POST', `${API}/orders`, { cards: 10, organisation: 'Bay Builders', email: 'ana@example.com', address: { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' }, quoteId: q2.quoteId, rateId: q2.rates[0].id });
-  check('API order with a US address', o2.status === 201 && o2.body.totals.totalCents === 5000 + q2.rates[0].shippingCents);
+  check('API order with a US address', o2.status === 201 && o2.body.totals.totalCents === 10000 + q2.rates[0].shippingCents);
+
+  // The design catalog: /config lists it, its artwork is on the site, and the price is the catalog's.
+  {
+    const conf = (await j('GET', `${API}/config`)).body;
+    const def = (conf.designs || []).find((d) => d.id === conf.defaultDesign);
+    check('config lists the card designs and a default that is on sale', Array.isArray(conf.designs) && conf.designs.length >= 1 && def && def.available && def.priceCents === conf.cardPriceCents, JSON.stringify(conf.designs));
+    const art = await Promise.all((conf.designs || []).flatMap((d) => [d.image, d.imageWebp].filter(Boolean)).map(async (u) => { const r = await fetch(WEB + u); return r.ok && /^image\//.test(r.headers.get('content-type') || '') ? '' : u; }));
+    check('every design\'s artwork is served by the site', art.length > 0 && art.every((x) => !x), art.filter(Boolean).join(' '));
+    check('the order and its page name the design', o2.body.design && o2.body.design.id === conf.defaultDesign && o2.body.totals.cardPriceCents === def.priceCents, JSON.stringify(o2.body.design));
+    const addr = { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' };
+    const qd = await j('POST', `${API}/quote`, { cards: 3, design: conf.defaultDesign, address: addr });
+    check('a quote for a named design carries its price', qd.status === 200 && qd.body.design.id === conf.defaultDesign && qd.body.cardsCents === 3 * def.priceCents);
+    const qx = await j('POST', `${API}/quote`, { cards: 3, design: 'no-such-design', address: addr });
+    check('an unknown design is refused on the quote', qx.status === 400 && Boolean(qx.body.fields && qx.body.fields.design), String(qx.status));
+    const ox = await j('POST', `${API}/orders`, { cards: 3, design: 'no-such-design', organisation: '', email: 'ana@example.com', address: addr, quoteId: qd.body.quoteId, rateId: qd.body.rates[0].id });
+    check('an unknown design is refused on the order', ox.status === 400 && Boolean(ox.body.fields && ox.body.fields.design), String(ox.status));
+  }
   const reuse = await j('POST', `${API}/orders`, { cards: 10, organisation: 'Bay Builders', email: 'ana@example.com', address: { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' }, quoteId: q2.quoteId, rateId: q2.rates[0].id });
   check('a quote is used once', reuse.status === 409);
   const tampered = await j('POST', `${API}/quote`, { cards: 10, address: { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' } });

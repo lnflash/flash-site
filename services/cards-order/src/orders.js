@@ -9,6 +9,7 @@ import { buildSteps, slimEvent } from './tracking.js';
 import { BUILDERS, BUYER_EMAILS } from './emails.js';
 import { createAddressLimits } from './address-limits.js';
 import { createAlerter } from './alert.js';
+import { orderDesign, readDesign } from './designs.js';
 
 export class InputError extends Error {
   constructor(message, fields = {}, status = 400) {
@@ -87,10 +88,10 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     if (quotes.size > 5000) quotes.delete(quotes.keys().next().value);
   }
 
-  async function priced(rates, cards) {
+  async function priced(rates, cards, cardPriceCents) {
     const satPrice = await flash.satPrice();
     return rates.map((r) => {
-      const t = totals(cards, cfg.cardPriceCents, r.shippingCents);
+      const t = totals(cards, cardPriceCents, r.shippingCents);
       return { id: r.id, source: r.source, carrier: r.carrier, service: r.service, days: r.days, shippingCents: r.shippingCents, totalCents: t.totalCents, totalSats: centsToSats(t.totalCents, satPrice) };
     });
   }
@@ -102,12 +103,16 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     if (fields.country) throw new InputError(fields.country, fields);
     const full = readAddress(body?.address).complete;
     const cards = c.cards;
-    const base = { cards, cardPriceCents: cfg.cardPriceCents, cardsCents: cards * cfg.cardPriceCents, country: address.country, international: address.country !== 'US' };
+    // The design and its price come from the catalog. The price is fixed here for this quote.
+    const d = readDesign(body?.design, cfg);
+    if (d.error) throw new InputError(d.error, { design: d.error });
+    const design = { id: d.design.id, name: d.design.name, priceCents: d.design.priceCents };
+    const base = { cards, design: { id: design.id, name: design.name }, cardPriceCents: design.priceCents, cardsCents: cards * design.priceCents, country: address.country, international: address.country !== 'US' };
 
     if (!full) {
       // Early estimate from the fixed table, before the address is filled in.
       const fb = fallbackRate(address.country, cards);
-      return { ...base, complete: false, source: fb ? 'table' : 'none', rates: fb ? await priced([fb], cards) : [], fields: complete ? {} : fields };
+      return { ...base, complete: false, source: fb ? 'table' : 'none', rates: fb ? await priced([fb], cards, design.priceCents) : [], fields: complete ? {} : fields };
     }
 
     let rates = [];
@@ -126,9 +131,9 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       rates = fb ? [fb] : [];
       notice = fb ? 'Live rates are unavailable, so this is our standard price for your country.' : 'We cannot price shipping to this country right now. Email card@getflash.io and we quote by hand.';
     }
-    const q = { id: crypto.randomUUID(), key: quoteKey(cards, address), cards, address, rates, source, createdAt: Date.now() };
+    const q = { id: crypto.randomUUID(), key: quoteKey(cards, address), cards, address, design, rates, source, createdAt: Date.now() };
     if (rates.length) saveQuote(q);
-    return { ...base, complete: true, quoteId: rates.length ? q.id : null, expiresInSec: cfg.quoteTtlSec, source, notice, rates: await priced(rates, cards) };
+    return { ...base, complete: true, quoteId: rates.length ? q.id : null, expiresInSec: cfg.quoteTtlSec, source, notice, rates: await priced(rates, cards, design.priceCents) };
   }
 
   // Shippo's address check, asked when the buyer presses Pay. It never blocks: a country Shippo does not
@@ -195,16 +200,26 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     if (c.error) fields.cards = c.error;
     const { address, fields: af } = readAddress(body?.address);
     Object.assign(fields, af);
+    const d = readDesign(body?.design, cfg);
+    if (d.error) fields.design = d.error;
     if (Object.keys(fields).length) throw new InputError('Some fields need a fix.', fields);
 
     const q = quotes.get(String(body?.quoteId || ''));
     if (!q || Date.now() - q.createdAt > cfg.quoteTtlSec * 1000 || q.key !== quoteKey(c.cards, address)) {
       throw new InputError('Your shipping price is out of date. We have fetched a new one.', {}, 409);
     }
+    // The order is for the design the quote priced, at the price the buyer was shown. A different design,
+    // or a catalog price that changed since the quote, sends the page back for a new quote.
+    const design = { id: d.design.id, name: d.design.name, priceCents: d.design.priceCents };
+    if (!q.design || q.design.id !== design.id) throw new InputError('Your price is for another card design. We have fetched a new one.', {}, 409);
+    if (q.design.priceCents !== design.priceCents) {
+      quotes.delete(q.id);
+      throw new InputError('The price of this card has changed. We have fetched a new one.', {}, 409);
+    }
     const rate = q.rates.find((r) => r.id === body?.rateId);
     if (!rate) throw new InputError('Choose a delivery option.', { rate: 'Choose a delivery option.' });
 
-    const t = totals(c.cards, cfg.cardPriceCents, rate.shippingCents);
+    const t = totals(c.cards, design.priceCents, rate.shippingCents);
     const id = newOrderId();
     const invoice = await flash.createInvoice({
       amountCents: t.totalCents,
@@ -215,7 +230,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     const payUntil = new Date(now.getTime() + cfg.invoiceExpiryMin * 60_000);
     const order = {
       id, mode: cfg.mode, status: 'awaiting_payment', createdAt: now.toISOString(),
-      buyer: { organisation: org, email }, address, cards: c.cards, totals: t,
+      buyer: { organisation: org, email }, address, cards: c.cards, design, totals: t,
       rate: { id: rate.id, source: rate.source, carrier: rate.carrier, service: rate.service, serviceToken: rate.serviceToken || '', days: rate.days, carrierCents: rate.carrierCents ?? null, shippingCents: rate.shippingCents },
       // payUntil is how long this order can be paid at this price. One invoice may live far less (Flash's
       // USD invoices last 60 seconds), so the buyer's page asks for a fresh one until payUntil (renewInvoice).
@@ -255,6 +270,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
         o.buyer.organisation ? `Organisation: ${o.buyer.organisation}` : undefined, `Email: ${o.buyer.email}`, `Cards: ${o.cards}`, '',
         'Ship to:', a.name, a.street1, a.street2, [a.city, a.state, a.zip].filter(Boolean).join(', '), countryName(a.country), '',
         `Delivery paid for: ${o.rate.service} (${o.rate.days || 'no estimate'}), ${o.rate.source === 'live' ? 'live rate' : 'fixed table rate'}`,
+        `Design: ${orderDesign(o, cfg).name}`,
         `Cards: ${formatUsd(o.totals.cardsCents)} (${o.cards} x ${formatUsd(o.totals.cardPriceCents)})`,
         `Shipping: ${formatUsd(o.totals.shippingCents)}`,
         `Total: ${formatUsd(o.totals.totalCents)}${paid.satoshis ? ` (${paid.satoshis} sats)` : ''}`,
@@ -626,7 +642,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   function adminRow(o) {
     return {
       id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt,
-      organisation: o.buyer.organisation, name: o.address.name, cards: o.cards, country: o.address.country, countryName: countryName(o.address.country),
+      organisation: o.buyer.organisation, name: o.address.name, cards: o.cards, design: orderDesign(o, cfg).name, country: o.address.country, countryName: countryName(o.address.country),
       city: o.address.city, totalCents: o.totals.totalCents, service: o.rate.service,
       tracking: o.shipment?.trackingNumber || null, labelMode: o.shipment?.mode || null,
       droppedOffAt: o.shipment?.droppedOffAt || null, labelUnclear: Boolean(o.labelAttempt?.ambiguous),
@@ -636,7 +652,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
   // The full order for the admin detail, plus the steps the buyer sees.
   function adminView(o) {
     const s = buildSteps(o);
-    return { ...o, countryName: countryName(o.address.country), orderUrl: `${cfg.publicBaseUrl}/cards/order/?id=${o.id}`, steps: s.steps, problem: s.problem, lastUpdate: s.lastUpdate };
+    return { ...o, design: o.design || { ...orderDesign(o, cfg), priceCents: o.totals.cardPriceCents }, countryName: countryName(o.address.country), orderUrl: `${cfg.publicBaseUrl}/cards/order/?id=${o.id}`, steps: s.steps, problem: s.problem, lastUpdate: s.lastUpdate };
   }
 
   async function refreshTracking(id) {
@@ -672,6 +688,7 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     return {
       id: o.id, mode: o.mode, status: o.status, createdAt: o.createdAt,
       organisation: o.buyer.organisation, cards: o.cards,
+      design: orderDesign(o, cfg),
       destination: { city: o.address.city, country: o.address.country, countryName: countryName(o.address.country) },
       totals: o.totals,
       delivery: { service: o.rate.service, days: o.rate.days },

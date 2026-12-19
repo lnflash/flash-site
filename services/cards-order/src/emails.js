@@ -5,6 +5,7 @@
 import { countryName } from './countries.js';
 import { formatUsd } from './pricing.js';
 import { buildSteps } from './tracking.js';
+import { orderDesign } from './designs.js';
 
 export const BUYER_EMAILS = ['paid', 'shipped', 'delivered'];
 
@@ -93,6 +94,7 @@ export function paidEmail(o, cfg) {
     intro: [`Your order for ${o.cards} eCash Cards is paid.`],
     rows: [
       ['Order', o.id],
+      ['Design', orderDesign(o, cfg).name],
       [`${o.cards} eCash Cards`, formatUsd(t.cardsCents)],
       ['Shipping', formatUsd(t.shippingCents)],
       ['Shipping method', o.rate.service],

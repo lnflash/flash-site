@@ -2,8 +2,13 @@
 // See .env.example for every name and what it means.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PARCEL_BANDS } from './pricing.js';
 import { isDiscordWebhook } from './alert.js';
+import { loadCatalog } from './designs.js';
+
+// The catalog shipped with the service. DESIGNS_FILE names another one.
+const DEFAULT_DESIGNS_FILE = fileURLToPath(new URL('../designs.json', import.meta.url));
 
 function str(name, def = '') {
   const v = process.env[name];
@@ -70,6 +75,18 @@ export function isHttpsHost(url, hosts) {
 // Shippo's export exemptions (eel_pfc) for a label that needs no EEI filing.
 export const EEL_PFC = ['NOEEI_30_37_a', 'NOEEI_30_37_h', 'NOEEI_30_37_f', 'NOEEI_30_36'];
 
+// The catalog file, checked. CARD_PRICE_USD set the price before the catalog did and is no longer read; one
+// that disagrees with the catalog is refused, at start and on a reload, so nobody believes a price is in
+// force that is not (and a reload can never leave a service that will not start again).
+function readCatalog(file) {
+  const catalog = loadCatalog(file);
+  const price = catalog.byId.get(catalog.defaultDesign).priceCents;
+  if (str('CARD_PRICE_USD', '') && dollarsToCents('CARD_PRICE_USD', '') !== price) {
+    throw new Error(`CARD_PRICE_USD (${str('CARD_PRICE_USD')}) is not the default design's price in ${file} (${(price / 100).toFixed(2)}). Prices now come from that file: remove CARD_PRICE_USD or make the two agree`);
+  }
+  return catalog;
+}
+
 export function loadConfig() {
   const mode = str('MODE', 'test');
   if (mode !== 'test' && mode !== 'live') throw new Error('MODE must be test or live');
@@ -82,8 +99,9 @@ export function loadConfig() {
     publicBaseUrl: str('PUBLIC_BASE_URL', 'http://localhost:8080'),
     adminToken: secret('ADMIN_TOKEN'),
 
-    // PLACEHOLDER until the owner sets the real price per card.
-    cardPriceCents: dollarsToCents('CARD_PRICE_USD', '5.00'),
+    // The card designs on sale and their prices (designs.js). cardPriceCents, set below, is the default
+    // design's price and follows the catalog when it is read again.
+    designsFile: path.resolve(str('DESIGNS_FILE', DEFAULT_DESIGNS_FILE)),
     cardPriceIsPlaceholder: str('CARD_PRICE_IS_PLACEHOLDER', '1') === '1',
     minCards: int('MIN_CARDS', 1),
     maxCards: int('MAX_CARDS', 200),
@@ -173,9 +191,10 @@ export function loadConfig() {
 
   // Sanity for both modes: a price of nothing, a card count the parcel table cannot pack, or a negative
   // buffer would quietly undercharge.
+  cfg.catalog = readCatalog(cfg.designsFile);
+  Object.defineProperty(cfg, 'cardPriceCents', { enumerable: true, get() { return this.catalog.byId.get(this.catalog.defaultDesign).priceCents; } });
   const maxPackable = PARCEL_BANDS.at(-1).maxCards;
   const whole = (n) => Number.isInteger(n);
-  if (!(cfg.cardPriceCents > 0)) throw new Error('CARD_PRICE_USD must be more than 0');
   if (!whole(cfg.minCards) || !whole(cfg.maxCards) || cfg.minCards < 1 || cfg.maxCards < cfg.minCards || cfg.maxCards > maxPackable) {
     throw new Error(`MIN_CARDS and MAX_CARDS must be whole numbers with 1 <= MIN_CARDS <= MAX_CARDS <= ${maxPackable}`);
   }
@@ -220,7 +239,7 @@ export function loadConfig() {
     if (/test\.flashapp\.me/.test(cfg.flash.apiUrl)) missing.push('FLASH_API_URL (not the TEST instance)');
     if (cfg.adminToken.length < 32) missing.push('ADMIN_TOKEN (32 characters or more, e.g. openssl rand -hex 32)');
     if (!cfg.shippo.webhookHmacSecret && !cfg.shippo.webhookToken) missing.push('SHIPPO_WEBHOOK_HMAC_SECRET or SHIPPO_WEBHOOK_TOKEN');
-    if (cfg.cardPriceIsPlaceholder || !str('CARD_PRICE_USD', '')) missing.push('CARD_PRICE_USD (set explicitly, and CARD_PRICE_IS_PLACEHOLDER=0)');
+    if (cfg.cardPriceIsPlaceholder) missing.push('CARD_PRICE_IS_PLACEHOLDER=0 (once the prices in designs.json are the real ones)');
     const unsetShipFrom = ['SHIP_FROM_STREET1', 'SHIP_FROM_CITY', 'SHIP_FROM_STATE', 'SHIP_FROM_ZIP', 'SHIP_FROM_PHONE'].filter((k) => !str(k, ''));
     if (cfg.shipFromIsPlaceholder || unsetShipFrom.length) missing.push(`SHIP_FROM_* (set ${unsetShipFrom.join(', ') || 'all'} explicitly, and SHIP_FROM_IS_PLACEHOLDER=0)`);
     if (isExampleShipFrom(cfg.shipFrom)) missing.push("SHIP_FROM_* (your own address, not Shippo's San Francisco example or a 555-01xx phone)");
@@ -237,4 +256,10 @@ export function loadConfig() {
     throw new Error('Test mode refuses the production Flash API; use the TEST instance or a local mock');
   }
   return cfg;
+}
+
+// Read the catalog again (SIGHUP). A bad file throws and changes nothing.
+export function reloadCatalog(cfg) {
+  cfg.catalog = readCatalog(cfg.designsFile);
+  return cfg.catalog;
 }
