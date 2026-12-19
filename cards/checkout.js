@@ -97,7 +97,9 @@
   }
   function designs() { return cfg && Array.isArray(cfg.designs) ? cfg.designs.filter(okDesign) : []; }
   function curDesign() { var ds = designs(); return ds.filter(function (d) { return d.id === design; })[0] || null; }
-  function unitCents() { var d = curDesign(); return d ? d.priceCents : cfg ? cfg.cardPriceCents : 0; }
+  // The quote's price wins over /config's (read once at load) when the quote is for the design on screen.
+  function quoteFits() { return Boolean(quote && typeof quote.cardPriceCents === 'number' && (!quote.design || !curDesign() || quote.design.id === design)); }
+  function unitCents() { if (quoteFits()) return quote.cardPriceCents; var d = curDesign(); return d ? d.priceCents : cfg ? cfg.cardPriceCents : 0; }
   function chooseDesign(id) {
     var ds = designs();
     var d = ds.filter(function (x) { return x.id === id; })[0] || ds.filter(function (x) { return x.id === cfg.defaultDesign; })[0] || ds[0];
@@ -652,7 +654,8 @@
   function renderSummary() {
     var n = cardsValue();
     var ok = !checkCards() && cfg;
-    var cardsCents = ok ? n * unitCents() : null;
+    var cardsCents = !ok ? null : quoteFits() && quote.cards === n && typeof quote.cardsCents === 'number' ? quote.cardsCents : n * unitCents();
+    syncEach();
     $('fc-v-cards').textContent = cardsCents == null ? '–' : money(cardsCents);
     var r = selectedRate();
     var estimate = quote && !quote.complete ? quote.rates[0] : null;
@@ -745,9 +748,10 @@
         busy(false);
         if (o._status === 201) { autoPay = embedOn(); showInvoice(o); return; }
         if (o._status === 409) {
-          alertMsg('Your shipping price changed. Check the new total, then press Pay again.');
+          alertMsg('Your price changed. Check the new total, then press Pay again.');
           quote = null; runQuote(); $('fc-alert').focus(); return;
         }
+        if (o.fields && o.fields.design) { quote = null; quoteKey = ''; runQuote(); }
         var map = { organisation: 'fc-org', email: 'fc-email', cards: 'fc-cards', country: 'fc-country', name: 'fc-name', street1: 'fc-street1', city: 'fc-city', state: 'fc-state', zip: 'fc-zip', rate: 'fc-rate' };
         var first = null;
         Object.keys(o.fields || {}).forEach(function (k) { if (map[k]) { setErr(map[k], o.fields[k]); first = first || map[k]; } });
