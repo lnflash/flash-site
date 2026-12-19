@@ -635,9 +635,12 @@
     clearTimeout(quoteTimer);
     return runQuote();
   }
+  var lastService = ''; // the delivery service last chosen, kept while a new quote is on its way
   function selectedRate() {
     if (!quote) return null;
-    return quote.rates.filter(function (r) { return r.id === rateId; })[0] || null;
+    var r = quote.rates.filter(function (x) { return x.id === rateId; })[0] || null;
+    if (r) lastService = r.service;
+    return r;
   }
   // The carrier's own count, "4 days" or "2 to 5 days". It does not say business days, so neither do we.
   function deliveryWords(d) {
@@ -750,15 +753,25 @@
       var prev = prevOrder;
       prevOrder = null;
       busy(true);
+      // Back during this check: that order is already in the app (posted when it was first shown), so just close.
+      var leftDuring = function () { if (!closeAfterPay) return false; closeAfterPay = false; prevOrder = prev; if (embedOn()) fcEmbed.post({ type: 'close' }); return true; };
       api('GET', '/orders/' + encodeURIComponent(prev.id)).then(function (o) {
         busy(false);
+        if (leftDuring()) return;
         if (o._status === 200 && o.id === prev.id) {
           if (o.payment.status === 'pending' && o.payment.paymentRequest) { placedKey = prev.key; showInvoice(o); return; }
           if (o.payment.status === 'paid') { showPaid(o); return; }
           if (o.payment.renewable) { placedKey = prev.key; order = o; sync(o); renew(); return; }
         }
         resubmit(); // that order is over: place a new one
-      }, function () { busy(false); resubmit(); });
+      }, function () {
+        // No answer: keep the open order for the next Pay rather than risk a second one.
+        busy(false);
+        if (leftDuring()) return;
+        prevOrder = prev;
+        alertMsg('We could not reach the checkout. Check your connection and try again.');
+        $('fc-alert').focus();
+      });
       return;
     }
     prevOrder = null;
@@ -1084,7 +1097,7 @@
     else viaField();
   });
   // What an order is for: cards, design, address, delivery service, email and organisation.
-  function orderKey() { var r = selectedRate(); return JSON.stringify([quoteBody(), r ? r.service : '', val('fc-email'), val('fc-org')]); }
+  function orderKey() { var r = selectedRate(); return JSON.stringify([quoteBody(), r ? r.service : lastService, val('fc-email'), val('fc-org')]); }
   function backToForm() {
     // Opened from its status page (Pay now): Back goes back there, not to an empty form.
     if (resumedFrom) { stopPolling(); location.assign('/cards/order/?id=' + encodeURIComponent(resumedFrom)); return; }
@@ -1179,8 +1192,8 @@
 
   /* ---------- start ---------- */
   syncCounter();
-  if (embedOn()) {
-    window.fcOnStep = postNav;
+  // The app's Back and poll. Set whatever the mode: only the app calls them, and posting is embed-only.
+  if (window.fcEmbed) {
     fcEmbed.onBack = function () {
       leaveSeq++;
       // Pay is in flight: the order may already exist. Answer at once (so the app does not leave on its own),
@@ -1193,6 +1206,9 @@
       fcEmbed.post({ type: 'close' });
     };
     fcEmbed.onPoll = poll;
+  }
+  if (embedOn()) {
+    window.fcOnStep = postNav;
     postNav();
   }
   // fcEmbed.prefill itself answers only inside the app (embed.js).

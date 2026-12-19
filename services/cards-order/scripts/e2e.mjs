@@ -924,14 +924,35 @@ async function main() {
     await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
     const again = await ra.locator('#fc-inv-order').innerText();
     check('Pixel rerun A: Pay after Back with nothing changed reopens the same order, no second order, no price warning', again === first && pa.length === 1 && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${first} / ${again} / ${pa.length} posts`);
+    // Back during the check that reopens the open order (embed): it closes, and leaves no "close after Pay" behind.
     await ra.click('#fc-back');
+    const leftover = await ra.evaluate(async () => {
+      const sent = []; window.ReactNativeWebView = { postMessage: (m) => sent.push(JSON.parse(m).type) }; window.fcEmbed.on = true;
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => (/\/orders\/[a-z0-9]+$/.test(String(u)) ? new Promise((r) => setTimeout(r, 800)).then(() => real(u, o)) : real(u, o));
+      document.getElementById('fc-pay').click();
+      await new Promise((r) => setTimeout(r, 200));
+      window.fcEmbed.back();
+      await new Promise((r) => setTimeout(r, 1500));
+      window.fetch = real; window.fcEmbed.on = false; delete window.ReactNativeWebView;
+      // A failed check keeps the open order: no second order on a network blip.
+      window.fetch = (u, o) => (/\/orders\/[a-z0-9]+$/.test(String(u)) ? Promise.reject(new TypeError('offline')) : real(u, o));
+      document.getElementById('fc-pay').click();
+      await new Promise((r) => setTimeout(r, 600));
+      window.fetch = real;
+      sent.push(document.getElementById('fc-alert').textContent.includes('could not reach') ? 'alert' : 'no-alert');
+      return sent;
+    });
+    check('Pixel rerun A: Back while reopening the open order closes, once', leftover.filter((t) => t === 'close').length === 1 && !leftover.includes('pay') && !leftover.includes('order'), leftover.join(','));
+    check('Pixel rerun A: if reopening fails, no second order, the next Pay tries again', leftover.includes('alert') && pa.length === 1, `${leftover.join(',')} / ${pa.length} posts`);
+    if (await ra.locator('#fc-invoice').isVisible()) await ra.click('#fc-back');
     await ra.click('#fc-plus');
     await until(async () => !(await ra.locator('#fc-sum').getAttribute('class')).includes('fc-updating') && (await ra.locator('#fc-dock-lbl').innerText()) === 'Total', 8000);
     await wait(400);
     await pay(ra);
     await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
     const changed = await ra.locator('#fc-inv-order').innerText();
-    check('Pixel rerun A: after a change, Pay places a new order at the new total', changed !== first && pa.length === 2 && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${changed} / ${pa.length} posts`);
+    check('Pixel rerun A: after a change, Pay places a new order at the new total and stays on it', changed !== first && pa.length === 2 && (await ra.locator('#fc-invoice').isVisible()) && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${changed} / ${pa.length} posts`);
     await ra.context().close();
   }
   {
