@@ -133,6 +133,8 @@
   var asug = $('fc-asug');
   if (asug && 'MutationObserver' in window) {
     new MutationObserver(function () {
+      // An open suggestion list gets the whole sheet: "Use this address" steps aside until it closes.
+      $('fc-addr').classList.toggle('fc-sug-open', !asug.hidden);
       if (asug.hidden || !isOpen()) return;
       var bodyEl = $('fc-addr-body'), field = $('fc-street1').closest('.fc-field');
       bodyEl.scrollTop += field.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top - 4;

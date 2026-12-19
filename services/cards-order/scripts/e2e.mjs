@@ -411,6 +411,7 @@ async function main() {
   else await j('POST', `http://127.0.0.1:${P.flash}/__mock/pay`, { paymentRequest: pr });
   const paid = await until(async () => (await page.locator('#fc-paid').isVisible()) ? true : null, 12000);
   check('simulated payment moves the page to paid', Boolean(paid));
+  check('Pixel rerun D: in the app, Done sits right under Track your order, no ring around the panel', await page.evaluate(() => { const d = [...document.querySelectorAll('#fc-paid > .fc-btn')].map((b) => b.id || b.textContent); return d.join('|') === 'fc-follow|Done' && document.getElementById('fc-follow-hint').previousElementSibling.textContent === 'Done' && getComputedStyle(document.getElementById('fc-paid')).outlineStyle === 'none'; }));
   check('paid in the app: the hint points to My card orders, not "keep this link"', (await page.locator('#fc-follow-hint').innerText()).includes('My card orders') && !/keep this link/i.test(await page.locator('#fc-paid').innerText()));
   const paidText = await page.locator('#fc-paid').innerText();
   check('paid: 25 cards read as eCash Cards', paidText.includes('your eCash Cards, pack them'));
@@ -651,6 +652,7 @@ async function main() {
     check('suggestions: list under the street field after typing', Boolean(shown) && opts[0] === '12 Hope Road, Kingston, St. Andrew' && opts.length <= 4, opts.join(' | '));
     check('suggestions: OpenStreetMap credit shown', (await sp390.locator('#fc-asug .fc-credit').innerText()).includes('OpenStreetMap contributors'));
     check('suggestions: combobox says it is open', (await sp390.getAttribute('#fc-street1', 'aria-expanded')) === 'true');
+    check('Pixel rerun E: an open suggestion list hides "Use this address"', await sp390.locator('#fc-addr-done').isHidden());
     const fitS = await sp390.evaluate(() => ({ w: document.documentElement.scrollWidth <= innerWidth, list: document.getElementById('fc-street1-list').getBoundingClientRect().bottom <= innerHeight }));
     check('suggestions: open list fits one screen at 390x844', fitS.w && fitS.list, JSON.stringify(fitS));
     if (process.env.SUGGEST_SHOTS) await sp390.screenshot({ path: path.join(process.env.SUGGEST_SHOTS, 's6-suggest-390.png') });
@@ -885,8 +887,14 @@ async function main() {
       await ADDR_US(e6);
       await e6.route('**/api/cards/orders', async (route) => { if (route.request().method() === 'POST') await wait(1200); await route.fallback(); });
       await pay(e6);
-      if (backOut) { await wait(300); await e6.evaluate(() => window.fcEmbed.back()); }
-      await until(async () => sent.some((m) => JSON.parse(m).type === 'order') && (!backOut || sent.some((m) => JSON.parse(m).type === 'close')), 8000);
+      if (backOut) {
+        await wait(300);
+        const navs = sent.map((m) => JSON.parse(m)).filter((m) => m.type === 'nav');
+        // The app's rule (card-order-screen onBack): with canGoBack false it leaves without asking the page.
+        if (navs.length && navs[navs.length - 1].canGoBack) await e6.evaluate(() => window.fcEmbed.back());
+        else sent.push(JSON.stringify({ type: 'app-left-without-asking' }));
+      }
+      await until(async () => (sent.some((m) => JSON.parse(m).type === 'order') && (!backOut || sent.some((m) => JSON.parse(m).type === 'close'))) || sent.some((m) => JSON.parse(m).type === 'app-left-without-asking'), 8000);
       await wait(500);
       const types = sent.map((m) => JSON.parse(m).type);
       await e6.context().close();
@@ -897,8 +905,35 @@ async function main() {
     const left = await run(true);
     check('review 6: after Back during Pay, the invoice is not handed to the app', left.includes('close') && !left.includes('pay'), left.join(','));
     check('Pixel 1: Back during Pay still hands the new order to the app before closing (My card orders)', left.includes('order') && left.lastIndexOf('close') > left.indexOf('order'), left.join(','));
+    check('Pixel rerun 1: while Pay is in flight the page tells the app it can go back, so the app asks it', !left.includes('app-left-without-asking'), left.join(','));
   }
 
+  {
+    // Pixel rerun A: Back from the invoice, then Pay with nothing changed, returns to the same open order
+    const ra = await newPage(390, '10.9.0.8');
+    const pa = posts(ra);
+    await ra.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await ra.fill('#fc-email', 'ana@example.com');
+    await ADDR_US(ra);
+    await pay(ra);
+    await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
+    const first = await ra.locator('#fc-inv-order').innerText();
+    await ra.click('#fc-back');
+    await until(async () => (await ra.locator('#fc-dock-lbl').innerText()) === 'Total' && !(await ra.locator('#fc-sum').getAttribute('class')).includes('fc-updating'), 8000);
+    await pay(ra);
+    await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
+    const again = await ra.locator('#fc-inv-order').innerText();
+    check('Pixel rerun A: Pay after Back with nothing changed reopens the same order, no second order, no price warning', again === first && pa.length === 1 && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${first} / ${again} / ${pa.length} posts`);
+    await ra.click('#fc-back');
+    await ra.click('#fc-plus');
+    await until(async () => !(await ra.locator('#fc-sum').getAttribute('class')).includes('fc-updating') && (await ra.locator('#fc-dock-lbl').innerText()) === 'Total', 8000);
+    await wait(400);
+    await pay(ra);
+    await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
+    const changed = await ra.locator('#fc-inv-order').innerText();
+    check('Pixel rerun A: after a change, Pay places a new order at the new total', changed !== first && pa.length === 2 && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${changed} / ${pa.length} posts`);
+    await ra.context().close();
+  }
   {
     // Pixel 2: an unpaid order opened again (status page, My card orders) can still be paid
     const addr = { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' };
@@ -910,6 +945,17 @@ async function main() {
     await rp.click('#fc-s-pay');
     const back = await until(async () => (await rp.locator('#fc-invoice').isVisible()) ? await rp.locator('#fc-inv-order').innerText() : null, 10000);
     check('Pixel 2: Pay now opens that order\'s invoice, QR and Copy', back === `Order ${o.id.toUpperCase()}` && (await rp.locator('#fc-qr svg').count()) === 1 && (await rp.locator('#fc-copy').isVisible()), back || 'no invoice');
+    await rp.click('#fc-back');
+    await rp.waitForURL(/\/cards\/order\/\?id=/, { timeout: 8000 }).catch(() => {});
+    check('Pixel rerun B: Back from a Pay now invoice returns to the order\'s page', rp.url().includes(`/cards/order/?id=${o.id}`), rp.url());
+    // Past the pay window by the service's clock, Pay now goes away at once.
+    await rp.route(`${WEB}/api/cards/orders/${o.id}`, async (route) => { const res = await route.fetch(); const b = await res.json(); b.payment.now = new Date(Date.parse(b.payment.payUntil) + 1000).toISOString(); await route.fulfill({ response: res, json: b }); });
+    await rp.reload({ waitUntil: 'networkidle' });
+    check('Pixel rerun: past the pay window the page says the invoice expired, no Pay now', (await rp.locator('#fc-s-pay').isHidden()) && (await rp.locator('#fc-s-title').innerText()) === 'Invoice expired');
+    await rp.unroute(`${WEB}/api/cards/orders/${o.id}`);
+    await rp.reload({ waitUntil: 'networkidle' });
+    await rp.click('#fc-s-pay');
+    await until(async () => rp.locator('#fc-invoice').isVisible(), 10000);
     const pr3 = (await rp.getAttribute('#fc-open-wallet', 'href')).replace(/^(flash:\/\/|lightning:)/, '');
     if (REAL_FLASH) await admin('POST', `/orders/${o.id}/simulate-paid`); else await j('POST', `http://127.0.0.1:${P.flash}/__mock/pay`, { paymentRequest: pr3 });
     check('Pixel 2: paying it there shows Paid', Boolean(await until(async () => rp.locator('#fc-paid').isVisible(), 12000)));

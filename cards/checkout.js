@@ -28,6 +28,8 @@
   var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
   var pendingPay = false; // the address check is answering a Pay press, not the address sheet
   var leaveSeq = 0;       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
+  var prevOrder = null;      // the order left open by Back from its invoice: {id, key}; Pay returns to it if nothing changed
+  var placedKey = '';        // what the last order was placed for (orderKey)
   var closeAfterPay = false; // in the app: Back came while Pay was in flight; close once the order is known
   var guessCountry = '';  // from the app (phone region); on the public site, the browser's language
   var countryGuessed = false; // the country on screen is a guess the buyer has not changed
@@ -710,7 +712,9 @@
   /* ---------- pay ---------- */
   var payBtn = $('fc-pay');
   function busy(on) {
-    document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); b.setAttribute('aria-busy', String(on)); $('fc-pay-t').textContent = on ? 'One moment' : payLabel(); });
+    document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); $('fc-pay-t').textContent = on ? 'One moment' : payLabel(); });
+    // In the app, Back asks the page while Pay is in flight (see onBack): an order may be on its way.
+    postNav();
   }
   // Only the Pay button places an order. Enter in a field does not submit the form (the address sheet
   // answers Enter itself with "Use this address"), and a submit from anything else is ignored.
@@ -741,9 +745,26 @@
       focusOn($(keys[0]));
       return;
     }
+    // Back from an open order's invoice and nothing changed: Pay goes back to that order, not to a second one.
+    if (prevOrder && prevOrder.key === orderKey()) {
+      var prev = prevOrder;
+      prevOrder = null;
+      busy(true);
+      api('GET', '/orders/' + encodeURIComponent(prev.id)).then(function (o) {
+        busy(false);
+        if (o._status === 200 && o.id === prev.id) {
+          if (o.payment.status === 'pending' && o.payment.paymentRequest) { placedKey = prev.key; showInvoice(o); return; }
+          if (o.payment.status === 'paid') { showPaid(o); return; }
+          if (o.payment.renewable) { placedKey = prev.key; order = o; sync(o); renew(); return; }
+        }
+        resubmit(); // that order is over: place a new one
+      }, function () { busy(false); resubmit(); });
+      return;
+    }
+    prevOrder = null;
     busy(true);
     hideSuggest();
-    var pressSeq = leaveSeq;
+    var pressSeq = leaveSeq, keyAtPress = orderKey();
     // The total the buyer saw. If a corrected address or a late quote changes it, stop and show the new one
     // before making the invoice, so nobody is asked to pay an amount they did not see on the form.
     var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
@@ -780,6 +801,7 @@
         // In the app the new invoice goes to the app by itself, but only while the buyer is still here:
         // not after Back, close or the page leaving the front since the Pay press.
         if (o._status === 201) {
+          placedKey = keyAtPress;
           if (closeAfterPay) { closeAfterPay = false; autoPay = false; showInvoice(o); fcEmbed.post({ type: 'close' }); return; }
           autoPay = embedOn() && !document.hidden && pressSeq === leaveSeq; showInvoice(o); return;
         }
@@ -817,7 +839,8 @@
   function currentStep() { return window.fcSheet && window.fcSheet.isOpen() ? 1 : 0; }
   function postNav() {
     if (!embedOn()) return;
-    fcEmbed.post({ type: 'nav', canGoBack: view === 'invoice' || view === 'expired' || (view === 'form' && currentStep() > 0) });
+    var paying = view === 'form' && payBtn.getAttribute('aria-busy') === 'true';
+    fcEmbed.post({ type: 'nav', canGoBack: paying || view === 'invoice' || view === 'expired' || (view === 'form' && currentStep() > 0) });
   }
   function postOrder(type, id) {
     if (!embedOn() || typeof id !== 'string' || !ORDER_ID.test(id)) return;
@@ -1030,7 +1053,7 @@
         done.className = 'fc-btn fc-btn-dark';
         done.textContent = 'Done';
         done.addEventListener('click', function () { fcEmbed.post({ type: 'close' }); });
-        $('fc-paid').appendChild(done);
+        $('fc-paid').insertBefore(done, $('fc-follow-hint'));
         doneAdded = true;
       }
     }
@@ -1060,7 +1083,17 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, viaField);
     else viaField();
   });
-  function backToForm() { stopPolling(); order = null; payQueued = false; autoPay = false; leaveSeq++; show('form'); }
+  // What an order is for: cards, design, address, delivery service, email and organisation.
+  function orderKey() { var r = selectedRate(); return JSON.stringify([quoteBody(), r ? r.service : '', val('fc-email'), val('fc-org')]); }
+  function backToForm() {
+    // Opened from its status page (Pay now): Back goes back there, not to an empty form.
+    if (resumedFrom) { stopPolling(); location.assign('/cards/order/?id=' + encodeURIComponent(resumedFrom)); return; }
+    if (order) prevOrder = { id: order.id, key: placedKey };
+    stopPolling(); order = null; payQueued = false; autoPay = false; leaveSeq++;
+    // A quote is used once: the order took it. Price the form again so Pay does not meet a spent quote.
+    quote = null; quoteKey = ''; scheduleQuote(0);
+    show('form');
+  }
   $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
@@ -1102,9 +1135,11 @@
   window.fcCheckout = { sheetClosed: sheetClosed, confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
 
   /* ---------- an unpaid order opened again (status page, My card orders): /cards/?order=<id> ---------- */
+  var resumedFrom = '';
   function resumeOrder() {
     var id = new URLSearchParams(location.search).get('order') || '';
     if (!ORDER_ID.test(id)) return;
+    resumedFrom = id;
     api('GET', '/orders/' + encodeURIComponent(id)).then(function (o) {
       if (o._status !== 200 || o.id !== id || view !== 'form' || order) return;
       if (o.payment.status === 'paid') { showPaid(o); return; }

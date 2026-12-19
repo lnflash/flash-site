@@ -43,10 +43,13 @@
     $('fc-testbar').hidden = o.mode !== 'test';
     var badge = $('fc-badge');
     if (badge) { badge.textContent = '\u00d7' + o.cards; badge.hidden = false; document.body.setAttribute('data-many', o.cards < 2 ? '0' : o.cards < 3 ? '1' : '2'); }
-    var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status;
+    var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status === 'pending' ? 'pending' : 'expired';
     // An invoice that ran out but can be renewed still waits for payment.
-    var payable = o.payment.status === 'pending' || (o.payment.status === 'expired' && o.payment.renewable === true);
+    // Only inside the order's pay window, by the service's clock.
+    var inWindow = !o.payment.payUntil || !o.payment.now || Date.parse(o.payment.payUntil) > Date.parse(o.payment.now);
+    var payable = inWindow && (o.payment.status === 'pending' || (o.payment.status === 'expired' && o.payment.renewable === true));
     if (payable) cur = 'pending';
+    else if (o.payment.status !== 'paid') cur = 'expired';
     var pay = $('fc-s-pay');
     if (pay) { pay.hidden = !payable; pay.href = '/cards/?order=' + encodeURIComponent(o.id); }
     var h = (HEAD[cur] || HEAD.paid).slice();
@@ -103,7 +106,8 @@
       render(o);
       clearTimeout(timer);
       var live = o.payment.status === 'pending' || o.payment.renewable === true || (o.payment.status === 'paid' && !o.steps[5].done);
-      if (live) timer = setTimeout(load, o.payment.status === 'pending' ? 4000 : 60000);
+      var wait = o.payment.status === 'pending' || o.payment.renewable === true ? 4000 : 60000;
+      if (live) timer = setTimeout(load, wait);
     }).catch(function () {
       fail('We could not load your order. Try again in a minute.');
       timer = setTimeout(load, 15000);

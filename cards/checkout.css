@@ -839,3 +839,7 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-embed #fc-invoice > .fc-actions, .fc-embed #fc-invoice > .fc-wait-pay { order: 1; }
 /* Status page: Pay now for an order that waits for payment */
 .fc-status-app .fc-s-pay { margin-top: 14px; width: 100%; max-width: 360px; }
+/* A suggestion list open under the street field takes the sheet; "Use this address" returns when it closes. */
+#fc-addr.fc-sug-open #fc-addr-done { display: none; }
+/* Panels take focus so screen readers start there; a ring around the whole panel helps nobody. */
+#fc-order .fc-pay-panel:focus { outline: none; }
