@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/film.css">
   <link rel="stylesheet" href="/assets/homepage/kingston-v1/homepage.css">
 
-  <link rel="stylesheet" href="/cards/checkout.css?v=c14">
+  <link rel="stylesheet" href="/cards/checkout.css?v=c15">
 </head>
 
 <body class="home-page ks-redesign fc-app" data-step="0">
@@ -252,7 +252,7 @@
     <!-- Invoice, paid and expired states replace the checkout -->
     <div class="fc-panel fc-pay-panel" id="fc-invoice" hidden tabindex="-1" aria-labelledby="fc-inv-h">
       <h2 id="fc-inv-h">Pay with Lightning</h2>
-      <p>Scan with any Lightning wallet, or open it on this phone.</p>
+      <p id="fc-inv-lede">Scan with any Lightning wallet, or open it on this phone.</p>
       <div class="fc-qr" id="fc-qr" role="img" aria-label="QR code of the Lightning invoice"></div>
       <div class="fc-amount"><strong id="fc-inv-usd"></strong><span id="fc-inv-sats"></span></div>
       <div class="fc-actions">
@@ -274,7 +274,7 @@
     </div>
 
     <div class="fc-panel fc-pay-panel" id="fc-expired" hidden tabindex="-1" aria-labelledby="fc-exp-h">
-      <h2 id="fc-exp-h">This invoice expired</h2>
+      <h2 id="fc-exp-h">This order ran out of time</h2>
       <p>Nothing was paid. Get a fresh price and a new invoice.</p>
       <button type="button" class="fc-btn fc-btn-dark" id="fc-again">Get a new invoice</button>
     </div>
@@ -286,7 +286,7 @@
   <div id="svg-icons-placeholder"></div>
   <script src="/js/core/component-loader.js"></script>
   <script src="/cards/vendor/qrcode.js?v=1.4.4-2"></script>
-  <script src="/cards/checkout.js?v=c18"></script>
+  <script src="/cards/checkout.js?v=c19"></script>
   <script src="/cards/steps.js?v=s7" onerror="window.fcLongForm && window.fcLongForm()"></script>
 
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"

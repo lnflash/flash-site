@@ -22,6 +22,7 @@
   var tickTimer = null;
   var view = 'form';
   var embedPayTimer = null, embedLeft = false;
+  var renewing = false, renewedAt = 0, payQueued = 0, zeroPolled = false; // payQueued: when Pay was pressed, 0 when not waiting
   var doneAdded = false;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -332,6 +333,7 @@
   ['fc-name', 'fc-street1', 'fc-street2', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) {
     $(id).addEventListener('input', function () {
       addressOk = '';
+      hideSuggest(); // the check spoke about the address as it was
       if (id === 'fc-state' && rulesFor(country).regions) return; // the pick list handles it
       if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, checkAddress()[id] || '');
       scheduleQuote(700);
@@ -469,7 +471,13 @@
       reveal(box);
       var pane = box.closest('.fc-pane');
       if (document.body.classList.contains('fc-nosteps')) box.scrollIntoView({ block: 'center' });
-      else if (pane) pane.scrollTop += box.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+      // Scroll the pane so the end of the box, where its buttons are, is in view above the dock.
+      // Once more when the step has slid in and the pane has its final height.
+      else if (pane) {
+        var toEnd = function () { if (!box.hidden) pane.scrollTop += box.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 12; };
+        toEnd();
+        setTimeout(toEnd, 450);
+      }
       $('fc-sg-live').textContent = $('fc-sg-title').textContent + ' ' + $('fc-sg-text').textContent;
       box.focus({ preventScroll: true });
       return false;
@@ -752,7 +760,12 @@
     e.preventDefault();
     if (embedOn()) {
       if (embedPayTimer || !order || typeof order.id !== 'string' || !ORDER_ID.test(order.id)) return;
-      if (!checkedInvoice(walletInvoice)) return;
+      // An invoice lives about a minute. With only seconds left the app could not pay it in time, so wait
+      // for the fresh one (renew) and hand that over instead.
+      if (!checkedInvoice(walletInvoice) || invoiceLeft() < 10) {
+        if (canRenewLater()) { payQueued = Date.now(); stale(true); if (!invoiceLeft()) poll(); }
+        return;
+      }
       var payId = order.id;
       embedLeft = false;
       fcEmbed.post({ type: 'pay', orderId: payId, invoice: walletInvoice });
@@ -762,20 +775,69 @@
       }, 3000);
       return;
     }
-    if (!walletInvoice || walletTimer) return;
+    // Between two invoices there is nothing to open: the old one has run out.
+    if (!walletInvoice || walletTimer || $('fc-invoice').classList.contains('fc-stale')) return;
     var flash = 'flash://' + walletInvoice, fallback = 'lightning:' + walletInvoice;
     walletLeft = false;
     a.setAttribute('aria-disabled', 'true');
     walletGo(flash);
     walletTimer = setTimeout(function () {
       walletTimer = null;
-      a.removeAttribute('aria-disabled');
-      if (!walletLeft && !document.hidden) walletGo(fallback);
+      var gone = $('fc-invoice').classList.contains('fc-stale') || walletInvoice !== fallback.slice(10);
+      if (!gone) a.removeAttribute('aria-disabled');
+      if (!gone && !walletLeft && !document.hidden) walletGo(fallback);
     }, 1500);
   });
+  // Seconds the invoice on screen can still be paid, and whether the order outlives it (the service then
+  // issues a fresh invoice for the same order: POST /orders/<id>/invoice).
+  // Times are the service's. A phone clock a minute off would otherwise show a live invoice as run out, or
+  // hand the app a dead one, so every answer carries the service's "now" and the page counts from that.
+  var skew = 0;
+  function sync(o) {
+    var t = o && o.payment ? Date.parse(o.payment.now) : NaN;
+    if (isFinite(t)) skew = t - Date.now();
+  }
+  function nowMs() { return Date.now() + skew; }
+  function invoiceLeft() {
+    if (!order || !order.payment || !order.payment.paymentRequest) return 0;
+    return Math.max(0, Math.round((Date.parse(order.payment.expiresAt) - nowMs()) / 1000));
+  }
+  function orderLeft() {
+    if (!order || !order.payment) return 0;
+    return Math.max(0, Math.round((Date.parse(order.payment.payUntil || order.payment.expiresAt) - nowMs()) / 1000));
+  }
+  function canRenewLater() { return orderLeft() - invoiceLeft() > 5; }
+  function clock(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  // Between two invoices: the old QR is dimmed and nothing can be paid or copied until the fresh one is in.
+  function stale(on) {
+    $('fc-invoice').classList.toggle('fc-stale', on);
+    $('fc-copy').disabled = on;
+    if (on) { $('fc-open-wallet').setAttribute('aria-disabled', 'true'); $('fc-open-wallet').href = '#'; $('fc-inv-status').textContent = 'Getting a fresh invoice'; }
+    else $('fc-open-wallet').removeAttribute('aria-disabled');
+  }
+  function renew() {
+    // One try every 5 seconds at most: a poll comes every 2.5 and Flash may need a moment.
+    if (renewing || !order || document.hidden || Date.now() - renewedAt < 5000) return;
+    var id = order.id;
+    renewing = true;
+    renewedAt = Date.now();
+    stale(true);
+    api('POST', '/orders/' + encodeURIComponent(id) + '/invoice').then(function (o) {
+      renewing = false;
+      if (!order || order.id !== id || o._status !== 200 || o.id !== id) return;
+      sync(o);
+      if (o.payment.status === 'paid') { stopPolling(); showPaid(o); }
+      else if (o.payment.status === 'pending' && o.payment.paymentRequest) showInvoice(o);
+      else if (!o.payment.renewable) { stopPolling(); payQueued = false; show('expired'); }
+    }, function () { renewing = false; });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && view === 'invoice') poll(); });
   function showInvoice(o) {
-    if (!order || order.id !== o.id) embedFallbackReset();
+    if (!order || order.id !== o.id) { embedFallbackReset(); payQueued = false; }
     order = o;
+    sync(o);
+    zeroPolled = false;
+    stale(false);
     var pr = o.payment.paymentRequest;
     $('fc-inv-usd').textContent = money(o.totals.totalCents);
     $('fc-inv-sats').textContent = o.payment.satoshis ? sats(o.payment.satoshis) : '';
@@ -786,6 +848,7 @@
     if (embedOn()) {
       postOrder('order', o.id);
       ow.textContent = 'Pay';
+      $('fc-inv-lede').textContent = 'Pay here in Flash, or scan with any other Lightning wallet.';
     }
     try {
       var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
@@ -796,19 +859,41 @@
     clearInterval(pollTimer); clearInterval(tickTimer);
     pollTimer = setInterval(poll, 2500);
     tickTimer = setInterval(tick, 1000); tick();
+    // Pay was pressed while the last invoice was running out: hand this one to the app now.
+    // Only soon after the press: a payment sheet that opens long after it would come as a surprise.
+    if (payQueued && embedOn() && walletInvoice) {
+      var fresh = Date.now() - payQueued < 20000;
+      payQueued = 0;
+      if (fresh) ow.click();
+    }
   }
+  // The countdown follows the invoice itself. While the order outlives it, the line says so: the invoice
+  // is swapped for a fresh one and the time to pay the order is shown beside it.
   function tick() {
     if (!order) return;
-    var left = Math.max(0, Math.round((Date.parse(order.payment.expiresAt) - Date.now()) / 1000));
-    $('fc-inv-expiry').textContent = left ? 'Expires in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Checking the invoice one last time.';
+    var left = invoiceLeft(), total = orderLeft(), el = $('fc-inv-expiry');
+    if (!left) {
+      el.textContent = total > 5 ? 'Order open for ' + clock(total) + '.' : 'Checking the invoice one last time.';
+      if (!zeroPolled) { zeroPolled = true; stale(total > 5); poll(); }
+    } else if (total - left > 5) {
+      el.textContent = 'This invoice refreshes in ' + clock(left) + '. Order open for ' + clock(total) + '.';
+    } else {
+      el.textContent = 'Expires in ' + clock(left);
+    }
   }
   function stopPolling() { clearInterval(pollTimer); clearInterval(tickTimer); pollTimer = tickTimer = null; }
   function poll() {
     if (!order) return;
     api('GET', '/orders/' + encodeURIComponent(order.id)).then(function (o) {
       if (o._status !== 200 || !order || o.id !== order.id) return;
+      sync(o);
       if (o.payment.status === 'paid') { stopPolling(); showPaid(o); }
-      else if (o.payment.status === 'expired') { stopPolling(); show('expired'); }
+      else if (o.payment.status === 'expired') {
+        // The invoice ran out. While the order can still be paid, swap in a fresh invoice (only with the page
+        // in front: a page left open in the background asks for nothing). Otherwise it is over.
+        if (o.payment.renewable) { order.payment = o.payment; stale(true); renew(); }
+        else { stopPolling(); payQueued = false; show('expired'); }
+      }
     }, function () {});
   }
   function showPaid(o) {
@@ -835,10 +920,23 @@
   $('fc-copy').addEventListener('click', function () {
     if (!order) return;
     var b = $('fc-copy');
+    var text = checkedInvoice(order.payment.paymentRequest);
+    if (!text) return;
     var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy invoice'; }, 1800); };
-    if (navigator.clipboard) navigator.clipboard.writeText(order.payment.paymentRequest).then(done, function () {});
+    // Some in-app browsers refuse the clipboard API: fall back to copying from a hidden field.
+    var viaField = function () {
+      var t = document.createElement('textarea');
+      t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(t);
+      if (ok) done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, viaField);
+    else viaField();
   });
-  function backToForm() { stopPolling(); order = null; show('form'); }
+  function backToForm() { stopPolling(); order = null; payQueued = false; show('form'); }
   $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 

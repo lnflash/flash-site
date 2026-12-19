@@ -104,7 +104,7 @@ test('an invoice our clock expired but Flash still calls pending is checked agai
   const t = setup({ flashStatus: 'PENDING' });
   try {
     const { o } = await quoteAndOrder(t);
-    await t.store.update(o.id, (x) => { x.invoice.expiresAt = new Date(Date.now() - 6 * 60_000).toISOString(); });
+    await t.store.update(o.id, (x) => { x.payUntil = x.invoice.expiresAt = new Date(Date.now() - 6 * 60_000).toISOString(); });
     await t.orders.refreshPayment(o.id, { force: true });
     let saved = t.store.get(o.id);
     assert.equal(saved.status, 'expired');

@@ -212,11 +212,16 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       expiresInMin: cfg.invoiceExpiryMin,
     });
     const now = new Date();
+    const payUntil = new Date(now.getTime() + cfg.invoiceExpiryMin * 60_000);
     const order = {
       id, mode: cfg.mode, status: 'awaiting_payment', createdAt: now.toISOString(),
       buyer: { organisation: org, email }, address, cards: c.cards, totals: t,
       rate: { id: rate.id, source: rate.source, carrier: rate.carrier, service: rate.service, serviceToken: rate.serviceToken || '', days: rate.days, carrierCents: rate.carrierCents ?? null, shippingCents: rate.shippingCents },
-      invoice: { paymentRequest: invoice.paymentRequest, paymentHash: invoice.paymentHash, satoshis: invoice.satoshis ?? null, expiresAt: new Date(now.getTime() + cfg.invoiceExpiryMin * 60_000).toISOString() },
+      // payUntil is how long this order can be paid at this price. One invoice may live far less (Flash's
+      // USD invoices last 60 seconds), so the buyer's page asks for a fresh one until payUntil (renewInvoice).
+      payUntil: payUntil.toISOString(),
+      invoice: invoiceRecord(invoice, now, payUntil),
+      pastInvoices: [],
       paidAt: null, shipment: null, tracking: { events: [] }, emails: [], notes: [], ip: meta.ip || null,
     };
     quotes.delete(q.id);
@@ -225,8 +230,21 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     return order;
   }
 
+  // What we keep of an invoice. expiresAt is the invoice's own expiry when Flash's answer carries one we can
+  // read, and never later than the order's payUntil; without one it is payUntil, as before.
+  function invoiceRecord(invoice, now, payUntil) {
+    const real = invoice.expiresAt instanceof Date ? invoice.expiresAt.getTime() : NaN;
+    const at = Number.isFinite(real) && real > now.getTime() ? Math.min(real, payUntil.getTime()) : payUntil.getTime();
+    return {
+      paymentRequest: invoice.paymentRequest, paymentHash: invoice.paymentHash, satoshis: invoice.satoshis ?? null,
+      issuedAt: now.toISOString(), expiresAt: new Date(at).toISOString(),
+    };
+  }
+
   function orderEmail(o) {
     const a = o.address;
+    // The invoice that was paid: the current one, or one it replaced.
+    const paid = [o.invoice, ...(o.pastInvoices || [])].find((p) => p.paymentRequest === o.paidInvoice) || o.invoice;
     const link = `${cfg.publicBaseUrl}/cards/order/?id=${o.id}`;
     return {
       to: cfg.mail.to,
@@ -239,17 +257,18 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
         `Delivery paid for: ${o.rate.service} (${o.rate.days || 'no estimate'}), ${o.rate.source === 'live' ? 'live rate' : 'fixed table rate'}`,
         `Cards: ${formatUsd(o.totals.cardsCents)} (${o.cards} x ${formatUsd(o.totals.cardPriceCents)})`,
         `Shipping: ${formatUsd(o.totals.shippingCents)}`,
-        `Total: ${formatUsd(o.totals.totalCents)}${o.invoice.satoshis ? ` (${o.invoice.satoshis} sats)` : ''}`,
-        `Payment hash: ${o.invoice.paymentHash}`, '',
+        `Total: ${formatUsd(o.totals.totalCents)}${paid.satoshis ? ` (${paid.satoshis} sats)` : ''}`,
+        `Payment hash: ${paid.paymentHash}`, '',
         `Pack, buy the label and mark it dropped off on the admin page: ${cfg.publicBaseUrl}/cards/admin/#/o/${o.id}`, '',
         `Buyer's order page: ${link}`,
       ].filter((l) => l !== undefined).join('\n').replace(/\n{3,}/g, '\n\n'),
     };
   }
 
-  async function markPaid(o, how) {
+  async function markPaid(o, how, paidInvoice = o.invoice.paymentRequest) {
     if (o.paidAt) return;
     o.paidAt = new Date().toISOString();
+    o.paidInvoice = paidInvoice;
     o.status = 'paid';
     o.notes.push(`${o.paidAt} paid (${how})`);
     try {
@@ -309,13 +328,85 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     return o.status === 'expired' && !o.paidAt && o.invoice.expiredBy === 'clock'
       && Date.now() - Date.parse(o.invoice.expiresAt) < LATE_WINDOW_MS;
   }
+  // An order can hold more than one invoice: the current one and those it replaced (renewInvoice). A new one
+  // is issued only after Flash calls the current one EXPIRED, but a payment already in flight can still
+  // settle just after that. So for OTHER_CHECK_WINDOW_MS after an invoice's expiry it is still asked about,
+  // at most every OTHER_CHECK_MS:
+  // - paid while the order is unpaid: the order is paid (by that invoice);
+  // - paid when the order is already paid by another invoice: a second payment. It is written on the order,
+  //   logged and mailed to the owner once, so it can be refunded. It is never silent.
+  // The same goes for the order's last invoice once Flash has called it EXPIRED and nothing replaced it
+  // (the buyer left, or the time to pay ran out): it is asked about for the same window.
+  // Asked every OTHER_CHECK_MS for the first two minutes after the expiry, when a payment in flight would
+  // settle, then once a minute. The calls for one order go out together, so the order's lock is held for
+  // about one Flash call however many invoices it has.
+  const OTHER_CHECK_MS = 20_000;
+  const OTHER_CHECK_SLOW_MS = 60_000;
+  const OTHER_CHECK_FAST_FOR_MS = 2 * 60_000;
+  const OTHER_CHECK_WINDOW_MS = 10 * 60_000;
+  function otherInvoicesDue(o, now = Date.now()) {
+    const all = [...(o.pastInvoices || [])];
+    if (o.paidAt && o.paidInvoice && o.invoice.paymentRequest !== o.paidInvoice) all.push(o.invoice);
+    if (!o.paidAt && o.status === 'expired' && o.invoice.expiredBy === 'flash') all.push(o.invoice);
+    return all.filter((p) => {
+      if (p.paymentRequest === o.paidInvoice || p.paidSeenAt) return false;
+      const age = now - Date.parse(p.expiresAt);
+      if (age >= OTHER_CHECK_WINDOW_MS) return false;
+      const every = age < OTHER_CHECK_FAST_FOR_MS ? OTHER_CHECK_MS : OTHER_CHECK_SLOW_MS;
+      return now - (p.checkedAt ? Date.parse(p.checkedAt) : 0) >= every;
+    });
+  }
+  async function checkOtherInvoices(o) {
+    const due = otherInvoicesDue(o);
+    const answers = await Promise.all(due.map(async (p) => {
+      p.checkedAt = new Date().toISOString();
+      try {
+        return await flash.paymentStatus(p.paymentRequest);
+      } catch (e) {
+        log('flash status failed', { id: o.id, error: e.message });
+        return null;
+      }
+    }));
+    for (const [i, p] of due.entries()) {
+      if (answers[i] !== 'PAID') continue;
+      p.paidSeenAt = new Date().toISOString();
+      if (!o.paidAt) {
+        await markPaid(o, 'flash, an earlier invoice of this order', p.paymentRequest);
+        log('payment on an earlier invoice recorded', { id: o.id });
+      } else {
+        o.notes.push(`${p.paidSeenAt} SECOND PAYMENT on this order (payment hash ${p.paymentHash}). Refund it.`);
+        log('second payment on one order', { id: o.id, paymentHash: p.paymentHash });
+        try {
+          await mailer.send({
+            to: cfg.mail.to,
+            subject: `${cfg.mode === 'test' ? '[TEST] ' : ''}eCash Card order ${o.id} was paid twice: refund one payment`,
+            text: [`Order ${o.id} was already paid when a second invoice of the same order was also paid.`, '',
+              `Amount: ${formatUsd(o.totals.totalCents)}`, `Second payment hash: ${p.paymentHash}`, `Buyer email: ${o.buyer.email}`, '',
+              `Order: ${cfg.publicBaseUrl}/cards/admin/#/o/${o.id}`].join('\n'),
+          });
+        } catch (e) {
+          o.notes.push(`${new Date().toISOString()} second-payment email failed: ${e.message}`);
+        }
+      }
+    }
+  }
+  function otherCheckDue(o) { return o.mode === cfg.mode && otherInvoicesDue(o).length > 0; }
+
   async function refreshPayment(id, { force = false } = {}) {
     return store.update(id, async (o) => {
       if (o.mode !== cfg.mode) return false;
       const late = lateCheckDue(o);
-      if (o.status !== 'awaiting_payment' && !late) return false;
+      if (o.status !== 'awaiting_payment' && !late) {
+        if (!otherInvoicesDue(o).length) return false;
+        await checkOtherInvoices(o);
+        return;
+      }
+      // Save when an earlier invoice was asked about, even if the current one is not due yet.
+      const askedOthers = otherInvoicesDue(o).length > 0;
+      await checkOtherInvoices(o);
+      if (o.paidAt) return;
       const last = o.invoice.checkedAt ? Date.parse(o.invoice.checkedAt) : 0;
-      if (!force && Date.now() - last < (late ? LATE_CHECK_MS : 2000)) return false;
+      if (!force && Date.now() - last < (late ? LATE_CHECK_MS : 2000)) return askedOthers ? undefined : false;
       o.invoice.checkedAt = new Date().toISOString();
       let status;
       try {
@@ -330,10 +421,50 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       } else if (status === 'EXPIRED') {
         o.status = 'expired';
         o.invoice.expiredBy = 'flash';
-      } else if (!late && Date.now() > Date.parse(o.invoice.expiresAt) + 5 * 60_000) {
+      } else if (!late && Date.now() > Date.parse(o.payUntil || o.invoice.expiresAt) + 5 * 60_000) {
         o.status = 'expired';
         o.invoice.expiredBy = 'clock';
       }
+    });
+  }
+
+  // A fresh invoice for the same order, same total, while the order can still be paid (payUntil). Asked for
+  // by the buyer's page when the invoice on screen has run out. Under the order's lock, so two tabs or a
+  // reload get the same answer. Nothing new is issued unless Flash itself calls the current invoice EXPIRED:
+  // - PAID: the order is marked paid;
+  // - PENDING (or Flash cannot be reached): the current invoice stays, so there are never two open at once;
+  // - EXPIRED: the replaced invoice is kept in pastInvoices and still asked about for a while (above).
+  // The count is capped, so an order cannot be used to mint invoices without end.
+  const maxRenewals = Math.ceil((cfg.invoiceExpiryMin * 60) / 45) + 2;
+  function renewable(o, now = Date.now()) {
+    return !o.paidAt && o.mode === cfg.mode && (o.status === 'awaiting_payment' || o.status === 'expired')
+      && Boolean(o.payUntil) && now < Date.parse(o.payUntil) && (o.pastInvoices || []).length < maxRenewals;
+  }
+  async function renewInvoice(id) {
+    return store.update(id, async (o) => {
+      if (!renewable(o)) return false;
+      let status;
+      try {
+        status = await flash.paymentStatus(o.invoice.paymentRequest);
+      } catch (e) {
+        log('flash status failed', { id, error: e.message });
+        return false;
+      }
+      o.invoice.checkedAt = new Date().toISOString();
+      if (status === 'PAID') { await markPaid(o, 'flash'); return; }
+      await checkOtherInvoices(o);
+      if (o.paidAt || status !== 'EXPIRED') return;
+      const now = new Date();
+      const payUntil = new Date(o.payUntil);
+      const invoice = await flash.createInvoice({
+        amountCents: o.totals.totalCents,
+        memo: `eCash Card order ${o.id}: ${o.cards} cards`,
+        expiresInMin: Math.max(1, Math.ceil((payUntil.getTime() - now.getTime()) / 60_000)),
+      });
+      o.pastInvoices = [...(o.pastInvoices || []), { ...o.invoice, replacedAt: now.toISOString() }];
+      o.invoice = invoiceRecord(invoice, now, payUntil);
+      o.status = 'awaiting_payment';
+      log('invoice renewed', { id, n: o.pastInvoices.length });
     });
   }
 
@@ -546,6 +677,11 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
       delivery: { service: o.rate.service, days: o.rate.days },
       payment: {
         status: o.paidAt ? 'paid' : o.status === 'expired' ? 'expired' : 'pending',
+        // renewable: the invoice ran out but the order can still be paid; the page asks for a fresh invoice.
+        renewable: o.status === 'expired' && o.invoice.expiredBy === 'flash' && renewable(o),
+        payUntil: o.payUntil || o.invoice.expiresAt,
+        // The service's clock, so the page counts down from these times and not from the phone's own clock.
+        now: new Date().toISOString(),
         paidAt: o.paidAt,
         satoshis: o.invoice.satoshis,
         expiresAt: o.invoice.expiresAt,
@@ -565,12 +701,12 @@ export function createOrders({ cfg, store, shippo, flash, mailer, log = () => {}
     sweeping = true;
     try {
       for (const o of store.list()) {
-        if (o.mode === cfg.mode && (o.status === 'awaiting_payment' || lateCheckDue(o))) await refreshPayment(o.id);
+        if (o.mode === cfg.mode && (o.status === 'awaiting_payment' || lateCheckDue(o) || otherCheckDue(o))) await refreshPayment(o.id);
       }
     } finally {
       sweeping = false;
     }
   }
 
-  return { quote, checkAddress, createOrder, refreshPayment, simulatePaid, label, droppedOff, resendEmail, refreshTracking, testTrack, onTrackWebhook, publicView, adminRow, adminView, sweep, _quotes: quotes };
+  return { quote, checkAddress, createOrder, refreshPayment, renewInvoice, simulatePaid, label, droppedOff, resendEmail, refreshTracking, testTrack, onTrackWebhook, publicView, adminRow, adminView, sweep, _quotes: quotes };
 }
