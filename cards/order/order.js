@@ -75,7 +75,7 @@
     }
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
-    var rows = (o.organisation ? [['For', o.organisation]] : []).concat([['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]]);
+    var rows = (o.organisation ? [['For', o.organisation]] : []).concat([['Cards', String(o.cards) + (o.design && typeof o.design.name === 'string' && o.design.name ? ' · ' + o.design.name.slice(0, 60) : '')], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]]);
     if (o.shipment) rows.push(['Tracking number', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');

@@ -24,6 +24,10 @@
   var embedPayTimer = null, embedLeft = false;
   var renewing = false, renewedAt = 0, payQueued = 0, zeroPolled = false; // payQueued: when Pay was pressed, 0 when not waiting
   var doneAdded = false;
+  var design = '';        // the chosen card design id, when /config lists designs
+  var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
+  var pendingPay = false; // the address check is answering a Pay press, not the address sheet
+  var guessCountry = '';  // from the app (phone region), else the browser's language
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -81,6 +85,35 @@
     var v = cardsInput.value.trim();
     return /^\d+$/.test(v) ? Number(v) : NaN;
   }
+  /* ---------- card designs: served by /config, so a new design needs no app release ---------- */
+  var DESIGN_ID = /^[a-z0-9-]{1,40}$/;
+  var ASSET = /^\/assets\/[A-Za-z0-9_./-]{1,200}\.(?:jpe?g|png|webp)$/;
+  function okDesign(d) {
+    return d && typeof d === 'object' && typeof d.id === 'string' && DESIGN_ID.test(d.id) && typeof d.name === 'string' && d.name.length <= 60 &&
+      typeof d.image === 'string' && ASSET.test(d.image) && d.image.indexOf('..') === -1 &&
+      (d.imageWebp == null || (typeof d.imageWebp === 'string' && ASSET.test(d.imageWebp) && d.imageWebp.indexOf('..') === -1)) &&
+      typeof d.priceCents === 'number' && d.priceCents > 0 && d.available !== false;
+  }
+  function designs() { return cfg && Array.isArray(cfg.designs) ? cfg.designs.filter(okDesign) : []; }
+  function curDesign() { var ds = designs(); return ds.filter(function (d) { return d.id === design; })[0] || null; }
+  function unitCents() { var d = curDesign(); return d ? d.priceCents : cfg ? cfg.cardPriceCents : 0; }
+  function chooseDesign(id) {
+    var ds = designs();
+    var d = ds.filter(function (x) { return x.id === id; })[0] || ds.filter(function (x) { return x.id === cfg.defaultDesign; })[0] || ds[0];
+    if (!d) return;
+    var changed = d.id !== design;
+    design = d.id;
+    syncEach();
+    if (window.fcSheet) window.fcSheet.showDesign(d);
+    if (changed) scheduleQuote(0);
+  }
+  function syncEach() {
+    if (!cfg) return;
+    var el = $('fc-each');
+    el.textContent = money(unitCents()) + ' each';
+    if (cfg.priceIsPlaceholder && cfg.mode === 'test') { var t = document.createElement('span'); t.className = 'fc-tag'; t.textContent = 'Placeholder price'; el.appendChild(t); }
+  }
+
   function syncCounter() {
     var n = cardsValue();
     var max = cfg ? cfg.maxCards : 200, min = cfg ? cfg.minCards : 1;
@@ -407,7 +440,7 @@
     ['fc-street1', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) { if ($(id).getAttribute('aria-invalid') === 'true') setErr(id, ''); });
     addressOk = ''; scheduleQuote(0);
     // On to the town step, so the buyer sees what was filled in and can correct it.
-    if (window.fcSteps) $('fc-next').click(); else $('fc-city').focus();
+    if (window.fcSheet) window.fcSheet.afterPick(); else $('fc-city').focus();
   }
   stInput.addEventListener('input', function () { clearTimeout(sugTimer); sugTimer = setTimeout(sugFetch, 300); });
   stInput.addEventListener('keydown', function (e) {
@@ -467,17 +500,9 @@
         $('fc-sg-use').hidden = true; $('fc-sg-edit').hidden = false;
         $('fc-sg-keep').textContent = 'Use it anyway';
       }
-      // Bring the address step forward, scroll its pane to the box, say it aloud and move focus there.
+      // Open the address sheet and bring the box, buttons and all, into view.
       reveal(box);
-      var pane = box.closest('.fc-pane');
-      if (document.body.classList.contains('fc-nosteps')) box.scrollIntoView({ block: 'center' });
-      // Scroll the pane so the end of the box, where its buttons are, is in view above the dock.
-      // Once more when the step has slid in and the pane has its final height.
-      else if (pane) {
-        var toEnd = function () { if (!box.hidden) pane.scrollTop += box.getBoundingClientRect().bottom - pane.getBoundingClientRect().bottom + 12; };
-        toEnd();
-        setTimeout(toEnd, 450);
-      }
+      setTimeout(function () { if (!box.hidden) box.scrollIntoView({ block: 'end' }); }, 60);
       $('fc-sg-live').textContent = $('fc-sg-title').textContent + ' ' + $('fc-sg-text').textContent;
       box.focus({ preventScroll: true });
       return false;
@@ -492,26 +517,45 @@
     finally { resubmitting = false; }
   }
   // A field on a step that is not on screen is inert: its step comes forward before it takes focus.
-  function reveal(el) { if (el && window.fcSteps) window.fcSteps.reveal(el); }
+  function reveal(el) { if (el && window.fcSheet) window.fcSheet.reveal(el); }
   function focusOn(el) { reveal(el); if (el) el.focus(); }
   $('fc-sg-use').addEventListener('click', function () {
     fillAddress($('fc-suggest')._suggestion);
     hideSuggest();
     addressOk = addressKey();
     quote = null; quoteKey = '';
-    resubmit();
+    afterCheck();
   });
   $('fc-sg-keep').addEventListener('click', function () {
     hideSuggest();
     addressOk = addressKey();
-    resubmit();
+    afterCheck();
   });
+  // The buyer answered the address check: go on with Pay if Pay asked, else close the address sheet.
+  function afterCheck() {
+    if (pendingPay) { pendingPay = false; resubmit(); return; }
+    if (window.fcSheet) { scheduleQuote(0); window.fcSheet.close(); }
+  }
+  // The address sheet's "Use this address": check the fields, price it, ask the carrier once.
+  // Resolves true when the sheet can close.
+  function confirmAddress() {
+    var ae = checkAddress();
+    ['fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) { setErr(id, ae[id] || ''); });
+    var keys = Object.keys(ae);
+    if (keys.length) { var el = $(keys[0]); if (el) el.focus(); return Promise.resolve(false); }
+    pendingPay = false;
+    return freshQuote().then(function (q) {
+      if (!q || !q.complete) return true;
+      return checkWithShippo(q.quoteId);
+    }, function () { return true; });
+  }
   $('fc-sg-edit').addEventListener('click', function () { hideSuggest(); focusOn($('fc-street1')); });
 
   /* ---------- live quote ---------- */
   function quoteBody() {
     return {
       cards: cardsValue(),
+      design: curDesign() ? design : undefined,
       address: { country: country, name: val('fc-name'), street1: val('fc-street1'), street2: val('fc-street2'), city: $('fc-city-wrap').hidden ? '' : val('fc-city'), state: stateValue(), zip: $('fc-zip-wrap').hidden ? '' : val('fc-zip') }
     };
   }
@@ -581,11 +625,11 @@
     box.querySelectorAll('label').forEach(function (l) { l.remove(); });
     notice.hidden = true;
     if (error) { wait.textContent = error; wait.hidden = false; box.hidden = true; return; }
-    if (!country) { wait.textContent = 'Choose a country to see shipping options.'; wait.hidden = false; box.hidden = true; return; }
+    if (!country) { wait.textContent = 'After your address'; wait.hidden = false; box.hidden = true; return; }
     if (!quote) { wait.hidden = false; box.hidden = true; return; }
     if (!quote.complete) {
       var est = quote.rates[0];
-      wait.textContent = est ? 'Add your address to see shipping options. Standard shipping to ' + nameOf(country) + ' is ' + money(est.shippingCents) + '.' : 'Add your address to see shipping options.';
+      wait.textContent = est ? 'From ' + money(est.shippingCents) + ', after your address' : 'After your address';
       wait.hidden = false; box.hidden = true; return;
     }
     if (!quote.rates.length) { wait.textContent = quote.notice || 'We cannot price shipping there right now.'; wait.hidden = false; box.hidden = true; return; }
@@ -596,7 +640,7 @@
       input.setAttribute('data-service', r.service);
       input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
       var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = oneName(r.service);
-      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = r.days ? 'Estimated delivery: ' + deliveryWords(r.days) : 'No estimate';
+      var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = r.days ? deliveryWords(r.days) : 'No estimate';
       if (quote.rates.length > 1) { var tag = document.createElement('em'); tag.className = 'fc-r-tag'; tag.textContent = i === 0 ? 'Cheapest' : 'Fastest'; name.appendChild(tag); }
       var price = document.createElement('span'); price.className = 'fc-r-price'; price.textContent = money(r.shippingCents);
       label.appendChild(input); label.appendChild(name); label.appendChild(price); label.appendChild(days);
@@ -607,30 +651,40 @@
   function renderSummary() {
     var n = cardsValue();
     var ok = !checkCards() && cfg;
-    $('fc-v-cards').textContent = ok ? money(n * cfg.cardPriceCents) : '–';
+    var cardsCents = ok ? n * unitCents() : null;
+    $('fc-v-cards').textContent = cardsCents == null ? '–' : money(cardsCents);
     var r = selectedRate();
     var estimate = quote && !quote.complete ? quote.rates[0] : null;
-    var shipLabel = 'Choose a country';
-    var shipCents = null, total = null, totalSats = null, approx = false;
-    if (r && quote.complete) {
-      shipLabel = oneName(r.service) + (r.days ? ' · ' + r.days : '');
-      shipCents = r.shippingCents; total = r.totalCents; totalSats = r.totalSats;
-    } else if (estimate) {
-      shipLabel = 'Standard, before your address'; shipCents = estimate.shippingCents; total = estimate.totalCents; totalSats = estimate.totalSats; approx = true;
-    } else if (country) {
-      shipLabel = 'Add your address';
-    }
-    if (!ok) { total = null; totalSats = null; }
+    var complete = Boolean(ok && r && quote && quote.complete);
+    var shipLabel = 'After your address';
+    var shipCents = null;
+    if (complete) { shipLabel = oneName(r.service) + (r.days ? ' · ' + deliveryWords(r.days) : ''); shipCents = r.shippingCents; }
+    else if (estimate) shipLabel = 'From ' + money(estimate.shippingCents) + ', after your address';
     $('fc-l-ship').textContent = shipLabel;
     $('fc-v-ship').textContent = shipCents == null ? '–' : money(shipCents);
-    $('fc-v-total').textContent = total == null ? '–' : (approx ? 'about ' : '') + money(total);
-    $('fc-v-sats').textContent = totalSats ? '≈ ' + sats(totalSats) : '';
+    // The dock shows a total only once it is the real one; before that, the cards alone.
+    $('fc-dock-lbl').textContent = complete ? 'Total' : 'Cards';
+    $('fc-v-total').textContent = complete ? money(r.totalCents) : cardsCents == null ? '–' : money(cardsCents);
+    $('fc-v-sats').textContent = complete && r.totalSats ? '≈ ' + sats(r.totalSats) : '';
+    $('fc-lines').hidden = !complete; // the breakdown shows once it is the real price
+    syncPay();
+    if (window.fcSheet) window.fcSheet.sync();
+  }
+  function addressReady() { return Boolean(country) && !Object.keys(checkAddress()).length; }
+  function payLabel() {
+    if (!addressReady()) return window.fcSheet ? 'Add address' : 'Pay';
+    var r = selectedRate();
+    return quote && quote.complete && r ? 'Pay ' + money(r.totalCents) : 'Pay';
+  }
+  function syncPay() {
+    var b = $('fc-pay');
+    if (b && b.getAttribute('aria-busy') !== 'true') $('fc-pay-t').textContent = payLabel();
   }
 
   /* ---------- pay ---------- */
   var payBtn = $('fc-pay');
   function busy(on) {
-    document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); b.querySelector('span').textContent = on ? 'Making your invoice' : 'Pay with Lightning'; });
+    document.querySelectorAll('.fc-pay').forEach(function (b) { b.setAttribute('aria-busy', String(on)); b.setAttribute('aria-busy', String(on)); $('fc-pay-t').textContent = on ? 'One moment' : payLabel(); });
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -642,6 +696,12 @@
     var ye = checkYou(); Object.keys(ye).forEach(function (k) { errs[k] = ye[k]; });
     ['fc-cards', 'fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-state', 'fc-zip', 'fc-org', 'fc-email'].forEach(function (id) { setErr(id, errs[id] || ''); });
     var keys = Object.keys(errs);
+    // No address yet: the button says "Add address", so it opens the address sheet, no error message.
+    if (window.fcSheet && Object.keys(ae).length && !val('fc-street1')) {
+      ['fc-country', 'fc-name', 'fc-street1', 'fc-city', 'fc-state', 'fc-zip'].forEach(function (id) { setErr(id, ''); });
+      window.fcSheet.openAddress();
+      return;
+    }
     if (keys.length) {
       alertMsg(keys.length === 1 ? 'One field needs a fix.' : keys.length + ' fields need a fix.');
       focusOn($(keys[0]));
@@ -654,8 +714,10 @@
     var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
     freshQuote().then(function (q) {
       if (!q || !q.complete || !q.rates.length) return { q: q };
+      pendingPay = true;
       return checkWithShippo(q.quoteId).then(function (go) {
         if (!go) { lastSeenTotal = seen; busy(false); return null; }
+        pendingPay = false;
         return { q: q };
       });
     }).then(function (w) {
@@ -680,7 +742,7 @@
       body.quoteId = q.quoteId; body.rateId = rateId;
       return api('POST', '/orders', body).then(function (o) {
         busy(false);
-        if (o._status === 201) { showInvoice(o); return; }
+        if (o._status === 201) { autoPay = embedOn(); showInvoice(o); return; }
         if (o._status === 409) {
           alertMsg('Your shipping price changed. Check the new total, then press Pay again.');
           quote = null; runQuote(); $('fc-alert').focus(); return;
@@ -699,7 +761,7 @@
   });
 
   function embedOn() { return Boolean(window.fcEmbed && window.fcEmbed.on); }
-  function currentStep() { return window.fcSteps && typeof window.fcSteps.step === 'function' ? window.fcSteps.step() : 0; }
+  function currentStep() { return window.fcSheet && window.fcSheet.isOpen() ? 1 : 0; }
   function postNav() {
     if (!embedOn()) return;
     fcEmbed.post({ type: 'nav', canGoBack: view === 'invoice' || view === 'expired' || (view === 'form' && currentStep() > 0) });
@@ -716,7 +778,6 @@
     if (which === 'paid' && tl && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { tl.classList.remove('fc-celebrate'); void tl.offsetWidth; tl.classList.add('fc-celebrate'); }
     ['invoice', 'paid', 'expired'].forEach(function (k) { $('fc-' + k).hidden = k !== which; });
     if (which !== 'form') $('fc-' + which).focus({ preventScroll: true });
-    else $('fc-step-title').focus({ preventScroll: true });
     if (embedOn()) postNav();
   }
   // Open wallet: try the Flash app first. It registers flash:// and opens flash://<invoice> on its send screen
@@ -848,7 +909,7 @@
     if (embedOn()) {
       postOrder('order', o.id);
       ow.textContent = 'Pay';
-      $('fc-inv-lede').textContent = 'Pay here in Flash, or scan with any other Lightning wallet.';
+      $('fc-inv-lede').textContent = 'Confirm the payment in Flash, or scan with any other Lightning wallet.';
     }
     try {
       var qr = window.qrcode(0, 'M'); qr.addData(pr.toUpperCase(), 'Alphanumeric'); qr.make();
@@ -865,6 +926,10 @@
       var fresh = Date.now() - payQueued < 20000;
       payQueued = 0;
       if (fresh) ow.click();
+    } else if (autoPay && embedOn() && walletInvoice) {
+      // A new order in the app: straight to the app's own confirm screen, no stop on the invoice.
+      autoPay = false;
+      ow.click();
     }
   }
   // The countdown follows the invoice itself. While the order outlives it, the line says so: the invoice
@@ -911,7 +976,7 @@
       }
     }
     var meta = $('fc-paid-meta'); meta.innerHTML = '';
-    [['Order', o.id.toUpperCase()], ['Cards', String(o.cards)], ['Paid', money(o.totals.totalCents)], ['Ship to', o.destination.city + ', ' + o.destination.countryName]].forEach(function (p) {
+    [['Order', o.id.toUpperCase()], ['Cards', String(o.cards) + (o.design && typeof o.design.name === 'string' && o.design.name ? ' · ' + o.design.name.slice(0, 60) : '')], ['Paid', money(o.totals.totalCents)], ['Ship to', o.destination.city + ', ' + o.destination.countryName]].forEach(function (p) {
       var d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = p[0]; dd.textContent = p[1]; d.appendChild(dt); d.appendChild(dd); meta.appendChild(d);
     });
@@ -940,18 +1005,35 @@
   $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
-  /* ---------- if steps.js does not run: one long form, every field and Pay in view ---------- */
+  /* ---------- if sheet.js does not run: the address fields show in the page, every field and Pay in view ---------- */
   function longForm() {
-    if (document.body.classList.contains('fc-stepped')) return;
-    document.body.classList.add('fc-nosteps');
-    $('fc-next').hidden = true;
-    payBtn.hidden = false;
+    if (document.body.classList.contains('fc-sheeted')) return;
+    document.body.classList.add('fc-nosheet');
+    $('fc-addr').hidden = false;
   }
   window.fcLongForm = longForm;
   window.addEventListener('load', longForm);
 
+  /* ---------- prefill from the app: the account's email and the phone's region, only into empty fields ---------- */
+  function regionGuess() {
+    var langs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+    for (var i = 0; i < langs.length; i++) { var m = /[-_]([A-Za-z]{2})$/.exec(String(langs[i] || '')); if (m) return m[1].toUpperCase(); }
+    return '';
+  }
+  function pickGuess() {
+    if (country || !cfg) return;
+    var code = guessCountry || regionGuess();
+    if (allowed[code]) chooseCountry(code);
+  }
+  function applyPrefill(d) {
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.email === 'string' && d.email.length <= 160 && EMAIL_RE.test(d.email) && !val('fc-email')) $('fc-email').value = d.email;
+    if (typeof d.country === 'string' && /^[A-Z]{2}$/.test(d.country)) { guessCountry = d.country; pickGuess(); }
+    syncPay();
+  }
+
   /* ---------- for steps.js: per-step checks on Next, the count on the card ---------- */
-  window.fcCheckout = { checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
+  window.fcCheckout = { confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
 
   /* ---------- start ---------- */
   syncCounter();
@@ -961,10 +1043,12 @@
       if (view === 'invoice') { backToForm(); return; }
       if (view === 'expired') { show('form'); return; }
       if (view === 'paid') { fcEmbed.post({ type: 'close' }); return; }
-      if (currentStep() > 0) { $('fc-prev').click(); return; }
+      if (currentStep() > 0) { window.fcSheet.close(); return; }
       fcEmbed.post({ type: 'close' });
     };
     fcEmbed.onPoll = poll;
+    fcEmbed.onPrefill = applyPrefill;
+    if (fcEmbed.prefillData) applyPrefill(fcEmbed.prefillData);
     postNav();
   }
   var dataLoad = fetch('/cards/address-data.json?v=a2').then(function (r) { return r.json(); }).then(function (d) { addressData = d.countries; if (country) applyRules(false); }, function () {});
@@ -975,9 +1059,9 @@
     allCodes = c.countries.map(function (r) { return r.code; }).sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)); });
     popular = c.popular.filter(function (p) { return allowed[p]; });
     cardsInput.max = String(c.maxCards); cardsInput.min = String(c.minCards);
-    $('fc-each').innerHTML = '';
-    $('fc-each').appendChild(document.createTextNode(money(c.cardPriceCents) + ' per card. Up to ' + c.maxCards + ' cards per order.'));
-    if (c.priceIsPlaceholder) { var t = document.createElement('span'); t.className = 'fc-tag'; t.textContent = 'Placeholder price'; $('fc-each').appendChild(t); }
+    chooseDesign(c.defaultDesign);
+    syncEach();
+    pickGuess();
     $('fc-testbar').hidden = c.mode !== 'test';
     $('fc-testbar-price').hidden = !c.priceIsPlaceholder;
     syncCounter();
