@@ -368,6 +368,8 @@ async function main() {
     copy: getComputedStyle(document.getElementById('fc-copy')).display !== 'none',
     help: (document.getElementById('fc-embed-help') || {}).textContent || '',
   }));
+  const order0 = await page.evaluate(() => { const a = document.getElementById('fc-open-wallet').getBoundingClientRect(), q = document.getElementById('fc-qr').getBoundingClientRect(); return a.bottom <= q.top; });
+  check('Pixel 5: in the app, Pay and Copy come before the QR', order0);
   const emb0 = await embView();
   check('embed: QR and Copy show beside Pay on the invoice in the app', emb0.qr && emb0.copy && !emb0.help, JSON.stringify(emb0));
   const embTook = await page.evaluate(async () => {
@@ -516,6 +518,7 @@ async function main() {
   await until(async () => (await sg.locator('#fc-rates .fc-rate').count()) >= 1);
   await pay(sg);
   const sgShown = await until(async () => (await sg.locator('#fc-suggest').isVisible()) ? await sg.locator('#fc-sg-theirs').innerText() : null);
+  check('Pixel 6: with the address question showing, the sheet\'s own "Use this address" steps aside', await sg.locator('#fc-addr-done').isHidden());
   check('address check suggests a correction', Boolean(sgShown) && sgShown.includes('San Francisco') && sgShown.includes('215 Clayton St'), sgShown || 'none');
   await shot(sg, 'addr-suggest-390');
   await tap(sg, '#fc-sg-use');
@@ -883,7 +886,7 @@ async function main() {
       await e6.route('**/api/cards/orders', async (route) => { if (route.request().method() === 'POST') await wait(1200); await route.fallback(); });
       await pay(e6);
       if (backOut) { await wait(300); await e6.evaluate(() => window.fcEmbed.back()); }
-      await until(async () => sent.some((m) => JSON.parse(m).type === 'order'), 8000);
+      await until(async () => sent.some((m) => JSON.parse(m).type === 'order') && (!backOut || sent.some((m) => JSON.parse(m).type === 'close')), 8000);
       await wait(500);
       const types = sent.map((m) => JSON.parse(m).type);
       await e6.context().close();
@@ -893,8 +896,27 @@ async function main() {
     check('review 6: in the app, a new order\'s invoice goes to the app by itself', stayed.includes('pay'), stayed.join(','));
     const left = await run(true);
     check('review 6: after Back during Pay, the invoice is not handed to the app', left.includes('close') && !left.includes('pay'), left.join(','));
+    check('Pixel 1: Back during Pay still hands the new order to the app before closing (My card orders)', left.includes('order') && left.lastIndexOf('close') > left.indexOf('order'), left.join(','));
   }
 
+  {
+    // Pixel 2: an unpaid order opened again (status page, My card orders) can still be paid
+    const addr = { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' };
+    const q = (await j('POST', `${API}/quote`, { cards: 2, address: addr }, { 'x-forwarded-for': '10.9.0.7' })).body;
+    const o = (await j('POST', `${API}/orders`, { cards: 2, organisation: '', email: 'ana@example.com', address: addr, quoteId: q.quoteId, rateId: q.rates[0].id }, { 'x-forwarded-for': '10.9.0.7' })).body;
+    const rp = await newPage(390, '10.9.0.7');
+    await rp.goto(`${WEB}/cards/order/?id=${o.id}`, { waitUntil: 'networkidle' });
+    check('Pixel 2: the status page of an unpaid order offers Pay now', (await rp.locator('#fc-s-title').innerText()) === 'Waiting for payment' && (await rp.locator('#fc-s-pay').isVisible()));
+    await rp.click('#fc-s-pay');
+    const back = await until(async () => (await rp.locator('#fc-invoice').isVisible()) ? await rp.locator('#fc-inv-order').innerText() : null, 10000);
+    check('Pixel 2: Pay now opens that order\'s invoice, QR and Copy', back === `Order ${o.id.toUpperCase()}` && (await rp.locator('#fc-qr svg').count()) === 1 && (await rp.locator('#fc-copy').isVisible()), back || 'no invoice');
+    const pr3 = (await rp.getAttribute('#fc-open-wallet', 'href')).replace(/^(flash:\/\/|lightning:)/, '');
+    if (REAL_FLASH) await admin('POST', `/orders/${o.id}/simulate-paid`); else await j('POST', `http://127.0.0.1:${P.flash}/__mock/pay`, { paymentRequest: pr3 });
+    check('Pixel 2: paying it there shows Paid', Boolean(await until(async () => rp.locator('#fc-paid').isVisible(), 12000)));
+    await rp.goto(`${WEB}/cards/order/?id=${o.id}`, { waitUntil: 'networkidle' });
+    check('Pixel 2: once paid, the status page no longer offers Pay now', (await rp.locator('#fc-s-pay').isHidden()) && (await rp.locator('#fc-s-title').innerText()) === 'Order placed');
+    await rp.context().close();
+  }
   expectStatus = null;
   // Third-party hosts the site chrome loads (jQuery, GSAP, price feeds) can be unreachable where this runs;
   // a failed load there, and the site chrome's own error when jQuery is missing, are not the checkout's.

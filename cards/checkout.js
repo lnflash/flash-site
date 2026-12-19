@@ -27,7 +27,8 @@
   var design = '';        // the chosen card design id, when /config lists designs
   var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
   var pendingPay = false; // the address check is answering a Pay press, not the address sheet
-  var leaveSeq = 0;       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
+  var leaveSeq = 0;
+  var closeAfterPay = false; // in the app: Back came while Pay was in flight; close once the order is known       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
   var guessCountry = '';  // from the app (phone region); on the public site, the browser's language
   var countryGuessed = false; // the country on screen is a guess the buyer has not changed
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -526,11 +527,12 @@
       reveal(box);
       setTimeout(function () { if (!box.hidden) box.scrollIntoView({ block: 'end' }); }, 60);
       $('fc-sg-live').textContent = $('fc-sg-title').textContent + ' ' + $('fc-sg-text').textContent;
+      $('fc-addr-done').hidden = true; // the question has its own "Use this address"; one button, not two
       box.focus({ preventScroll: true });
       return false;
     }, function () { addressOk = addressKey(); return true; });
   }
-  function hideSuggest() { $('fc-suggest').hidden = true; $('fc-sg-live').textContent = ''; }
+  function hideSuggest() { $('fc-suggest').hidden = true; $('fc-sg-live').textContent = ''; $('fc-addr-done').hidden = false; }
   // The address check answers on the address step. The flag tells steps.js this submit is Pay, not Next.
   var resubmitting = false;
   function resubmit() {
@@ -777,7 +779,10 @@
         busy(false);
         // In the app the new invoice goes to the app by itself, but only while the buyer is still here:
         // not after Back, close or the page leaving the front since the Pay press.
-        if (o._status === 201) { autoPay = embedOn() && !document.hidden && pressSeq === leaveSeq; showInvoice(o); return; }
+        if (o._status === 201) {
+          if (closeAfterPay) { closeAfterPay = false; autoPay = false; showInvoice(o); fcEmbed.post({ type: 'close' }); return; }
+          autoPay = embedOn() && !document.hidden && pressSeq === leaveSeq; showInvoice(o); return;
+        }
         if (o._status === 409) {
           // Until the new price is on screen, the next Pay compares against the total the buyer last saw.
           var sr = selectedRate();
@@ -798,8 +803,11 @@
         alertMsg(o.error || 'Something went wrong. Try again, or email card@getflash.io.');
         focusOn($(first) || $('fc-alert'));
       });
+    }).then(function () {
+      if (closeAfterPay && view === 'form') { closeAfterPay = false; if (embedOn()) fcEmbed.post({ type: 'close' }); }
     }).catch(function () {
       busy(false);
+      if (closeAfterPay) { closeAfterPay = false; if (embedOn()) fcEmbed.post({ type: 'close' }); return; }
       alertMsg('We could not reach the checkout. Check your connection and try again.');
       $('fc-alert').focus();
     });
@@ -1093,6 +1101,19 @@
   function sheetClosed() { pendingPay = false; hideSuggest(); }
   window.fcCheckout = { sheetClosed: sheetClosed, confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
 
+  /* ---------- an unpaid order opened again (status page, My card orders): /cards/?order=<id> ---------- */
+  function resumeOrder() {
+    var id = new URLSearchParams(location.search).get('order') || '';
+    if (!ORDER_ID.test(id)) return;
+    api('GET', '/orders/' + encodeURIComponent(id)).then(function (o) {
+      if (o._status !== 200 || o.id !== id || view !== 'form' || order) return;
+      if (o.payment.status === 'paid') { showPaid(o); return; }
+      if (o.payment.status === 'pending' && o.payment.paymentRequest) { showInvoice(o); return; }
+      if (o.payment.renewable) { order = o; sync(o); renew(); return; }
+      order = o; show('expired');
+    }, function () {});
+  }
+
   /* ---------- a page left open across a deploy ---------- */
   // The app keeps this page alive in the background, so a buyer can come back to an old copy after a deploy.
   // When the page comes back to the front after a while, and nobody is in the middle of an order, it asks for
@@ -1127,6 +1148,9 @@
     window.fcOnStep = postNav;
     fcEmbed.onBack = function () {
       leaveSeq++;
+      // Pay is in flight: the order may already exist. Answer at once (so the app does not leave on its own),
+      // let the order finish, hand its id to the app so it lands in My card orders, then close.
+      if (view === 'form' && payBtn.getAttribute('aria-busy') === 'true') { closeAfterPay = true; postNav(); return; }
       if (view === 'invoice') { backToForm(); return; }
       if (view === 'expired') { show('form'); return; }
       if (view === 'paid') { fcEmbed.post({ type: 'close' }); return; }
@@ -1156,6 +1180,7 @@
     $('fc-testbar-price').hidden = !c.priceIsPlaceholder;
     syncCounter();
     renderSummary();
+    resumeOrder();
   }).catch(function () {
     alertMsg('Checkout is offline right now. Email card@getflash.io to order.');
     payBtn.disabled = true;

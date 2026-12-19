@@ -831,3 +831,11 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 .fc-app #fc-paid .fc-meta dt { white-space: nowrap; flex: none; }
 .fc-app #fc-paid .fc-meta dd { min-width: 0; overflow-wrap: anywhere; }
 .fc-app .fc-inv-order { font-size: 13px; letter-spacing: .02em; color: var(--fc-muted); font-variant-numeric: tabular-nums; }
+
+/* In the app the pay screen leads with the amount and Pay; the QR (for another wallet) comes after, so Pay and
+   Copy stay in view at large text sizes. */
+.fc-embed #fc-invoice > * { order: 2; }
+.fc-embed #fc-invoice > h2, .fc-embed #fc-invoice > #fc-inv-lede, .fc-embed #fc-invoice > .fc-amount,
+.fc-embed #fc-invoice > .fc-actions, .fc-embed #fc-invoice > .fc-wait-pay { order: 1; }
+/* Status page: Pay now for an order that waits for payment */
+.fc-status-app .fc-s-pay { margin-top: 14px; width: 100%; max-width: 360px; }
