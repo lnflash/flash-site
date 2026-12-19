@@ -967,6 +967,36 @@ async function main() {
     await ra.context().close();
   }
   {
+    // Review of 778cc46: a hand-picked service the page later replaces by itself no longer counts as picked, so Pay
+    // does not reopen an order at a total the form no longer shows.
+    const rk = await newPage(390, '10.9.0.9');
+    const pk = posts(rk);
+    await rk.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await rk.fill('#fc-email', 'ana@example.com');
+    await ADDR_US(rk);
+    await until(async () => (await rk.locator('#fc-rates .fc-rate').count()) === 2, 8000);
+    await rk.click('#fc-rates label.fc-rate:nth-of-type(2)');
+    await pay(rk);
+    await until(async () => rk.locator('#fc-invoice').isVisible(), 10000);
+    const firstOrder = await rk.locator('#fc-inv-order').innerText(), firstTotal = await rk.locator('#fc-inv-usd').innerText();
+    await rk.click('#fc-back');
+    await rk.fill('#fc-country', ''); await rk.keyboard.type('Canada'); await rk.keyboard.press('Enter');
+    await wait(300);
+    await rk.fill('#fc-country', ''); await rk.keyboard.type('United States'); await rk.keyboard.press('Enter');
+    await rk.fill('#fc-city', 'Oakland');
+    await rk.click('#fc-state'); await rk.keyboard.type('CA'); await rk.keyboard.press('Enter');
+    await rk.fill('#fc-zip', '94607');
+    await rk.click('#fc-addr-done');
+    await until(async () => !(await sheetOpen(rk)) && (await rk.locator('#fc-dock-lbl').innerText()) === 'Total' && !(await rk.locator('#fc-sum').getAttribute('class')).includes('fc-updating'), 8000);
+    await wait(400);
+    const formTotal = await total(rk);
+    await pay(rk);
+    await until(async () => rk.locator('#fc-invoice').isVisible(), 10000);
+    const secondOrder = await rk.locator('#fc-inv-order').innerText(), secondTotal = await rk.locator('#fc-inv-usd').innerText();
+    check('review 778cc46: after the page re-chooses delivery, Pay places a new order at the total on the form', formTotal !== firstTotal && secondOrder !== firstOrder && pk.length === 2 && secondTotal === formTotal, `${firstOrder} ${firstTotal} -> form ${formTotal} -> ${secondOrder} ${secondTotal} (${pk.length} posts)`);
+    await rk.context().close();
+  }
+  {
     // Pixel 2: an unpaid order opened again (status page, My card orders) can still be paid
     const addr = { country: 'US', name: 'Ana Ruiz', street1: '500 Market St', city: 'Oakland', state: 'CA', zip: '94607' };
     const q = (await j('POST', `${API}/quote`, { cards: 2, address: addr }, { 'x-forwarded-for': '10.9.0.7' })).body;

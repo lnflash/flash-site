@@ -293,7 +293,7 @@
     $('fc-flag').textContent = flag(code);
     setErr('fc-country', '');
     applyRules(changed);
-    if (changed) { rateId = ''; addressOk = ''; scheduleQuote(0); }
+    if (changed) { rateId = ''; pickedService = ''; addressOk = ''; scheduleQuote(0); }
   }
 
   var sInput = $('fc-state');
@@ -614,6 +614,7 @@
         var prevService = chk ? chk.getAttribute('data-service') : '';
         var same = q.rates.filter(function (r) { return r.service === prevService; })[0];
         rateId = same ? same.id : (ids[0] || '');
+        if (!same) pickedService = ''; // the page chose this one, not the buyer
       }
       renderRates();
       renderSummary();
