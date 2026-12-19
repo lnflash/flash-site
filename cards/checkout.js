@@ -27,8 +27,8 @@
   var design = '';        // the chosen card design id, when /config lists designs
   var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
   var pendingPay = false; // the address check is answering a Pay press, not the address sheet
-  var leaveSeq = 0;
-  var closeAfterPay = false; // in the app: Back came while Pay was in flight; close once the order is known       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
+  var leaveSeq = 0;       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
+  var closeAfterPay = false; // in the app: Back came while Pay was in flight; close once the order is known
   var guessCountry = '';  // from the app (phone region); on the public site, the browser's language
   var countryGuessed = false; // the country on screen is a guess the buyer has not changed
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
