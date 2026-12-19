@@ -1152,7 +1152,7 @@
   /* ---------- an unpaid order opened again (status page, My card orders): /cards/?order=<id> ---------- */
   var resumedFrom = '';
   function resumeOrder() {
-    var id = new URLSearchParams(location.search).get('order') || '';
+    var id = (new URLSearchParams(location.search).get('order') || '').trim().toLowerCase();
     if (!ORDER_ID.test(id)) return;
     resumedFrom = id;
     api('GET', '/orders/' + encodeURIComponent(id)).then(function (o) {

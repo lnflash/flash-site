@@ -463,6 +463,11 @@ async function main() {
   await sp.reload({ waitUntil: 'networkidle' });
   check('status page: delivered, all six steps done', (await sp.locator('#fc-s-title').innerText()) === 'Delivered' && (await sp.locator('.fc-step.fc-done').count()) === 6);
   await shot(sp, 'delivered-390', true);
+  // The pages show the number in capitals; a link retyped that way still opens the order.
+  const upper = await j('GET', `${API}/orders/${orderId.toUpperCase()}`);
+  check('order number in capitals: the lookup finds the order', upper.status === 200 && upper.body.id === orderId);
+  await sp.goto(`${WEB}/cards/order/?id=${orderId.toUpperCase()}`, { waitUntil: 'networkidle' });
+  check('order number in capitals: the status page opens the order', (await sp.locator('#fc-s-title').innerText()) === 'Delivered');
   const view = (await j('GET', `${API}/orders/${orderId}`)).body;
   check('public order data has no email or street', !JSON.stringify(view).includes('club@example.com') && !JSON.stringify(view).includes('Hope Road'));
 

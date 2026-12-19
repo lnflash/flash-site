@@ -24,6 +24,15 @@ export function isOrderId(id) {
   return typeof id === 'string' && /^[a-hj-km-np-z2-9]{16}$/.test(id);
 }
 
+// The pages show an order number in capitals, and people retype it into a link that way. Ids are stored in
+// lowercase, so fold what a public link carries; '' when it is not an order id at all.
+export function orderIdFrom(s) {
+  const raw = String(s ?? '').trim();
+  if (!/^[A-Za-z0-9]{16}$/.test(raw)) return ''; // ASCII only: toLowerCase also folds look-alikes such as the Kelvin sign
+  const id = raw.toLowerCase();
+  return isOrderId(id) ? id : '';
+}
+
 export function createStore(dataDir) {
   const dir = path.join(dataDir, 'orders');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

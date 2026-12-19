@@ -11,7 +11,7 @@ import { createFlash } from './flash.js';
 import { createMailer } from './mailer.js';
 import { createOrders, InputError } from './orders.js';
 import { createShippo } from './shippo.js';
-import { createStore, isOrderId } from './store.js';
+import { createStore, orderIdFrom } from './store.js';
 import { verifyShippoWebhook } from './webhook.js';
 
 const MAX_BODY = 16 * 1024;
@@ -156,18 +156,20 @@ export function createApp(cfg, deps = {}) {
     let mm;
     if (m === 'GET' && (mm = p.match(/^\/api\/cards\/orders\/([^/]+)$/))) {
       if (!statusLimit(ip)) return send(res, 429, { error: 'Too many requests.' });
-      if (!isOrderId(mm[1])) return send(res, 404, { error: 'Order not found.' });
-      await orders.refreshPayment(mm[1]);
-      const o = store.get(mm[1]);
+      const id = orderIdFrom(mm[1]);
+      if (!id) return send(res, 404, { error: 'Order not found.' });
+      await orders.refreshPayment(id);
+      const o = store.get(id);
       return o ? send(res, 200, orders.publicView(o)) : send(res, 404, { error: 'Order not found.' });
     }
 
     if (m === 'POST' && (mm = p.match(/^\/api\/cards\/orders\/([^/]+)\/invoice$/))) {
       if (!renewLimit(ip)) return send(res, 429, { error: 'Too many requests.' });
-      if (!isOrderId(mm[1]) || !store.get(mm[1])) return send(res, 404, { error: 'Order not found.' });
-      if (!renewOrderLimit(mm[1])) return send(res, 429, { error: 'Too many requests.' });
-      await orders.renewInvoice(mm[1]);
-      const o = store.get(mm[1]);
+      const id = orderIdFrom(mm[1]);
+      if (!id || !store.get(id)) return send(res, 404, { error: 'Order not found.' });
+      if (!renewOrderLimit(id)) return send(res, 429, { error: 'Too many requests.' });
+      await orders.renewInvoice(id);
+      const o = store.get(id);
       return o ? send(res, 200, orders.publicView(o)) : send(res, 404, { error: 'Order not found.' });
     }
 
