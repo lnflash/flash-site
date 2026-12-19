@@ -705,3 +705,141 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 /* While the address check asks its question, its own buttons are the way on: Next steps aside.
    Only on the step that shows the question. Kept apart: an older WebView without :has() drops only this rule */
 .fc-app:has(.fc-pane.fc-cur #fc-suggest:not([hidden])) #fc-sum .fc-next { visibility: hidden; }
+
+/* ================================================================
+   One sheet (2026-12-19): every choice is a row on one sheet, the address opens in a sheet of its own,
+   one button pays. body.fc-one; sheet.js adds .fc-sheeted, checkout.js adds .fc-nosheet if sheet.js did not run.
+   ================================================================ */
+.fc-app.fc-one .fc-facts-wrap { display: none; }
+.fc-app.fc-one[data-step="0"] .fc-card3d { --fc-cw: min(188px, 50vw); margin: 22px 0 10px; }
+.fc-app.fc-one .fc-intro h1 { font-size: 24px; }
+.fc-app.fc-one .fc-stage { gap: 4px; padding-bottom: 12px; }
+
+/* The sheet: rows that scroll, the dock that stays */
+.fc-app.fc-one .fc-form { overflow: hidden; }
+.fc-app.fc-one .fc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -16px; padding: 4px 16px 12px; }
+.fc-app.fc-one .fc-sec { padding: 0 0 8px; }
+
+/* Card designs */
+.fc-app.fc-one .fc-designs { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
+.fc-app.fc-one .fc-dtiles { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scroll-snap-type: x mandatory; }
+.fc-app.fc-one #fc-order .fc-dtile { flex: none; display: grid; gap: 6px; justify-items: center; width: 132px; padding: 8px; border: 0; border-radius: 18px; cursor: pointer; scroll-snap-align: start;
+  background: linear-gradient(180deg, var(--fc-surf-a), var(--fc-surf-b)); box-shadow: var(--fc-inset), 0 1px 2px rgba(15,23,42,.14); color: var(--fc-ink); font: 500 13px/1.2 Inter, sans-serif; }
+.fc-app.fc-one .fc-dtile img { width: 116px; height: auto; aspect-ratio: 720 / 455; object-fit: cover; border-radius: 8px; }
+.fc-app.fc-one #fc-order .fc-dtile[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--fc-accent), 0 6px 14px rgba(0,120,86,.18); }
+.fc-app.fc-one #fc-order .fc-dtile:focus-visible { outline: 3px solid var(--fc-accent); outline-offset: 2px; }
+
+/* Rows */
+.fc-app.fc-one .fc-rows { display: grid; padding: 2px 14px; border-radius: 22px; background: var(--fc-field); box-shadow: 0 0 0 1px var(--fc-line), 0 1px 2px rgba(15,23,42,.05); }
+.fc-app.fc-one .fc-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 58px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--fc-line); background: none; text-align: left; color: var(--fc-ink); font: 500 16px/1.3 Inter, sans-serif; width: 100%; box-sizing: border-box; margin: 0; }
+.fc-app.fc-one .fc-rows > :last-child { border-bottom: 0; }
+.fc-app.fc-one .fc-rk { display: grid; gap: 1px; align-self: center; }
+.fc-app.fc-one .fc-rl { font: 500 14px/1.25 Inter, sans-serif; color: var(--fc-muted); }
+.fc-app.fc-one .fc-rv { min-width: 0; display: grid; gap: 2px; }
+.fc-app.fc-one .fc-rv small { font-size: 13px; line-height: 1.3; color: var(--fc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-app.fc-one .fc-rv1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-app.fc-one .fc-add { color: var(--fc-accent-text); font-weight: 600; }
+.fc-app.fc-one #fc-order .fc-rowbtn { cursor: pointer; border-radius: 0; height: auto; }
+.fc-app.fc-one #fc-order .fc-rowbtn:focus-visible { outline: 3px solid var(--fc-accent); outline-offset: 2px; border-radius: 8px; }
+.fc-app.fc-one .fc-chev-r { width: 20px; height: 20px; fill: none; stroke: var(--fc-muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.fc-app.fc-one .fc-rerr { grid-column: 1 / -1; margin: 0; }
+.fc-app.fc-one .fc-rows > .fc-rerr:not(:empty) { padding: 0 0 8px; }
+.fc-app.fc-one .fc-each { margin: 0; text-align: left; font-size: 13px; line-height: 1.25; color: var(--fc-muted); }
+.fc-app.fc-one .fc-each .fc-tag { margin: 2px 0 0; }
+/* The count: a small stepper you can also type into */
+.fc-app.fc-one #fc-row-cards { grid-template-columns: minmax(0, 1fr) auto; }
+.fc-app.fc-one .fc-stepper { grid-template-columns: 44px 52px 44px; height: 44px; border-radius: 22px; border: 0; background: rgba(127,134,144,.12); box-shadow: none; }
+.fc-app.fc-one #fc-order .fc-stepper button { font-size: 22px; }
+.fc-app.fc-one .fc-stepper input { border: 0; font: 600 18px/1 Inter, sans-serif; }
+/* Delivery: the options in the row, the cheapest picked */
+.fc-app.fc-one .fc-row-del { align-items: start; }
+.fc-app.fc-one .fc-row-del .fc-rk { padding-top: 2px; }
+.fc-app.fc-one .fc-row-del .fc-rv { grid-column: 2 / -1; }
+.fc-app.fc-one .fc-wait { min-height: 0; padding: 2px 0; border: 0; font-size: 15px; color: var(--fc-muted); }
+.fc-app.fc-one .fc-rates { gap: 6px; }
+.fc-app.fc-one .fc-rate { grid-template-columns: 20px minmax(0, 1fr) auto; padding: 8px 10px; border-radius: 14px; box-shadow: 0 0 0 1px var(--fc-line); background: none; }
+.fc-app.fc-one .fc-rate:has(input:checked) { box-shadow: inset 0 0 0 2px var(--fc-accent); background: rgba(0,120,86,.06); }
+.fc-app.fc-one .fc-rate .fc-r-name { font-size: 14px; }
+.fc-app.fc-one .fc-rate .fc-r-days { font-size: 13px; }
+.fc-app.fc-one .fc-rate .fc-r-price { font-size: 15px; }
+.fc-app.fc-one .fc-r-tag { display: none; }
+.fc-app.fc-one .fc-notice { margin: 6px 0 0; font-size: 13px; }
+/* Receipt: the email sits in its row */
+.fc-app.fc-one .fc-row-email .fc-rv { grid-column: 2 / -1; }
+.fc-app.fc-one .fc-input.fc-inline { min-height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font: 500 16px/1.3 Inter, sans-serif; color: var(--fc-ink); width: 100%; }
+.fc-app.fc-one .fc-input.fc-inline:focus { box-shadow: 0 2px 0 var(--fc-accent); }
+.fc-app.fc-one .fc-input.fc-inline[aria-invalid="true"] { box-shadow: 0 2px 0 var(--fc-err); }
+/* Summary and fine print */
+.fc-app.fc-one .fc-lines { margin: 12px 0 0; padding: 10px 14px; }
+.fc-app.fc-one .fc-line dt { color: var(--fc-muted); }
+.fc-app.fc-one .fc-made { margin: 10px 2px 0; font-size: 13px; color: var(--fc-muted); }
+.fc-app.fc-one .fc-made svg { width: 20px; height: 20px; }
+.fc-app.fc-one .fc-duty { margin: 6px 2px 0; font-size: 13px; }
+.fc-app.fc-one .fc-fine { margin: 8px 2px 0; font-size: 13px; }
+/* Dock: one button that says what it does */
+.fc-app.fc-one #fc-sum .fc-pay { justify-content: center; padding: 0 20px; }
+.fc-app.fc-one #fc-sum .fc-pay span:first-child { flex: none; }
+.fc-app.fc-one #fc-sum .fc-pay[aria-busy="true"] { opacity: .75; cursor: progress; }
+.fc-app.fc-one .fc-dock .fc-total { max-width: 42%; }
+
+/* The address sheet */
+.fc-app.fc-one .fc-addr { position: fixed; z-index: 60; left: 0; right: 0; top: 0; height: var(--fc-vh, 100dvh); display: flex; flex-direction: column; justify-content: flex-end; background: rgba(5,6,7,.45); }
+.fc-app.fc-one .fc-addr[hidden] { display: none !important; }
+.fc-app.fc-one .fc-addr-in { display: flex; flex-direction: column; max-height: calc(100% - 24px); min-height: 0; border-radius: 28px 28px 0 0; background: var(--fc-surf-a); box-shadow: 0 -10px 30px rgba(0,0,0,.18); animation: fc-up .32s var(--fc-ease); }
+@keyframes fc-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+.fc-app.fc-one .fc-addr-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 6px 20px; }
+.fc-app.fc-one .fc-addr-head h2 { margin: 0; font: 600 20px/1.2 Inter, sans-serif; letter-spacing: -.02em; color: var(--fc-ink); }
+.fc-app.fc-one .fc-addr-head h2:focus { outline: none; }
+.fc-app.fc-one .fc-addr-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px 12px; }
+.fc-app.fc-one .fc-addr-foot { flex: none; padding: 10px 20px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--fc-line); }
+.fc-app.fc-one #fc-order .fc-cta { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 54px; margin: 0; padding: 0 20px; border: 1px solid var(--fc-btn-line); border-radius: 30px; cursor: pointer; color: #fff; font: 600 17px/1 Inter, sans-serif;
+  background: linear-gradient(180deg, var(--fc-btn-a), var(--fc-btn-b)); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--fc-btn-glow); }
+.fc-app.fc-one #fc-order .fc-cta[aria-busy="true"] { opacity: .75; cursor: progress; }
+.fc-app.fc-one #fc-order .fc-cta:focus-visible { outline: 3px solid var(--fc-accent); outline-offset: 3px; }
+.fc-app.fc-one .fc-locsum { margin: -4px 0 0; font-size: 14px; color: var(--fc-ink); }
+.fc-app.fc-one .fc-locsum span:empty { display: none; }
+.fc-app.fc-one #fc-order .fc-locsum .fc-linkbtn { padding: 4px 0; color: var(--fc-accent-text); font: 600 14px/1.4 Inter, sans-serif; }
+.fc-app.fc-one .fc-addr .fc-suggest { margin-top: 14px; }
+.fc-app.fc-one.fc-addr-open { overflow: hidden; }
+.fc-app.fc-one.fc-kb .fc-addr-in { max-height: 100%; border-radius: 0; }
+.fc-app.fc-one.fc-kb .fc-addr-foot { padding-bottom: 10px; }
+@media (min-width: 900px) {
+  .fc-app.fc-one .fc-addr { justify-content: center; align-items: center; }
+  .fc-app.fc-one .fc-addr-in { width: min(480px, 92vw); max-height: min(720px, 92%); border-radius: 28px; }
+  .fc-app.fc-one .fc-facts-wrap { display: grid; }
+  .fc-app.fc-one .fc-facts { min-height: 0; gap: 8px; cursor: default; }
+  .fc-app.fc-one .fc-facts li { position: static; grid-area: auto; opacity: 1; transform: none; pointer-events: auto; }
+  .fc-app.fc-one .fc-fdots { display: none; }
+  .fc-app.fc-one .fc-checkout { height: auto; max-height: 100%; }
+  .fc-app.fc-one .fc-scroll { margin: 0 -22px; padding: 4px 22px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .fc-app.fc-one .fc-addr-in { animation: none; } }
+/* sheet.js did not run: the address fields sit in the page */
+.fc-app.fc-nosheet .fc-addr { position: static; display: block; height: auto; background: none; margin-top: 14px; }
+.fc-app.fc-nosheet .fc-addr-in { animation: none; box-shadow: none; border-radius: 22px; }
+.fc-app.fc-nosheet .fc-addr-head .fc-iconbtn, .fc-app.fc-nosheet .fc-addr-foot, .fc-app.fc-nosheet #fc-ship-row, .fc-app.fc-nosheet .fc-locsum { display: none; }
+.fc-app.fc-nosheet main.fc-shell { height: auto; }
+.fc-app.fc-nosheet .fc-loc { display: grid !important; }
+.fc-app.fc-nosheet main.fc-shell { display: block; height: auto; overflow: visible; padding-bottom: 32px; }
+.fc-app.fc-nosheet .fc-checkout { height: auto; max-width: 560px; margin: 16px auto 0; overflow: visible; border-radius: 30px; }
+.fc-app.fc-nosheet .fc-form, .fc-app.fc-nosheet .fc-scroll { overflow: visible; }
+.fc-app.fc-one #fc-order .fc-dtile { height: auto; }
+.fc-app.fc-nosheet #fc-order #fc-addr-x { display: none; }
+
+/* Paid panel: labels stay on one line at large text sizes; a long city wraps inside its value. */
+.fc-app #fc-paid .fc-meta div { min-width: 0; }
+.fc-app #fc-paid .fc-meta dt { white-space: nowrap; flex: none; }
+.fc-app #fc-paid .fc-meta dd { min-width: 0; overflow-wrap: anywhere; }
+.fc-app .fc-inv-order { font-size: 13px; letter-spacing: .02em; color: var(--fc-muted); font-variant-numeric: tabular-nums; }
+
+/* In the app the pay screen leads with the amount and Pay; the QR (for another wallet) comes after, so Pay and
+   Copy stay in view at large text sizes. */
+.fc-embed #fc-invoice > * { order: 2; }
+.fc-embed #fc-invoice > h2, .fc-embed #fc-invoice > #fc-inv-lede, .fc-embed #fc-invoice > .fc-amount,
+.fc-embed #fc-invoice > .fc-actions, .fc-embed #fc-invoice > .fc-wait-pay { order: 1; }
+/* Status page: Pay now for an order that waits for payment */
+.fc-status-app .fc-s-pay { margin-top: 14px; width: 100%; max-width: 360px; }
+/* A suggestion list open under the street field takes the sheet; "Use this address" returns when it closes. */
+#fc-addr.fc-sug-open #fc-addr-done { display: none; }
+/* Panels take focus so screen readers start there; a ring around the whole panel helps nobody. */
+#fc-order .fc-pay-panel:focus { outline: none; }

@@ -141,7 +141,7 @@ The live guard refuses to start, and lists what is missing, unless all of these 
 - `FLASH_PAYEE_USERNAME` (or `FLASH_WALLET_ID`, never both: an id left over from test would win) names who takes payment. No `FLASH_API_KEY` is needed: as in test, the service looks up that user's default USD wallet and makes an on-behalf-of-recipient USD invoice
 - `ADMIN_TOKEN` is set, 32 characters or more
 - `SHIPPO_WEBHOOK_HMAC_SECRET` or `SHIPPO_WEBHOOK_TOKEN` is set
-- `CARD_PRICE_USD` is set explicitly, more than 0, and `CARD_PRICE_IS_PLACEHOLDER=0`. The page and every email read the price from the service; nothing on them names a price
+- The prices in `designs.json` are the real ones and `CARD_PRICE_IS_PLACEHOLDER=0`. `CARD_PRICE_USD` is no longer read: remove it from the env file (the service refuses to start if it is set and differs from the default design's price). The page and every email read the price from the service; nothing on them names a price
 - `SHIP_FROM_STREET1`, `_CITY`, `_STATE`, `_ZIP` and `_PHONE` are set explicitly, are not Shippo's San Francisco example or a 555-01xx phone, and `SHIP_FROM_IS_PLACEHOLDER=0`. The ship-from address goes on labels only; buyer pages and buyer emails never show it
 - `MAIL_TRANSPORT=sendgrid` with a readable `SENDGRID_API_KEY_FILE` holding an `SG.` key (or `mailgun` with its domain and key)
 - `SHIPPO_API_URL`, `SENDGRID_API_URL` and `MAILGUN_API_URL` are unset or the real https services (`api.goshippo.com`, `api.sendgrid.com` or `api.eu.sendgrid.com`, `api.mailgun.net` or `api.eu.mailgun.net`), so a mock URL left from testing cannot take a live key; `ORDER_EMAIL_TO` and `ORDER_EMAIL_REPLY_TO` are addresses
@@ -186,8 +186,7 @@ PUBLIC_BASE_URL=https://getflash.io
 ADMIN_TOKEN=<openssl rand -hex 32>
 # HOST, PORT and DATA_DIR come from the compose file (DATA_DIR=/data)
 
-CARD_PRICE_USD=<price per card, e.g. 10>
-CARD_PRICE_IS_PLACEHOLDER=0
+CARD_PRICE_IS_PLACEHOLDER=0     # prices come from app/designs.json
 MAX_CARDS=200
 SHIPPING_BUFFER_PCT=10
 INVOICE_EXPIRY_MIN=15
@@ -290,10 +289,30 @@ Whole folder: `docker compose stop cards-order`, move the current `data` aside, 
 3. Mac: ship the site pages (install step 5) if `cards/` changed, with bumped `?v=` tokens.
 4. Smoke test.
 
+## 7a. Adding or changing a card design
+
+No app release and no change to the page: the page and the Flash app read the designs from the service. The catalog is `services/cards-order/designs.json` in this repo (README, "Card designs").
+
+1. Mac: add the artwork under `assets/` (a `.jpg`, and the same picture as `.webp` if you have it), then add the design to `designs.json`, or change a price or `available`. Check the file before it goes anywhere:
+
+   ```bash
+   cd services/cards-order && node -e "import('./src/designs.js').then(m => console.log(m.loadCatalog('designs.json').designs))"
+   npm test
+   ```
+
+   Commit both.
+2. Mac: ship the site so the artwork is live first (install step 5). Check the picture opens: `curl -s -o /dev/null -w '%{http_code}\n' https://getflash.io/assets/<path>.jpg` must print 200.
+3. Mac: ship the service code (install step 1; it carries `designs.json`).
+4. Droplet: `cd /opt/stack && docker compose kill -s HUP cards-order`, then `docker compose logs --tail 5 cards-order`. It must say `designs reloaded` and list every design with its price in cents. `designs NOT reloaded` means the file has a fault, named on that line; the earlier designs are still on sale. If step 3 also brought new code, `docker compose restart cards-order` instead and read the start line, which lists the designs too.
+5. Check what buyers get: `curl -s https://getflash.io/api/cards/config | head -c 600` shows `designs` and `defaultDesign`.
+
+A price change applies to new quotes at once. A buyer who was shown the old price and presses Pay is asked to look at the new one; nobody is charged a price they did not see. A page that was already open keeps the designs it loaded until it is reloaded. Orders already placed keep their design and price. To take a design off sale set `"available": false`; do not delete it or reuse its id.
+
 ## 8. Rollback
 
 - Service: `rm -rf /opt/stack/cards-order/app && mv /opt/stack/cards-order/app.prev /opt/stack/cards-order/app && docker compose restart cards-order`. Orders on disk keep working: new fields are only added, never renamed.
 - Settings: restore the env file backup and restart.
+- Rolling the service back to code from before the card designs (before `designs.json` existed): that code reads the price from `CARD_PRICE_USD` and, in live, refuses to start without it. Put `CARD_PRICE_USD=<the default design's price, e.g. 10>` back in the env file first. In test mode the old code would otherwise quietly charge its $5.00 placeholder.
 - Pages: rsync the previous commit's `cards/` the same way (install step 5 with the old commit), or untar the site backup taken in step 5.
 - Turn the checkout off fast: `docker compose stop cards-order`. The checkout then shows an error on quote and nobody can pay. Unpaid invoices simply expire. Paid orders stay on disk; start the service again to work through them.
 - Caddy: `cp Caddyfile.bak.pre-cards Caddyfile` and reload. `/api/cards/` then falls through to the static site and answers 404.

@@ -79,4 +79,13 @@
   window.fcEmbed.poll = function () {
     if (typeof fcEmbed.onPoll === "function") fcEmbed.onPoll();
   };
+  // The app hands over what it already knows (the account's email, the phone's region) so the buyer
+  // does not type it again. Only in embed mode; checkout.js checks each value and fills only empty fields.
+  window.fcEmbed.prefillData = null;
+  window.fcEmbed.onPrefill = null;
+  window.fcEmbed.prefill = function (data) {
+    if (!window.fcEmbed.on || !data || typeof data !== "object") return;
+    window.fcEmbed.prefillData = data;
+    if (typeof fcEmbed.onPrefill === "function") fcEmbed.onPrefill(data);
+  };
 })();

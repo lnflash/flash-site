@@ -98,3 +98,13 @@ test('no organisation name: every email greets the recipient by name, with nothi
     for (const bad of ['undefined', 'Hi ,', 'Hi  ', '()', ' ,']) assert.ok(!m.text.includes(bad) && !m.html.includes(bad), bad);
   }
 });
+
+test('one card reads as one card in every email', () => {
+  const o = order({ cards: 1, totals: { cardsCents: 1000, cardPriceCents: 1000, shippingCents: 700, totalCents: 1700 } });
+  const [paid, shipped, delivered] = all(o);
+  assert.ok(paid.text.includes('Your order for 1 eCash Card is paid.'));
+  assert.ok(paid.text.includes('1 eCash Card: $10'));
+  assert.ok(shipped.html.includes('Your eCash Card has shipped.') && shipped.text.includes('Your order of 1 eCash Card shipped'));
+  assert.ok(delivered.html.includes('Your eCash Card was delivered.'));
+  for (const m of [paid, shipped, delivered]) assert.ok(!/\b1 eCash Cards\b/.test(m.text + m.html), m.subject);
+});

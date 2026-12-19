@@ -140,7 +140,7 @@
           h('span', { class: 'ad-row-org' }, o.organisation || o.name, o.mode === 'test' ? h('span', { class: 'ad-tag', text: 'TEST' }) : null),
           chip(o.labelUnclear && !o.tracking ? 'problem' : o.status)),
         h('span', { class: 'ad-row-line' },
-          h('span', { class: 'ad-row-what', text: `${o.cards} cards · ${o.countryName} · ${usd(o.totalCents)}` }),
+          h('span', { class: 'ad-row-what', text: `${o.cards} cards${o.design ? ' · ' + o.design : ''} · ${o.countryName} · ${usd(o.totalCents)}` }),
           h('span', { class: 'ad-row-when', text: ago(o.paidAt || o.createdAt) }))))));
     $('ad-empty').hidden = rows.length > 0;
     $('ad-empty').textContent = st.orders.length ? 'No orders here.' : 'No orders yet.';
@@ -239,6 +239,7 @@
         ['Delivery paid for', o.rate.service + (o.rate.days ? `, ${o.rate.days}` : '')],
         ['Shipping paid', usd(t.shippingCents)],
         o.rate.carrierCents ? ['Carrier quote', usd(o.rate.carrierCents)] : null,
+        ...(o.design && o.design.name ? [['Design', o.design.name]] : []),
         ['Cards', `${o.cards} x ${usd(t.cardPriceCents)} = ${usd(t.cardsCents)}`],
         ['Total', usd(t.totalCents), 'ad-total'],
         o.invoice && o.invoice.satoshis ? ['Sats', Number(o.invoice.satoshis).toLocaleString()] : null,

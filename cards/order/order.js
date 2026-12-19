@@ -29,7 +29,7 @@
   }
 
   var HEAD = {
-    pending: ['Waiting for payment', 'Pay the Lightning invoice on the order page to start.'],
+    pending: ['Waiting for payment', 'Pay the Lightning invoice to start. Nothing is made until it is paid.'],
     expired: ['Invoice expired', 'Nothing was paid. Start a new order when you are ready.'],
     paid: ['Order placed', 'We are making and packing your eCash Cards. Made to order. Ships within 2 business days.'],
     label: ['Label created', 'Your parcel is packed and waiting for the carrier.'],
@@ -43,8 +43,17 @@
     $('fc-testbar').hidden = o.mode !== 'test';
     var badge = $('fc-badge');
     if (badge) { badge.textContent = '\u00d7' + o.cards; badge.hidden = false; document.body.setAttribute('data-many', o.cards < 2 ? '0' : o.cards < 3 ? '1' : '2'); }
-    var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status;
-    var h = HEAD[cur] || HEAD.paid;
+    var cur = o.payment.status === 'paid' ? (o.steps.filter(function (s) { return s.current; })[0] || {}).key : o.payment.status === 'pending' ? 'pending' : 'expired';
+    // An invoice that ran out but can be renewed still waits for payment.
+    // Only inside the order's pay window, by the service's clock.
+    var inWindow = !o.payment.payUntil || !o.payment.now || Date.parse(o.payment.payUntil) > Date.parse(o.payment.now);
+    var payable = inWindow && (o.payment.status === 'pending' || (o.payment.status === 'expired' && o.payment.renewable === true));
+    if (payable) cur = 'pending';
+    else if (o.payment.status !== 'paid') cur = 'expired';
+    var pay = $('fc-s-pay');
+    if (pay) { pay.hidden = !payable; pay.href = '/cards/?order=' + encodeURIComponent(o.id); }
+    var h = (HEAD[cur] || HEAD.paid).slice();
+    if (o.cards === 1) h[1] = h[1].replace('your eCash Cards', 'your eCash Card').replace('eCash Cards have arrived', 'eCash Card has arrived');
     text($('fc-s-kicker'), 'Order ' + o.id.toUpperCase());
     text($('fc-s-title'), h[0]);
     text($('fc-s-sub'), h[1] + (o.eta && cur !== 'delivered' ? ' Expected ' + day(o.eta) + '.' : ''));
@@ -75,7 +84,7 @@
     }
 
     var meta = $('fc-s-meta'); meta.innerHTML = '';
-    var rows = (o.organisation ? [['For', o.organisation]] : []).concat([['Cards', String(o.cards)], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]]);
+    var rows = (o.organisation ? [['For', o.organisation]] : []).concat([['Cards', String(o.cards) + (o.design && typeof o.design.name === 'string' && o.design.name ? ' · ' + o.design.name.slice(0, 60) : '')], ['Ship to', o.destination.city + ', ' + o.destination.countryName], ['Shipping method', String(o.delivery.service || '').replace(/\b(\w+(?: \w+)*) \1\b/g, '$1')], ['Total', money(o.totals.totalCents)]]);
     if (o.shipment) rows.push(['Tracking number', o.shipment.trackingNumber]);
     rows.forEach(function (r) {
       var d = document.createElement('div');
@@ -96,8 +105,9 @@
       if (!o) return;
       render(o);
       clearTimeout(timer);
-      var live = o.payment.status === 'pending' || (o.payment.status === 'paid' && !o.steps[5].done);
-      if (live) timer = setTimeout(load, o.payment.status === 'pending' ? 4000 : 60000);
+      var live = o.payment.status === 'pending' || o.payment.renewable === true || (o.payment.status === 'paid' && !o.steps[5].done);
+      var wait = o.payment.status === 'pending' || o.payment.renewable === true ? 4000 : 60000;
+      if (live) timer = setTimeout(load, wait);
     }).catch(function () {
       fail('We could not load your order. Try again in a minute.');
       timer = setTimeout(load, 15000);

@@ -10,7 +10,7 @@
 # to $STATE_DIR (default ~/.local/state/flashcard-demo) for scripts/admin-label.sh.
 #
 # Settings (all optional): SITE_PORT (8090), API_PORT (8797), FLASH_PAYEE_USERNAME (required),
-# CARD_PRICE_USD (5.00, placeholder), STATE_DIR, NO_TUNNEL=1 (local only, prints the local URL).
+# DESIGNS_FILE (designs.json), STATE_DIR, NO_TUNNEL=1 (local only, prints the local URL).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -68,7 +68,7 @@ printf 'PUBLIC_URL=%s\n' "$PUBLIC_URL" >> "$STATE_DIR/demo.env"
 
 cd "$HERE"
 env MODE=test HOST=127.0.0.1 PORT="$API_PORT" TRUST_PROXY=1 DATA_DIR="$DATA_DIR" PUBLIC_BASE_URL="$PUBLIC_URL" \
-  ADMIN_TOKEN="$ADMIN_TOKEN" CARD_PRICE_USD="${CARD_PRICE_USD:-5.00}" \
+  ADMIN_TOKEN="$ADMIN_TOKEN" \
   SHIPPO_API_URL=https://api.goshippo.com SHIPPO_API_KEY_FILE="$KEY_FILE" SHIPPO_WEBHOOK_TOKEN="$WEBHOOK_TOKEN" \
   FLASH_API_URL=https://api.test.flashapp.me/graphql FLASH_API_KEY= FLASH_WALLET_ID= \
   FLASH_PAYEE_USERNAME="${FLASH_PAYEE_USERNAME:?set FLASH_PAYEE_USERNAME to the Flash TEST username that takes payment}" MAIL_TRANSPORT=outbox \
