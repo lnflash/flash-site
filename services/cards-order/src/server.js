@@ -4,7 +4,8 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { createAddressSuggest } from './address-suggest.js';
-import { loadConfig } from './config.js';
+import { loadConfig, reloadCatalog } from './config.js';
+import { publicCatalog } from './designs.js';
 import { countryTable, POPULAR } from './countries.js';
 import { createFlash } from './flash.js';
 import { createMailer } from './mailer.js';
@@ -115,6 +116,8 @@ export function createApp(cfg, deps = {}) {
     if (m === 'GET' && p === '/api/cards/config') {
       return send(res, 200, {
         mode: cfg.mode,
+        // The designs on sale, each with its own price. cardPriceCents is the default design's, for older pages.
+        ...publicCatalog(cfg),
         cardPriceCents: cfg.cardPriceCents,
         priceIsPlaceholder: cfg.cardPriceIsPlaceholder,
         minCards: cfg.minCards,
@@ -239,6 +242,18 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
       shippo: cfg.shippo.apiKey ? cfg.shippo.apiUrl : 'not configured',
       flash: cfg.flash.walletId || cfg.flash.payeeUsername ? `${cfg.flash.apiUrl} (${cfg.flash.apiKey ? 'api key' : 'on behalf of ' + (cfg.flash.payeeUsername ? 'user ' + cfg.flash.payeeUsername : 'wallet')})` : 'not configured',
       mail: cfg.mail.transport, pricePlaceholder: cfg.cardPriceIsPlaceholder, paidAlerts: cfg.alert.state,
+      designs: cfg.catalog.designs.map((d) => `${d.id} ${d.priceCents}${d.available ? '' : ' (off)'}`), defaultDesign: cfg.catalog.defaultDesign,
     }));
+  });
+  // SIGHUP reads designs.json again, so a design or a price changes without a restart and without losing
+  // the quotes buyers hold. A bad file is reported and the catalog stays as it was.
+  process.on('SIGHUP', () => {
+    const line = (msg, extra) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...extra }));
+    try {
+      const c = reloadCatalog(cfg);
+      line('designs reloaded', { designs: c.designs.map((d) => `${d.id} ${d.priceCents}${d.available ? '' : ' (off)'}`), defaultDesign: c.defaultDesign });
+    } catch (e) {
+      line('designs NOT reloaded, the earlier ones stay', { error: e.message });
+    }
   });
 }
