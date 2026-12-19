@@ -39,6 +39,7 @@
   function close() {
     if (!isOpen()) return;
     dlg.hidden = true;
+    if (C.sheetClosed) C.sheetClosed();
     body.classList.remove('fc-addr-open', 'fc-kb');
     $('fc-checkout').removeAttribute('data-addr');
     [$('fc-scroll'), $('fc-sum')].forEach(function (el) { if (el) el.inert = false; });

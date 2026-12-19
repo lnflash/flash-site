@@ -27,6 +27,7 @@
   var design = '';        // the chosen card design id, when /config lists designs
   var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
   var pendingPay = false; // the address check is answering a Pay press, not the address sheet
+  var leaveSeq = 0;       // goes up whenever the buyer backs out or the page leaves the front (embed hand-off)
   var guessCountry = '';  // from the app (phone region); on the public site, the browser's language
   var countryGuessed = false; // the country on screen is a guess the buyer has not changed
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -111,6 +112,22 @@
     syncEach();
     if (window.fcSheet) window.fcSheet.showDesign(d);
     if (changed) scheduleQuote(0);
+  }
+  // Read the catalog again (a design went off sale, or prices changed) and keep the design on screen if it is
+  // still on sale, else the default. A quote runs again if the design changed.
+  var designsReading = null, lastDesignErr = '';
+  function refreshDesigns() {
+    if (designsReading) return designsReading;
+    designsReading = api('GET', '/config').then(function (c) {
+      designsReading = null;
+      if (c._status !== 200 || !cfg) return;
+      cfg.designs = c.designs; cfg.defaultDesign = c.defaultDesign; cfg.cardPriceCents = c.cardPriceCents;
+      var before = design;
+      chooseDesign(design);
+      if (design === before) { quote = null; quoteKey = ''; scheduleQuote(0); }
+      renderSummary();
+    }, function () { designsReading = null; });
+    return designsReading;
   }
   function syncEach() {
     if (!cfg) return;
@@ -581,6 +598,7 @@
       if (q._status !== 200) {
         quote = null; quoteKey = '';
         if (q.fields && q.fields.cards) setErr('fc-cards', q.fields.cards);
+        if (q.fields && q.fields.design && q.fields.design !== lastDesignErr) { lastDesignErr = q.fields.design; refreshDesigns(); }
         renderRates(q.error || 'We could not get a price. Try again in a minute.');
         renderSummary();
         return null;
@@ -723,6 +741,7 @@
     }
     busy(true);
     hideSuggest();
+    var pressSeq = leaveSeq;
     // The total the buyer saw. If a corrected address or a late quote changes it, stop and show the new one
     // before making the invoice, so nobody is asked to pay an amount they did not see on the form.
     var seen = quote && quote.complete && selectedRate() ? selectedRate().totalCents : (lastSeenTotal || null);
@@ -756,12 +775,23 @@
       body.quoteId = q.quoteId; body.rateId = rateId;
       return api('POST', '/orders', body).then(function (o) {
         busy(false);
-        if (o._status === 201) { autoPay = embedOn(); showInvoice(o); return; }
+        // In the app the new invoice goes to the app by itself, but only while the buyer is still here:
+        // not after Back, close or the page leaving the front since the Pay press.
+        if (o._status === 201) { autoPay = embedOn() && !document.hidden && pressSeq === leaveSeq; showInvoice(o); return; }
         if (o._status === 409) {
+          // Until the new price is on screen, the next Pay compares against the total the buyer last saw.
+          var sr = selectedRate();
+          lastSeenTotal = sr ? sr.totalCents : seen;
           alertMsg('Your price changed. Check the new total, then press Pay again.');
-          quote = null; runQuote(); $('fc-alert').focus(); return;
+          quote = null; quoteKey = ''; runQuote(); $('fc-alert').focus(); return;
         }
-        if (o.fields && o.fields.design) { quote = null; quoteKey = ''; runQuote(); }
+        if (o.fields && o.fields.design) {
+          // The design went off sale while the page was open: read the catalog again and fall back to one on sale.
+          alertMsg(o.fields.design);
+          refreshDesigns();
+          $('fc-alert').focus();
+          return;
+        }
         var map = { organisation: 'fc-org', email: 'fc-email', cards: 'fc-cards', country: 'fc-country', name: 'fc-name', street1: 'fc-street1', city: 'fc-city', state: 'fc-state', zip: 'fc-zip', rate: 'fc-rate' };
         var first = null;
         Object.keys(o.fields || {}).forEach(function (k) { if (map[k]) { setErr(map[k], o.fields[k]); first = first || map[k]; } });
@@ -909,7 +939,7 @@
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && view === 'invoice') poll(); });
   function showInvoice(o) {
-    var handOff = autoPay; autoPay = false; // only the first invoice of a new order goes to the app by itself
+    var handOff = autoPay && !document.hidden; autoPay = false; // only the first invoice of a new order goes to the app by itself
     if (!order || order.id !== o.id) { embedFallbackReset(); payQueued = false; }
     order = o;
     sync(o);
@@ -1022,7 +1052,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, viaField);
     else viaField();
   });
-  function backToForm() { stopPolling(); order = null; payQueued = false; autoPay = false; show('form'); }
+  function backToForm() { stopPolling(); order = null; payQueued = false; autoPay = false; leaveSeq++; show('form'); }
   $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
@@ -1059,7 +1089,9 @@
   }
 
   /* ---------- for steps.js: per-step checks on Next, the count on the card ---------- */
-  window.fcCheckout = { confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
+  // The sheet closed (X, Escape, Back) without an answer to the address check: Pay asked nothing yet.
+  function sheetClosed() { pendingPay = false; hideSuggest(); }
+  window.fcCheckout = { sheetClosed: sheetClosed, confirmAddress: confirmAddress, chooseDesign: chooseDesign, designs: designs, curDesign: curDesign, rulesFor: function () { return rulesFor(country); }, countryName: function () { return country ? nameOf(country) : ''; }, stateLabel: function () { return sInput.value.trim(); }, renderSummary: renderSummary, checkCards: checkCards, checkAddress: checkAddress, checkYou: checkYou, setErr: setErr, selectedRate: selectedRate, cardsValue: cardsValue, resubmitting: function () { return resubmitting; } };
 
   /* ---------- a page left open across a deploy ---------- */
   // The app keeps this page alive in the background, so a buyer can come back to an old copy after a deploy.
@@ -1068,16 +1100,22 @@
   function assetsOf(doc) {
     return [].map.call(doc.querySelectorAll('script[src^="/cards/"], link[rel=stylesheet][href^="/cards/"]'), function (el) { return el.getAttribute('src') || el.getAttribute('href'); }).sort().join('|');
   }
-  var hiddenAt = 0, mine = assetsOf(document), checkingDeploy = false;
+  // Read once the whole page is parsed: sheet.js comes after this script.
+  var hiddenAt = 0, mine = null, checkingDeploy = false;
+  function readMine() { if (mine === null) mine = assetsOf(document); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', readMine); else readMine();
+  // Not while Pay or a quote is in flight: an order could be made and then lost from the screen.
+  function settled() { return view === 'form' && !order && payBtn.getAttribute('aria-busy') !== 'true' && !quoting && !(window.fcSheet && window.fcSheet.isOpen()); }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (document.hidden) { hiddenAt = Date.now(); leaveSeq++; return; }
     var away = hiddenAt ? Date.now() - hiddenAt : 0;
     hiddenAt = 0;
-    if (away < 60000 || checkingDeploy || view !== 'form' || order || (window.fcSheet && window.fcSheet.isOpen()) || !window.fetch || !window.DOMParser) return;
+    if (away < 60000 || checkingDeploy || !settled() || !window.fetch || !window.DOMParser) return;
+    readMine();
     checkingDeploy = true;
     fetch(location.pathname + location.search, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
       checkingDeploy = false;
-      if (!html || view !== 'form' || order || (window.fcSheet && window.fcSheet.isOpen())) return;
+      if (!html || !settled()) return;
       var theirs = assetsOf(new DOMParser().parseFromString(html, 'text/html'));
       if (theirs && theirs !== mine) location.reload();
     }, function () { checkingDeploy = false; });
@@ -1088,6 +1126,7 @@
   if (embedOn()) {
     window.fcOnStep = postNav;
     fcEmbed.onBack = function () {
+      leaveSeq++;
       if (view === 'invoice') { backToForm(); return; }
       if (view === 'expired') { show('form'); return; }
       if (view === 'paid') { fcEmbed.post({ type: 'close' }); return; }

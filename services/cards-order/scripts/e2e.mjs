@@ -93,6 +93,8 @@ async function main() {
     MODE: 'test', PORT: P.api, DATA_DIR: DATA, ADMIN_TOKEN: ADMIN, PUBLIC_BASE_URL: WEB,
     SHIPPO_API_URL: `http://127.0.0.1:${P.shippo}`, SHIPPO_API_KEY: 'shippo_test_e2emock', SHIPPO_WEBHOOK_HMAC_SECRET: HMAC,
     FLASH_API_URL: REAL_FLASH || `http://127.0.0.1:${P.flash}/graphql`,
+    // Each review page below stands for its own buyer: the per-IP limits apply to each, as in production.
+    TRUST_PROXY: '1',
     FLASH_API_KEY: REAL_FLASH ? (process.env.FLASH_API_KEY || '') : 'e2e-mock-key',
     FLASH_WALLET_ID: REAL_FLASH ? process.env.FLASH_WALLET_ID : 'mock-usd-wallet',
     ADDRESS_SUGGEST_URL: 'mock', DESIGNS_FILE,
@@ -104,11 +106,13 @@ async function main() {
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   const errors = [];
   let expect404 = false;
-  async function newPage(width) {
+  let expectStatus = null; // a status the checks below provoke on purpose, e.g. /40[09]/
+  async function newPage(width, ip) {
     const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, deviceScaleFactor: width < 600 ? 2 : 1, isMobile: width < 600, hasTouch: width < 600 });
     const page = await ctx.newPage();
+    if (ip) await page.route(`${WEB}/api/cards/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': ip } }));
     page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message} ${String(e.stack || '').split('\n').slice(1, 3).join(' ')}`));
-    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text()))) errors.push(`${width}: console ${m.text()} @${(m.location() || {}).url || ''}`); });
+    page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text())) && !(expectStatus && expectStatus.test(m.text()))) errors.push(`${width}: console ${m.text()} @${(m.location() || {}).url || ''}`); });
     page.on('requestfailed', (r) => { if (r.url().startsWith(WEB)) errors.push(`${width}: requestfailed ${r.url()}`); });
     // The address fields live in the address sheet. A field there is reached as a buyer reaches it: the sheet
     // opens on it first (town and postcode by hand). A control outside the sheet closes it first.
@@ -211,9 +215,8 @@ async function main() {
   const fitA = await fits(page);
   check('the open sheet fits the screen', fitA === true, String(fitA));
   await shot(page, 'addr-sheet-390');
-  await page.keyboard.press('Escape');
-  if (await sheetOpen(page)) await page.keyboard.press('Escape'); // the first Escape may close an open pick list
-  check('Escape closes the sheet', Boolean(await until(async () => !(await sheetOpen(page)), 2000)));
+  // The first Escape may only close an open pick list.
+  check('Escape closes the sheet', Boolean(await until(async () => { if (!(await sheetOpen(page))) return true; await page.keyboard.press('Escape'); return false; }, 3000, 300)));
 
   // Country picker by keyboard
   await page.fill('#fc-country', '');
@@ -752,6 +755,146 @@ async function main() {
     await dp.context().close();
   }
 
+  // ---------------- review of ff5c596: one browser check per finding ----------------
+  expectStatus = /status of 40[09]/;
+  const ADDR_US = async (p) => {
+    await p.fill('#fc-country', ''); await p.keyboard.type('United States'); await p.keyboard.press('Enter');
+    await p.fill('#fc-name', 'Ana Ruiz'); await p.fill('#fc-street1', '500 Market St'); await p.fill('#fc-city', 'Oakland');
+    await p.click('#fc-state'); await p.keyboard.type('CA'); await p.keyboard.press('Enter');
+    await p.fill('#fc-zip', '94607');
+    await p.click('#fc-addr-done');
+    await until(async () => !(await sheetOpen(p)) && (await p.locator('#fc-dock-lbl').innerText()) === 'Total', 8000);
+  };
+  const posts = (p) => { const list = []; p.on('request', (r) => { if (r.method() === 'POST' && /\/api\/cards\/orders$/.test(r.url())) list.push(r.url()); }); return list; };
+  // Leave the page for two minutes and come back (the clock moves on, nothing waits).
+  const awayAndBack = (p) => p.evaluate(async () => {
+    const real = Date.now;
+    const set = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
+    set(true);
+    Date.now = () => real() + 120000;
+    set(false);
+    delete document.hidden;
+    await new Promise((r) => setTimeout(r, 1200));
+    Date.now = real;
+  }).catch(() => 'reloaded');
+  {
+    // 1: an unchanged page does not reload when it comes back to the front
+    const r1 = await newPage(390, '10.9.0.1');
+    await r1.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await r1.fill('#fc-cards', '7');
+    await r1.evaluate(() => { window.__stay = 1; });
+    await awayAndBack(r1);
+    check('review 1: an unchanged page keeps the form when it comes back to the front', (await r1.evaluate(() => window.__stay === 1).catch(() => false)) && (await r1.inputValue('#fc-cards')) === '7');
+    // ...and a page whose assets changed does reload
+    await r1.route(/\/cards\/(\?.*)?$/, async (route) => { const res = await route.fetch(); const body = (await res.text()).replace(/sheet\.js\?v=[^"]+/, 'sheet.js?v=deploy2'); await route.fulfill({ response: res, body }); });
+    await awayAndBack(r1);
+    await until(async () => (await r1.evaluate(() => window.__stay).catch(() => 1)) === undefined, 4000);
+    check('review 1: after a deploy the page reloads when it comes back', (await r1.evaluate(() => window.__stay).catch(() => 1)) === undefined);
+    // 5: never while Pay is in flight
+    await r1.waitForLoadState('networkidle');
+    await r1.evaluate(() => { window.__stay = 1; document.getElementById('fc-pay').setAttribute('aria-busy', 'true'); });
+    await awayAndBack(r1);
+    check('review 5: no reload while Pay is in flight', (await r1.evaluate(() => window.__stay === 1).catch(() => false)));
+    await r1.context().close();
+  }
+  {
+    // 2: closing the sheet on an address question leaves nothing that can place an order later
+    const r2 = await newPage(390, '10.9.0.2');
+    const p2 = posts(r2);
+    await r2.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await r2.fill('#fc-country', ''); await r2.keyboard.type('United States'); await r2.keyboard.press('Enter');
+    await r2.fill('#fc-name', 'Ana Ruiz'); await r2.fill('#fc-street1', '215 Clayton'); await r2.fill('#fc-city', 'San Fransisco');
+    await r2.click('#fc-state'); await r2.keyboard.type('CA'); await r2.keyboard.press('Enter');
+    await r2.fill('#fc-zip', '94117');
+    await r2.fill('#fc-email', 'ana@example.com');
+    await until(async () => (await r2.locator('#fc-rates .fc-rate').count()) >= 1);
+    await pay(r2);
+    await until(async () => r2.locator('#fc-suggest').isVisible(), 8000);
+    // Back in the app closes the sheet without an answer (fcEmbed.onBack calls fcSheet.close()).
+    await r2.evaluate(() => window.fcSheet.close());
+    check('review 2: closing the sheet hides the address question', await r2.evaluate(() => document.getElementById('fc-suggest').hidden));
+    await r2.click('#fc-plus');
+    await r2.click('#fc-ship-row');
+    await until(() => sheetOpen(r2), 2000);
+    // Before the fix the old question was still there: "Keep mine" then placed an order with no Pay press.
+    if (await r2.locator('#fc-sg-keep').isVisible()) await r2.locator('#fc-sg-keep').click();
+    await wait(1500);
+    check('review 2: answering the question later places no order without Pay', p2.length === 0 && (await r2.locator('#fc-invoice').isHidden()), String(p2.length));
+    await r2.context().close();
+  }
+  {
+    // 3: after a 409, a quick second Pay does not order at a price not yet on screen
+    const r3 = await newPage(390, '10.9.0.3');
+    const p3 = posts(r3);
+    await r3.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await r3.fill('#fc-email', 'ana@example.com');
+    await ADDR_US(r3);
+    const shown = await total(r3);
+    let first = true;
+    await r3.route('**/api/cards/orders', async (route) => {
+      if (route.request().method() !== 'POST' || !first) return route.fallback();
+      first = false;
+      // The price moves: every quote from now on is a dollar more, and takes a moment.
+      await r3.route('**/api/cards/quote', async (q) => { const res = await q.fetch(); const b = await res.json(); (b.rates || []).forEach((r) => { r.totalCents += 100; }); await wait(1500); await q.fulfill({ response: res, json: b }); });
+      await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'The price changed.' }) });
+    });
+    await pay(r3);
+    await until(async () => /price changed/.test(await r3.locator('#fc-alert').innerText()), 5000);
+    await pay(r3);
+    const msg = await until(async () => { const t = await r3.locator('#fc-alert').innerText(); return /total changed/.test(t) ? t : null; }, 8000);
+    check('review 3: a quick second Pay after a 409 stops and shows the new total first', Boolean(msg) && p3.length === 1 && (await r3.locator('#fc-invoice').isHidden()), `${shown} -> ${msg} (${p3.length} posts)`);
+    await r3.context().close();
+  }
+  {
+    // 4: a design taken off sale while the page is open
+    const dp = await newPage(390, '10.9.0.4');
+    await dp.goto(`${WEB}/cards/`, { waitUntil: 'networkidle' });
+    await dp.fill('#fc-cards', '3');
+    await dp.click('#fc-dtiles .fc-dtile[data-id="e2e-midnight"]');
+    await dp.fill('#fc-email', 'ana@example.com');
+    await ADDR_US(dp);
+    const full = JSON.parse(fs.readFileSync(DESIGNS_FILE, 'utf8'));
+    fs.writeFileSync(DESIGNS_FILE, JSON.stringify({ ...full, designs: full.designs.filter((d) => d.id !== 'e2e-midnight') }));
+    svc.kill('SIGHUP');
+    await until(async () => ((await j('GET', `${API}/config`)).body.designs || []).length === 1, 5000);
+    await pay(dp);
+    const said = await until(async () => { const t = await dp.locator('#fc-alert').innerText(); return t && !/fields? needs? a fix/.test(t) ? t : null; }, 8000);
+    const back = await until(async () => (await dp.locator('#fc-designs').isHidden()) && (await dp.locator('#fc-each').innerText()).includes(usd(unit)), 8000);
+    check('review 4: a design off sale says so and falls back to one on sale', Boolean(said) && Boolean(back) && (await dp.locator('#fc-invoice').isHidden()), said || 'no message');
+    const rePriced = await until(async () => (await dp.locator('#fc-dock-lbl').innerText()) === 'Total' && (await dp.locator('#fc-pay-t').innerText()) === `Pay ${await total(dp)}`, 8000);
+    check('review 4: the page prices the fallback design and Pay works again', Boolean(rePriced));
+    await pay(dp);
+    check('review 4: Pay then places the order', Boolean(await until(async () => dp.locator('#fc-invoice').isVisible(), 12000)));
+    fs.writeFileSync(DESIGNS_FILE, JSON.stringify(full));
+    svc.kill('SIGHUP');
+    await dp.context().close();
+  }
+  {
+    // 6: in the app, the invoice is not handed to the app after the buyer backed out
+    const run = async (backOut) => {
+      const e6 = await newPage(390, backOut ? '10.9.0.6' : '10.9.0.5');
+      const sent = [];
+      await e6.exposeFunction('__fcSent', (m) => sent.push(m));
+      await e6.addInitScript(() => { window.ReactNativeWebView = { postMessage: (m) => window.__fcSent(m) }; });
+      await e6.goto(`${WEB}/cards/?embed=flash&theme=light`, { waitUntil: 'networkidle' });
+      await e6.evaluate(() => window.fcEmbed.prefill({ email: 'ana@example.com' }));
+      await ADDR_US(e6);
+      await e6.route('**/api/cards/orders', async (route) => { if (route.request().method() === 'POST') await wait(1200); await route.fallback(); });
+      await pay(e6);
+      if (backOut) { await wait(300); await e6.evaluate(() => window.fcEmbed.back()); }
+      await until(async () => sent.some((m) => JSON.parse(m).type === 'order'), 8000);
+      await wait(500);
+      const types = sent.map((m) => JSON.parse(m).type);
+      await e6.context().close();
+      return types;
+    };
+    const stayed = await run(false);
+    check('review 6: in the app, a new order\'s invoice goes to the app by itself', stayed.includes('pay'), stayed.join(','));
+    const left = await run(true);
+    check('review 6: after Back during Pay, the invoice is not handed to the app', left.includes('close') && !left.includes('pay'), left.join(','));
+  }
+
+  expectStatus = null;
   // Third-party hosts the site chrome loads (jQuery, GSAP, price feeds) can be unreachable where this runs;
   // a failed load there, and the site chrome's own error when jQuery is missing, are not the checkout's.
   const thirdPartyDown = errors.some((e) => /ERR_(TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED)/.test(e) && /@https:\/\/code\.jquery\.com\//.test(e));
