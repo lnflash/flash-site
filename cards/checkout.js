@@ -1063,10 +1063,11 @@
       if (!doneAdded) {
         var done = document.createElement('button');
         done.type = 'button';
-        done.className = 'fc-btn fc-btn-dark';
+        done.className = 'fc-btn';
         done.textContent = 'Done';
         done.addEventListener('click', function () { fcEmbed.post({ type: 'close' }); });
-        $('fc-paid').insertBefore(done, $('fc-follow-hint'));
+        // Track your order leads; the hint says where the order is kept; Done is the quieter way out.
+        $('fc-paid').insertBefore(done, $('fc-follow-hint').nextSibling);
         doneAdded = true;
       }
     }
