@@ -89,7 +89,9 @@
     setLoc('auto');
     var errs = C.checkAddress ? C.checkAddress() : {};
     var keys = Object.keys(errs);
-    if (!keys.length) { done(); return; }
+    // Complete: the apartment is the last thing a suggestion cannot know, so the buyer lands there, with
+    // "Use this address" (or Enter) one tap away.
+    if (!keys.length) { var apt = $('fc-street2'); apt.focus(); if (apt.scrollIntoView) apt.scrollIntoView({ block: 'nearest' }); return; }
     if (errs['fc-city'] || errs['fc-state'] || errs['fc-zip']) setLoc('manual');
     var el = $(keys[0]);
     if (el) el.focus();

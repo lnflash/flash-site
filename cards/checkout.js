@@ -27,7 +27,8 @@
   var design = '';        // the chosen card design id, when /config lists designs
   var autoPay = false;    // in the app: hand the new order's invoice to the app as soon as it exists
   var pendingPay = false; // the address check is answering a Pay press, not the address sheet
-  var guessCountry = '';  // from the app (phone region), else the browser's language
+  var guessCountry = '';  // from the app (phone region); on the public site, the browser's language
+  var countryGuessed = false; // the country on screen is a guess the buyer has not changed
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   var ORDER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -258,7 +259,7 @@
       }
       return search(allCodes.map(mk), q);
     },
-    choose: function (code) { chooseCountry(code); }
+    choose: function (code) { countryGuessed = false; chooseCountry(code); }
   });
   function chooseCountry(code) {
     var changed = code !== country;
@@ -533,7 +534,7 @@
   });
   // The buyer answered the address check: go on with Pay if Pay asked, else close the address sheet.
   function afterCheck() {
-    if (pendingPay) { pendingPay = false; resubmit(); return; }
+    if (pendingPay) { pendingPay = false; if (window.fcSheet) window.fcSheet.close(); resubmit(); return; }
     if (window.fcSheet) { scheduleQuote(0); window.fcSheet.close(); }
   }
   // The address sheet's "Use this address": check the fields, price it, ask the carrier once.
@@ -894,6 +895,7 @@
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && view === 'invoice') poll(); });
   function showInvoice(o) {
+    var handOff = autoPay; autoPay = false; // only the first invoice of a new order goes to the app by itself
     if (!order || order.id !== o.id) { embedFallbackReset(); payQueued = false; }
     order = o;
     sync(o);
@@ -926,9 +928,8 @@
       var fresh = Date.now() - payQueued < 20000;
       payQueued = 0;
       if (fresh) ow.click();
-    } else if (autoPay && embedOn() && walletInvoice) {
+    } else if (handOff && embedOn() && walletInvoice) {
       // A new order in the app: straight to the app's own confirm screen, no stop on the invoice.
-      autoPay = false;
       ow.click();
     }
   }
@@ -1001,7 +1002,7 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, viaField);
     else viaField();
   });
-  function backToForm() { stopPolling(); order = null; payQueued = false; show('form'); }
+  function backToForm() { stopPolling(); order = null; payQueued = false; autoPay = false; show('form'); }
   $('fc-back').addEventListener('click', backToForm);
   $('fc-again').addEventListener('click', function () { order = null; quote = null; show('form'); runQuote(); });
 
@@ -1020,10 +1021,14 @@
     for (var i = 0; i < langs.length; i++) { var m = /[-_]([A-Za-z]{2})$/.exec(String(langs[i] || '')); if (m) return m[1].toUpperCase(); }
     return '';
   }
+  // In the app only the app's own region counts (the phone's language says little about where it is);
+  // on the public site the browser's language is the guess. A guess gives way to the app's region, never to a choice.
   function pickGuess() {
-    if (country || !cfg) return;
-    var code = guessCountry || regionGuess();
-    if (allowed[code]) chooseCountry(code);
+    if (!cfg || (country && !countryGuessed)) return;
+    var code = guessCountry || (embedOn() ? '' : regionGuess());
+    if (!allowed[code] || code === country) return;
+    chooseCountry(code);
+    countryGuessed = true;
   }
   function applyPrefill(d) {
     if (!d || typeof d !== 'object') return;
