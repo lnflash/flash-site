@@ -635,12 +635,10 @@
     clearTimeout(quoteTimer);
     return runQuote();
   }
-  var lastService = ''; // the delivery service last chosen, kept while a new quote is on its way
+  var pickedService = ''; // the delivery service the buyer picked by hand; '' while the page's own choice stands
   function selectedRate() {
     if (!quote) return null;
-    var r = quote.rates.filter(function (x) { return x.id === rateId; })[0] || null;
-    if (r) lastService = r.service;
-    return r;
+    return quote.rates.filter(function (x) { return x.id === rateId; })[0] || null;
   }
   // The carrier's own count, "4 days" or "2 to 5 days". It does not say business days, so neither do we.
   function deliveryWords(d) {
@@ -668,7 +666,7 @@
       var label = document.createElement('label'); label.className = 'fc-rate';
       var input = document.createElement('input'); input.type = 'radio'; input.name = 'fc-rate'; input.value = r.id; input.checked = r.id === rateId;
       input.setAttribute('data-service', r.service);
-      input.addEventListener('change', function () { rateId = r.id; setErr('fc-rate', ''); renderSummary(); });
+      input.addEventListener('change', function () { rateId = r.id; pickedService = r.service; setErr('fc-rate', ''); renderSummary(); });
       var name = document.createElement('span'); name.className = 'fc-r-name'; name.textContent = oneName(r.service);
       var days = document.createElement('span'); days.className = 'fc-r-days'; days.textContent = r.days ? deliveryWords(r.days) : 'No estimate';
       if (quote.rates.length > 1) { var tag = document.createElement('em'); tag.className = 'fc-r-tag'; tag.textContent = i === 0 ? 'Cheapest' : 'Fastest'; name.appendChild(tag); }
@@ -1098,7 +1096,9 @@
     else viaField();
   });
   // What an order is for: cards, design, address, delivery service, email and organisation.
-  function orderKey() { var r = selectedRate(); return JSON.stringify([quoteBody(), r ? r.service : lastService, val('fc-email'), val('fc-org')]); }
+  // Only what the buyer chose: a re-quote, a failed rates call or the fallback table can change which service
+  // the page picks by itself, and that must not turn a return to the open order into a second order.
+  function orderKey() { return JSON.stringify([quoteBody(), pickedService, val('fc-email'), val('fc-org')]); }
   function backToForm() {
     // Opened from its status page (Pay now): Back goes back there, not to an empty form.
     if (resumedFrom) { stopPolling(); location.assign('/cards/order/?id=' + encodeURIComponent(resumedFrom)); return; }

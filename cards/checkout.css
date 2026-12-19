@@ -843,3 +843,8 @@ main #fc-order.home-section { padding-top: clamp(16px, 3vw, 40px); padding-botto
 #fc-addr.fc-sug-open #fc-addr-done { display: none; }
 /* Panels take focus so screen readers start there; a ring around the whole panel helps nobody. */
 #fc-order .fc-pay-panel:focus { outline: none; }
+/* Paid in the app: the way on (Track, where it is kept, Done) right under the heading, so Done is in view at large
+   text sizes; the order details follow. */
+.fc-embed #fc-paid > * { order: 2; }
+.fc-embed #fc-paid > .fc-ok, .fc-embed #fc-paid > h2, .fc-embed #fc-paid > #fc-follow,
+.fc-embed #fc-paid > #fc-follow-hint, .fc-embed #fc-paid > #fc-follow-hint + .fc-btn { order: 1; }

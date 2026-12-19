@@ -412,6 +412,7 @@ async function main() {
   const paid = await until(async () => (await page.locator('#fc-paid').isVisible()) ? true : null, 12000);
   check('simulated payment moves the page to paid', Boolean(paid));
   check('Pixel rerun D: in the app, Track your order, the saved hint, then a quieter Done; no ring around the panel', await page.evaluate(() => { const d = [...document.querySelectorAll('#fc-paid > .fc-btn')].map((b) => b.id || b.textContent); return d.join('|') === 'fc-follow|Done' && document.getElementById('fc-follow-hint').previousElementSibling.id === 'fc-follow' && document.getElementById('fc-follow-hint').nextElementSibling.textContent === 'Done' && !document.getElementById('fc-follow-hint').nextElementSibling.classList.contains('fc-btn-dark') && getComputedStyle(document.getElementById('fc-paid')).outlineStyle === 'none'; }));
+  check('Pixel run 4: in the app, Done is in view on Paid, above the order details', await page.evaluate(() => { const d = document.getElementById('fc-follow-hint').nextElementSibling.getBoundingClientRect(), m = document.getElementById('fc-paid-meta').getBoundingClientRect(); return d.bottom <= innerHeight && d.bottom <= m.top; }));
   check('paid in the app: the hint points to My card orders, not "keep this link"', (await page.locator('#fc-follow-hint').innerText()).includes('My card orders') && !/keep this link/i.test(await page.locator('#fc-paid').innerText()));
   const paidText = await page.locator('#fc-paid').innerText();
   check('paid: 25 cards read as eCash Cards', paidText.includes('your eCash Cards, pack them'));
@@ -841,7 +842,7 @@ async function main() {
       if (route.request().method() !== 'POST' || !first) return route.fallback();
       first = false;
       // The price moves: every quote from now on is a dollar more, and takes a moment.
-      await r3.route('**/api/cards/quote', async (q) => { const res = await q.fetch(); const b = await res.json(); (b.rates || []).forEach((r) => { r.totalCents += 100; }); await wait(1500); await q.fulfill({ response: res, json: b }); });
+      await r3.route('**/api/cards/quote', async (q) => { const res = await q.fetch({ headers: { ...q.request().headers(), 'x-forwarded-for': '10.9.0.3' } }); const b = await res.json(); (b.rates || []).forEach((r) => { r.totalCents += 100; }); await wait(1500); await q.fulfill({ response: res, json: b }); });
       await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'The price changed.' }) });
     });
     await pay(r3);
@@ -924,6 +925,16 @@ async function main() {
     await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
     const again = await ra.locator('#fc-inv-order').innerText();
     check('Pixel rerun A: Pay after Back with nothing changed reopens the same order, no second order, no price warning', again === first && pa.length === 1 && !/price changed/i.test(await ra.locator('#fc-alert').innerText()), `${first} / ${again} / ${pa.length} posts`);
+    // Pixel run 4: the rates call fails between Back and Pay (fallback table, another service picked by the page):
+    // Pay still returns to the open order, no second create-order POST.
+    await ra.click('#fc-back');
+    await j('POST', `http://127.0.0.1:${P.shippo}/__mock/fail`, { on: true });
+    await until(async () => (await ra.locator('#fc-notice').isVisible()) && !(await ra.locator('#fc-sum').getAttribute('class')).includes('fc-updating'), 8000);
+    await pay(ra);
+    await until(async () => ra.locator('#fc-invoice').isVisible(), 10000);
+    const afterFail = await ra.locator('#fc-inv-order').innerText();
+    await j('POST', `http://127.0.0.1:${P.shippo}/__mock/fail`, { on: false });
+    check('Pixel run 4: a failed rates call between Back and Pay still reopens the open order', afterFail === first && pa.length === 1, `${first} / ${afterFail} / ${pa.length} posts`);
     // Back during the check that reopens the open order (embed): it closes, and leaves no "close after Pay" behind.
     await ra.click('#fc-back');
     const leftover = await ra.evaluate(async () => {
