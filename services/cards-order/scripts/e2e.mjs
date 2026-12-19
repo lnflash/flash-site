@@ -113,7 +113,8 @@ async function main() {
     if (ip) await page.route(`${WEB}/api/cards/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-forwarded-for': ip } }));
     page.on('pageerror', (e) => errors.push(`${width}: pageerror ${e.message} ${String(e.stack || '').split('\n').slice(1, 3).join(' ')}`));
     page.on('console', (m) => { if (m.type() === 'error' && !(expect404 && /40[14]/.test(m.text())) && !(expectStatus && expectStatus.test(m.text()))) errors.push(`${width}: console ${m.text()} @${(m.location() || {}).url || ''}`); });
-    page.on('requestfailed', (r) => { if (r.url().startsWith(WEB)) errors.push(`${width}: requestfailed ${r.url()}`); });
+    // An image whose load a navigation cut short (ERR_ABORTED) is not a broken page.
+    page.on('requestfailed', (r) => { if (r.url().startsWith(WEB) && !(r.resourceType() === 'image' && /ERR_ABORTED/.test((r.failure() || {}).errorText || ''))) errors.push(`${width}: requestfailed ${r.url()} ${(r.failure() || {}).errorText || ''}`); });
     // The address fields live in the address sheet. A field there is reached as a buyer reaches it: the sheet
     // opens on it first (town and postcode by hand). A control outside the sheet closes it first.
     for (const m of ['fill', 'click', 'focus', 'check']) {
