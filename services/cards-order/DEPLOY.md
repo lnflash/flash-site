@@ -156,7 +156,7 @@ Also decide before the switch: `CUSTOMS_*` (description, HS code, value per card
 
 `ADDRESS_VALIDATION=on` turns on Shippo's address check, a paid call. What stops abuse:
 
-- The page asks only when the buyer presses Pay with a valid form, after the quote, and the service checks only an address that has a live quote (so every check also cost the caller a quote, 40 a minute per IP).
+- The page asks only when the buyer confirms a valid address in the address sheet (Done), after a fresh quote for it, and asks again only if the address changes; the service checks only an address that has a live quote (so every check also cost the caller a quote, 40 a minute per IP).
 - One Shippo call per normalised address (case, accents, spacing and punctuation folded, name left out) per quote; answers are cached an hour by that address, so the same address asked again costs nothing.
 - 20 checks a minute per IP (429 past that).
 - `ADDRESS_CHECK_PER_IP_HOUR` (default 10): Shippo calls per IP per hour.

@@ -3,7 +3,9 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   // Shown in capitals on the pages, stored in lowercase: a retyped number still opens its order.
-  var id = (new URLSearchParams(location.search).get('id') || '').trim().toLowerCase();
+  // ASCII first, as the service does: toLowerCase also folds look-alikes such as the Kelvin sign into ASCII.
+  var id = (new URLSearchParams(location.search).get('id') || '').trim();
+  id = /^[A-Za-z0-9]{16}$/.test(id) ? id.toLowerCase() : '';
   var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   var timer = null;
 

@@ -1152,8 +1152,10 @@
   /* ---------- an unpaid order opened again (status page, My card orders): /cards/?order=<id> ---------- */
   var resumedFrom = '';
   function resumeOrder() {
-    var id = (new URLSearchParams(location.search).get('order') || '').trim().toLowerCase();
-    if (!ORDER_ID.test(id)) return;
+    // ASCII first, as the service does: toLowerCase also folds look-alikes such as the Kelvin sign into ASCII.
+    var id = (new URLSearchParams(location.search).get('order') || '').trim();
+    if (!/^[A-Za-z0-9]{16}$/.test(id)) return;
+    id = id.toLowerCase();
     resumedFrom = id;
     api('GET', '/orders/' + encodeURIComponent(id)).then(function (o) {
       if (o._status !== 200 || o.id !== id || view !== 'form' || order) return;
