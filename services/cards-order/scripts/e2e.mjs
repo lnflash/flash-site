@@ -468,6 +468,21 @@ async function main() {
   check('order number in capitals: the lookup finds the order', upper.status === 200 && upper.body.id === orderId);
   await sp.goto(`${WEB}/cards/order/?id=${orderId.toUpperCase()}`, { waitUntil: 'networkidle' });
   check('order number in capitals: the status page opens the order', (await sp.locator('#fc-s-title').innerText()) === 'Delivered');
+  const mixed = [...orderId].map((c, i) => (i % 2 ? c.toUpperCase() : c)).join('');
+  await sp.goto(`${WEB}/cards/order/?id=${mixed}`, { waitUntil: 'networkidle' });
+  check('order number in mixed case: the status page opens the order', (await sp.locator('#fc-s-title').innerText()) === 'Delivered');
+  // A look-alike (the Kelvin sign lowercases to an ASCII k) must not open the order: the page checks ASCII first, as the service does.
+  if (orderId.includes('k')) {
+    const kelvin = orderId.replace('k', '\u212A');
+    await sp.goto(`${WEB}/cards/order/?id=${encodeURIComponent(kelvin)}`, { waitUntil: 'networkidle' });
+    check('look-alike order number: the status page does not open the order', (await sp.locator('#fc-s-title').innerText().catch(() => '')) !== 'Delivered');
+    const lp = await newPage(390);
+    const asked = [];
+    lp.on('request', (r) => { if (r.url().includes('/api/cards/orders/')) asked.push(r.url()); });
+    await lp.goto(`${WEB}/cards/?order=${encodeURIComponent(kelvin)}`, { waitUntil: 'networkidle' });
+    check('look-alike order number: checkout does not look the order up', asked.length === 0, asked.join(' '));
+    await lp.context().close();
+  }
   const view = (await j('GET', `${API}/orders/${orderId}`)).body;
   check('public order data has no email or street', !JSON.stringify(view).includes('club@example.com') && !JSON.stringify(view).includes('Hope Road'));
 
